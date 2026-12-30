@@ -5,8 +5,9 @@
 **Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
-workouts and calculations are examples. [The figures page](figures.html) shows 24 exercises moving. Both load their
-pictures from `parts/`.
+workouts and calculations are examples. It has three workouts: the default, `?treino=corpo` for movements with no load
+and `?treino=longo` for a warm-up, eight sets and a test set. [The figures page](figures.html) shows 24 exercises
+moving. Both load their pictures from `parts/`.
 
 ## The essence
 
@@ -138,13 +139,58 @@ Technique and muscle areas need checking by a professional before use.
 
 - Model the other bars (trap, safety, Swiss and similar), the remaining dumbbell and kettlebell weights, pound plates,
   bands and vests.
-- Decide what a movement with no object shows. Bodyweight, time and distance have no design yet.
+- Write the recipes for movements with no load. On that screen the figure is the main picture, so each one needs its own.
+  Three movements in the catalog have no metric at all and would be treated as reps.
+- Decide on three new behaviors. The app has no timer for a set today, and the seconds are typed. It asks for reps in
+  reserve after timed sets too, and here it would ask for seconds or meters. The next step for time and distance (5
+  seconds, 5 meters) is only an example.
+- Check the warm-up steps against the plates. Some steps swap a plate that a slightly different weight would keep.
 - Know the equipment. 189 movements list both pin and plate machines, so the app must use the lifter's choice.
 - Show plates only where the bar's weight is known. The app knows the 20 kg barbell today, not other bars.
 - Have an experienced lifter check every object against real equipment.
 
 The surfaces are flat, as today's brand guide asks. The rendered objects, the floating sheet and this use of orange still go
 further than the guide. Adopting them needs the owner's approval and an update to it.
+
+## With no load, the body is the load
+
+![Push-up, rest, plank and its question; assisted pull-up, belt, split-squat hold and run](render/8-no-load.webp)
+
+244 movements use no load. The screen keeps its shape, and two rules replace the plates:
+
+- **What is black is the load.** With nothing to lift but yourself, the silhouette takes the stage in black. Hang a
+  plate from a belt and the plate is black again, while the body goes back to its light color.
+- **A dot is the unit of effort.** It is worth 1 rep, 5 seconds, 5 meters or 1 minute, everywhere on the screen. The
+  question follows it: "Quantos segundos sobraram?" offers 0, 5, 10, 15, 20 and 25+.
+
+What each kind of movement does:
+
+- **Reps.** The number is the reps, and there are no − and + buttons because there is nothing to adjust. The body shows
+  one rep when the exercise begins, sits down when the set ends and gets back into position for the next one.
+- **Time.** "Começar" gives 5 seconds to get into position. Then the screen counts, the dots fill by themselves and the
+  muscle warms from black to orange. The whole screen is the stop button, because the lifter is on the floor. Dots past
+  the prediction are orange. For one side at a time, the dots come in two groups.
+- **Distance.** The load is adjusted as usual, and the dots are meters.
+- **A machine that helps.** The stack shows the help. Less help is progress, so the line of sessions still goes up.
+- **A run.** The silhouette runs while the time runs and each dot is a minute. At the end the lifter confirms the
+  distance, which the app cannot know.
+
+The four new exercises and two resting poses are recipes like the others. A change of pose is a short cut between two
+pictures, never a body sliding through the floor.
+
+## Warm-ups, test sets and many sets
+
+![Three moments of a warm-up and eight sets; a test set from invitation to result, and the list of sets](render/9-warmup-test-many.webp)
+
+- **A warm-up is the bar growing.** It uses the app's current steps, for example 20 × 8, 57,5 × 5 and 82,5 × 2. The dots
+  are pale because these reps do not count, and "Feito" asks nothing. The rest runs above the next load, since changing
+  plates is what the lifter does in that minute. "Pular aquecimento" is always there.
+- **A test set is accepted by guessing.** During the rest before the last set, the screen asks "Quantas você faz indo até
+  o limite?". Tapping a number is both the guess and the yes, and "Fazer série normal" declines. The guess stays as
+  hollow dots, so the result is compared with it at a glance. The app's current limits still decide when to offer one.
+- **Many sets stay on one row.** The current set and its neighbors are written out and the others become dots. With more
+  than four sets, the header adds "série 5 de 8", and tapping the row opens the full list, where a finished set can be
+  corrected.
 
 ## Helpful at each moment
 
@@ -159,7 +205,8 @@ further than the guide. Adopting them needs the owner's approval and an update t
 
 ## Nothing to learn or remember
 
-- The row of sets only informs. Nothing in it responds to a tap, so the lifter cannot get lost between sets.
+- The row of sets only informs. With four sets or fewer, nothing in it responds to a tap, so the lifter cannot get lost
+  between sets. With more, it opens the list and nothing else.
 - Reps are corrected where they are confirmed, right after the set. If a mistake shows up later, "Corrigir série 1" is
   written on the screen and opens that same step.
 - The reps have no buttons before the set, because the lifter only knows them afterwards.
@@ -172,10 +219,10 @@ further than the guide. Adopting them needs the owner's approval and an update t
 
 ## Not covered yet
 
-This version leaves out warm-ups, timed and distance work, test sets, many sets and large text. An earlier study,
-[details.html](details.html), drew those; they need redrawing in this language. The "···" menu only lists the functions
-it would hold. Not checked: a real phone, a screen reader, a save failure and English text.
+Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
+The "···" menu only lists the functions it would hold. Not checked: a real phone, a screen reader, a save failure and
+English text.
 
-`source/` holds the scene, the ruler, the steps, the figures and the object models. The two pages carry their own copy of
-that code. The renders need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in
-the working folder.
+`source/` holds the scene, the body on the stage, the ruler, the steps, the figures and the object models. The two pages
+carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders need Blender's Python
+module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

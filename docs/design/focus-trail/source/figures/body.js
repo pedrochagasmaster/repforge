@@ -29,7 +29,7 @@ const Boneco = (() => {
   };
   /* turns the numbers of a recipe, at moment u of the rep, into joints in the room */
   const pose = (r, u) => {
-    const m = (a, b) => a == null ? a : Array.isArray(a) ? a.map((x, i) => m(x, (b ?? a)[i])) : typeof a === 'number' ? a + ((b ?? a) - a) * u : a, k = { ...r.a }; Object.keys(r.a).forEach((n) => { k[n] = m(r.a[n], r.b[n]); });
+    const m = (a, b) => a == null ? a : Array.isArray(a) ? a.map((x, i) => m(x, (b ?? a)[i])) : typeof a === 'number' ? a + ((b ?? a) - a) * u : a, k = r.ciclo ? r.ciclo(u) : { ...r.a }; if (!r.ciclo) Object.keys(r.a).forEach((n) => { k[n] = m(r.a[n], r.b[n]); });
     const f = r.costas ? 1 : -1, W = (x, fr, z) => V(x, f * fr, z), th = k.tronco * G, th2 = (k.tronco + (k.arco || 0)) * G, S = W(0, Math.sin(th), Math.cos(th)), S2 = W(0, Math.sin(th2), Math.cos(th2)), N = W(0, Math.cos(th), -Math.sin(th)), N2 = W(0, Math.cos(th2), -Math.sin(th2));
     const P = W(0, ...k.quadril), meio = mais(P, S, OSSO.tronco * 0.45), O = mais(meio, S2, OSSO.tronco * 0.55), cab = (k.tronco + (k.arco || 0) + (k.cabeca || 0)) * G, SC = W(0, Math.sin(cab), Math.cos(cab)), NC = W(0, Math.cos(cab), -Math.sin(cab)), J = { P, meio, O, S, S2, N, N2, SC, NC, f, k };
     J.barra = k.barra && W(0, ...k.barra); if (k.nasCostas) J.barra = mais(mais(O, N2, -92), S2, 40); if (k.noQuadril) J.barra = mais(P, N, 128);
@@ -63,6 +63,7 @@ const Boneco = (() => {
     dorsal: (J, q) => ['tronco', [[[ponto(J, 0.86, q.l * 150, -40), 30]], [[ponto(J, 0.7, q.l * 108, -76), 54]], [[ponto(J, 0.48, q.l * 62, -84), 38]], [[ponto(J, 0.24, q.l * 34, -84), 14]]], -1],
     trapezio: (J, q) => ['tronco', [[[ponto(J, 1.06, q.l * 40, -30), 26]], [[ponto(J, 0.94, q.l * 74, -70), 40]], [[ponto(J, 0.72, q.l * 28, -86), 22]]], -1],
     abdomen: (J, q) => ['tronco', [[[ponto(J, 0.58, q.l * 26, 92), 24]], [[ponto(J, 0.36, q.l * 28, 88), 27]], [[ponto(J, 0.1, q.l * 18, 88), 18]]], 1],
+    obliquo: (J, q) => ['tronco', [[[ponto(J, 0.5, q.l * 80, 40), 30]], [[ponto(J, 0.34, q.l * 78, 40), 46]], [[ponto(J, 0.12, q.l * 78, 36), 40]], [[ponto(J, -0.06, q.l * 70, 30), 18]]]],
     gluteo: (J, q) => ['gluteo', [[[mais(mais(J.P, V(q.l * 74, 0, 0)), J.N, -46), 74]], [[mais(lerp(q.ps, q.jo, 0.16), J.N, -34), 62]]], -1]
   };
   function ponto(J, t, x, d) { const c = t < 0.45 ? mais(J.P, J.S, OSSO.tronco * t) : mais(J.meio, J.S2, OSSO.tronco * (t - 0.45)); return mais(mais(c, V(x, 0, 0)), t < 0.45 ? J.N : J.N2, d); }
@@ -89,12 +90,18 @@ const Boneco = (() => {
       const rolo = (c) => { tubo(c, X(A, -205), X(A, 205), 50, 0); const [x, y] = olha(...X(A, 205)); c.beginPath(); c.ellipse(x, y, 50 * Math.sin(0.8029), 50, 0, 0, 7); c.fillStyle = '#35312c'; c.fill(); };
       return [[k > 0 ? 9e3 : -1.9e3, rolo], [k > 0 ? 8.9e3 : -1.95e3, (c) => tubo(c, X(A, 195), X(A, 300), 13)], [9.1e3, (c) => { tubo(c, X(e, 296), X(A, 296), 19, 0); const [x, y] = olha(...X(e, 312)); c.beginPath(); c.ellipse(x, y, 44 * Math.sin(0.8029), 44, 0, 0, 7); c.fillStyle = '#c9c3b9'; c.fill(); c.beginPath(); c.ellipse(x, y, 15 * Math.sin(0.8029), 15, 0, 0, 7); c.fillStyle = '#5b564f'; c.fill(); }]];
     },
+    /* plates hanging from a belt, between the legs: o.cinto = {placas, giro}; they swing like the pendulum they are */
+    cinto(J, r, o) {
+      const L = o.cinto?.placas || [], g = o.cinto?.giro || 0, C = mais(mais(J.P, J.N, 118), J.S, 6), R = L.length ? Math.max(...L.map((k) => Cena.RAIO[k])) : 0, s = 250 + R, [x0, y0] = olha(...C), D = (t) => mais(C, V(0, J.f * 26, -t));
+      if (!L.length) return []; const gira = (c, f) => { c.save(); c.translate(x0, y0); c.rotate(g); c.translate(-x0, -y0); f(c); c.restore(); };
+      return [[perto(C) + 400, (c) => gira(c, (c) => { let e = 0; const q = D(s); L.slice().reverse().forEach((k) => { const [x, y] = olha(q[0], q[1] + J.f * e, q[2]); c.save(); c.translate(x, y); c.scale(-1, 1); o.peca(c, 'p' + k + '-preta', 0, 0); c.restore(); e += ESP[k]; }); const f = J.f * (e + 6), a = olha(...C), b = olha(q[0], q[1] + f, q[2] + 26); c.lineCap = 'round'; [[15, '#2a2723'], [6, '#b9b2a7']].forEach(([w, cor], i) => { c.setLineDash(i ? [10, 15] : []); c.lineWidth = w; c.strokeStyle = cor; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }); c.setLineDash([]); })]];
+    },
     haste(J, r) { const a = r.haste || 480; return [[perto(J.barra), (c) => { tubo(c, mais(J.barra, V(-a, 0, 0)), mais(J.barra, V(a, 0, 0)), 14); }], [perto(J.barra) - 2, (c) => { if (r.polia) cabo(c, V(0, 0, 2130), J.barra); }]]; }
   };
 
   const suave = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
   /* the rep: lower with control, a short stop, lift, a short stop */
-  const momento = (r, seg) => { const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
+  const momento = (r, seg) => { if (r.ciclo) return seg / r.volta % 1; const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
 
   /* o: {cor, laranja, folga (mm), placas, peca, halter, sala} */
   const desenha = (c, r, u, o) => {

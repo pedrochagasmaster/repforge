@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Foco: protótipo da trilha</title>
-<!-- Design prototype, not app code. See README.md. Query: ?inicio=, ?escuro=1, ?grande=1, ?palavras=1, ?largura=, ?altura=, ?parado=1 -->
+<!-- Design prototype, not app code. See README.md. Query: ?inicio=, ?treino=base|corpo|longo, ?escuro=1, ?largura=, ?altura=, ?parado=1 -->
 <style>
 @font-face{font-family:"Plex Sans";src:url(../../../fonts/plexsans.woff2) format("woff2");font-weight:100 700}
 body{margin:0;display:flex;justify-content:center;background:#8883}
@@ -26,13 +26,19 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .passos{display:flex;gap:4px;padding:8px 20px 0}
 .foco .passo{flex:1 1 0;height:3px;border-radius:2px;background:var(--toque);overflow:hidden}
 .foco .passo span{display:block;height:3px;border-radius:2px;background:var(--tinta);transition:width .6s var(--mola)}
-/* the sets: the white marker slides on; what it leaves behind is black */
-.foco .trilho{position:relative;display:flex;gap:6px;margin:12px 16px 0}
-.foco .serie{position:relative;flex:1 1 0;min-width:0;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:16px;white-space:nowrap;color:var(--suave);transition:background-color .25s,color .25s}
+/* the sets: one row that never grows. What matters now is written out, the rest is a dot; the white marker slides on */
+.foco .trilho{position:relative;height:40px;margin:12px 16px 0}
+.foco .serie{position:absolute;left:0;top:50%;box-sizing:border-box;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;white-space:nowrap;color:var(--suave);transition:background-color .25s,color .25s,transform .55s var(--mola),width .55s var(--mola),height .55s var(--mola);pointer-events:none}
+.foco .serie span{transition:opacity .25s .12s}
 .foco .serie.agora{color:var(--tinta);font-weight:600}
 .foco .serie.feita{background:var(--tinta);color:var(--chao);font-weight:600}
+.foco .serie.ponto span{opacity:0;transition-delay:0s}
+.foco .serie.ponto:not(.feita){box-shadow:inset 0 0 0 1.75px var(--vago)}
+.foco .serie.leve.feita{background:var(--vago)}
+.foco .unica{visibility:hidden}
 .foco .novo .serie,.foco .novo .guia{transition:none}
-.foco .guia{position:absolute;left:0;top:0;height:40px;border-radius:20px;background:var(--branco);transition:transform .55s var(--mola)}
+.foco .guia{position:absolute;left:0;top:50%;height:40px;border-radius:20px;background:var(--branco);pointer-events:none;transition:transform .55s var(--mola),width .55s var(--mola),height .55s var(--mola)}
+.foco .abreSeries{position:absolute;inset:-4px 0;width:100%;height:48px;border-radius:24px}
 .foco .miolo{position:relative;flex:1 1 0;min-height:0;margin-bottom:-120px;padding-bottom:120px;scrollbar-width:none}
 .foco .miolo.rola{overflow-y:auto;margin-top:-6px;--fim:linear-gradient(transparent 0,#000 26px,#000 calc(100% - 156px),transparent calc(100% - 118px));-webkit-mask-image:var(--fim);mask-image:var(--fim)}
 .foco .miolo.fixo{overflow:clip;overflow-clip-margin:0px}
@@ -47,11 +53,22 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .redondo{width:56px;height:56px;border-radius:50%;flex:none;background:var(--branco);display:flex;align-items:center;justify-content:center}
 .foco .palco{flex:none;position:relative;width:132%;height:300px;margin-top:8px}
 .foco .cena{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
-.foco .pips{position:relative;z-index:4;display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:330px;margin-top:4px}
+.foco .pips{position:relative;z-index:4;display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:354px;margin-top:4px}
 .foco .pip{box-sizing:border-box;border-radius:50%;flex:none;animation:conta .3s var(--mola) backwards}
 .foco .pip.sim{background:var(--tinta)}
 .foco .pip.nao{box-shadow:inset 0 0 0 1.75px var(--vago)}
 .foco .pip.alem{box-shadow:inset 0 0 0 2.25px var(--laranja)}
+.foco .pip.leve{background:var(--vago)}
+.foco .pip.mais{background:var(--laranja)}
+/* a set the screen counts: each dot fills in its own five seconds */
+.foco .pip.enche::after,.foco .pip.medido::after{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--tinta);transform:scale(var(--f))}
+.foco .pip.enche::after{animation:enche 5s linear var(--d) both}
+.foco .pip.enche.minuto::after{animation-duration:60s}
+.foco .pip.extra::after{background:var(--laranja)}
+.foco .redondo{animation:conta .4s var(--mola)}
+.foco .chip.so .mini{display:none}
+.foco .conta.leve{color:var(--suave)}
+.foco .tudo{position:absolute;z-index:3;inset:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* the rest: a ruler of time. It has no case; it fades at both ends and rises under the point you are at */
 .foco .regua{position:absolute;left:0;bottom:2px;width:100%;height:44px;visibility:hidden;transition:visibility 0s .5s;touch-action:pan-y;cursor:grab}
 .foco .regua.fora{visibility:visible;transition:none}
@@ -77,6 +94,12 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .lista{margin:0 8px;padding:5px 18px 5px 10px;border-radius:32px;background:var(--branco)}
 .foco .linhaFim{display:flex;align-items:center;gap:12px;padding:5px 0}
 .foco .amostra{position:relative;flex:none;width:92px;height:76px;border-radius:22px;background:var(--chao);overflow:hidden}
+/* every set, written out: touch one to correct it */
+.foco .fila{display:flex;align-items:center;width:100%;min-height:48px;padding:0 12px!important;border-radius:18px;text-align:left;font-size:18px!important}
+.foco .fila .num{flex:none;width:28px;color:var(--suave)}.foco .fila .feito{flex:none;font-weight:600}.foco .fila .nota{flex:1 1 0;padding-left:12px;font-size:16px;color:var(--suave)}
+.foco .fila .cabem{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:150px}
+.foco .fila.futura .feito,.foco .fila.leve .feito{font-weight:400;color:var(--suave)}.foco .fila.futura,.foco .fila.leve{cursor:default}
+.foco .fila .pip{animation:none}
 .foco .veu{position:absolute;z-index:5;inset:0;width:100%;height:100%;background:var(--veu);animation:veu .3s}
 .foco .folha{position:absolute;z-index:6;left:8px;right:8px;bottom:8px;max-height:86%;overflow-y:auto;box-sizing:border-box;border-radius:36px;background:var(--branco);padding:24px 12px 12px;animation:sobe .55s var(--mola)}
 .foco .aviso{position:absolute;left:20px;right:20px;top:66px;margin:0;padding:14px 20px;z-index:7;border-radius:26px;background:var(--tinta);color:var(--chao);font-size:16px;line-height:1.4;text-align:center;animation:veu .3s}
@@ -87,12 +110,13 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 @keyframes veu{from{opacity:0}}
 @keyframes sobe{from{transform:translateY(calc(100% + 8px))}}
 @keyframes conta{from{transform:scale(0)}}
+@keyframes enche{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes revela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @container foco (max-height:790px){.foco .topo{padding-top:4px;height:60px}.foco .trilho{margin-top:9px}.foco .faixa{height:46px}.foco .conta{height:74px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .segunda+.acao{margin-top:0}}
 @container foco (max-width:375px){.foco .voz{font-size:19.5px}.foco .conta{font-size:70px}.foco .linhaNum{padding:0 16px}}
 @container foco (max-width:340px){.foco .linhaFim{gap:9px}.foco .linhaFim span{font-size:16px!important}.foco .linhaFim>span:last-child{font-size:20px!important}.foco .lista{padding:5px 14px 5px 7px}}
 @container foco (max-height:690px){.foco .topo .retrato{display:none}.foco .passos{padding-top:2px}.foco .palco,.foco .miolo .pips{display:none}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.68;margin-top:6px!important}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}}
-@media (prefers-reduced-motion:reduce){.foco *,.foco *::before{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.foco *:not(.enche),.foco *::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -109,7 +133,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     </div>
     <div class="passos" role="img" aria-label="{{ v.passosRot }}"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="passo"><span style="width: {{ g.w }}"></span></div></sc-for></div>
     <sc-if value="{{ v.temTrilha }}" hint-placeholder-val="{{ true }}">
-      <div class="{{ v.trilhoClasse }}"><span class="guia" aria-hidden="true" style="width: {{ v.guiaW }}; transform: translateX({{ v.guiaX }})"></span><sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img"><span>{{ f.txt }}</span></div></sc-for></div>
+      <div class="{{ v.trilhoClasse }}"><button type="button" class="abreSeries" aria-label="{{ v.trilhaRot }}" onClick="{{ v.abrirSeries }}"></button><span class="guia" aria-hidden="true" style="width: {{ v.guiaW }}; height: {{ v.guiaH }}; transform: translate({{ v.guiaX }}, -50%)"></span><sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img" style="width: {{ f.w }}; height: {{ f.h }}; transform: translate({{ f.x }}, -50%)"><span>{{ f.txt }}</span></div></sc-for></div>
     </sc-if>
   </header>
 
@@ -128,10 +152,10 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <p class="{{ v.troca }}" style="margin: 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p>
 
       <sc-if value="{{ v.temPalco }}" hint-placeholder-val="{{ true }}">
-        <div class="palco" role="img" aria-label="{{ v.barraRot }}"><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div>
+        <div class="palco" role="img" aria-label="{{ v.barraRot }}" onClick="{{ v.mostra }}"><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div>
       </sc-if>
-      <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}">
-        <div class="pips" role="img" aria-label="{{ v.pipsRot }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: 22px; height: 22px; animation-delay: {{ p.atraso }}"></span></sc-for></div>
+      <sc-if value="{{ v.pipsNoChao }}" hint-placeholder-val="{{ false }}">
+        <div class="pips" role="img" aria-label="{{ v.pipsRot }}" style="gap: {{ v.pipsGap }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}; --f: {{ p.f }}"></span></sc-for></div>
       </sc-if>
       <sc-if value="{{ v.temCaminho }}" hint-placeholder-val="{{ false }}">
         <div class="caminho" role="img" aria-label="{{ v.caminhoRot }}" style="position: relative; width: 340px; height: 150px; margin-top: 70px">
@@ -149,11 +173,12 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     </sc-if>
   </div>
 
+  <sc-if value="{{ v.tudo }}" hint-placeholder-val="{{ false }}"><div class="tudo" aria-hidden="true" onClick="{{ v.principal }}"></div></sc-if>
   <section class="{{ v.papelClasse }}">
     <sc-if value="{{ v.temPips }}" hint-placeholder-val="{{ true }}">
       <div class="linhaPips">
-        <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p class="{{ v.troca }}" style="margin: 0; font-size: 36px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap">{{ v.reps }}<span style="font-size: 19px; letter-spacing: 0"> reps</span></p></sc-if>
-        <div role="img" aria-label="{{ v.pipsRot }}" style="display: flex; gap: 6px"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="8"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}"></span></sc-for></div>
+        <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p class="{{ v.troca }}" style="margin: 0; font-size: 36px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap">{{ v.reps }}<span style="font-size: 19px; letter-spacing: 0">{{ v.repsUn }}</span></p></sc-if>
+        <div role="img" aria-label="{{ v.pipsRot }}" style="display: flex; gap: 6px"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="8"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; margin-left: {{ p.vao }}; animation-delay: {{ p.atraso }}; --d: {{ p.d }}; --f: {{ p.f }}"></span></sc-for></div>
       </div>
     </sc-if>
     <sc-if value="{{ v.temVoz }}" hint-placeholder-val="{{ true }}">
@@ -162,7 +187,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     </sc-if>
     <sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ false }}"><button type="button" class="segunda toca {{ v.troca }}" onClick="{{ v.segunda }}">{{ v.segundaTxt }}</button></sc-if>
     <div class="acao">
-      <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="chip toca" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span><span class="mini" aria-hidden="true"><sc-for list="{{ o.pontos }}" as="k" hint-placeholder-count="1"><span></span></sc-for></span></button></sc-for></sc-if>
+      <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="{{ o.classe }}" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span><span class="mini" aria-hidden="true"><sc-for list="{{ o.pontos }}" as="k" hint-placeholder-count="1"><span></span></sc-for></span></button></sc-for></sc-if>
       <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }} principal toca" onClick="{{ v.principal }}"><span>{{ v.principalTxt }}</span></button></sc-if>
     </div>
   </section>
@@ -173,6 +198,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     <section class="folha">
       <h2 style="margin: 0 12px 14px; font-size: 23px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em">{{ v.folhaTitulo }}</h2>
       <sc-if value="{{ v.temFigura }}" hint-placeholder-val="{{ false }}"><span class="retrato grande" role="img" aria-label="{{ v.nome }}"><canvas data-filme="{{ v.cid }}"></canvas></span></sc-if>
+      <sc-if value="{{ v.temSeries }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: 8px"><sc-for list="{{ v.series }}" as="q" hint-placeholder-count="3"><button type="button" class="{{ q.classe }}" aria-label="{{ q.aria }}" onClick="{{ q.abrir }}"><span class="num">{{ q.num }}</span><span class="feito">{{ q.txt }}</span><span class="nota">{{ q.nota }}</span><span class="cabem" aria-hidden="true"><sc-for list="{{ q.pips }}" as="p" hint-placeholder-count="4"><span class="{{ p.classe }}" style="width: 11px; height: 11px"></span></sc-for></span></button></sc-for></div></sc-if>
       <sc-for list="{{ v.folhaItens }}" as="t" hint-placeholder-count="3"><p style="margin: 0 12px; padding: 0 0 16px; font-size: 18px; line-height: 1.5">{{ t }}</p></sc-for>
     </section>
   </sc-if>
@@ -186,8 +212,8 @@ class DCLogic {
   setState(p) { this.state = { ...this.state, ...p }; desenha(); }
 }
 const MAPA = {"manga":[582,175,33.3,45.9,1.8],"reta":[1060,246,1016.8,184.8,1.6],"w":[1015,278,966.6,209.7,1.8],"pilha":[431,776,215.6,686.0,1.4],"pino":[88,59,46.9,25.2,1.4],"extra":[146,48,72.8,37.8,1.4],"rack-0":[761,506,380.0,326.0,1.7],"rack-1":[761,528,380.18,348.46,1.7],"rack-2":[761,548,380.37,367.93,1.7],"rack-3":[761,565,379.55,385.39,1.7],"rack-4":[761,578,379.74,398.85,1.7],"rack-5":[761,592,379.92,412.32,1.7],"rack-6":[761,603,380.1,423.78,1.7],"rack-7":[761,615,380.29,435.24,1.7],"rack-8":[761,624,380.47,444.71,1.7],"rack-9":[761,582,379.66,402.17,1.7],"p25-preta":[530,678,241.5,335.25,1.5],"p25-laranja":[530,678,241.5,335.25,1.5],"p20-preta":[522,677,241.5,335.25,1.5],"p20-laranja":[522,677,241.5,335.25,1.5],"p15-preta":[464,602,214.5,298.5,1.5],"p15-laranja":[464,602,214.5,298.5,1.5],"p10-preta":[467,606,216.0,299.7,1.8],"p10-laranja":[466,606,215.1,299.7,1.8],"p5-preta":[336,435,153.9,215.1,1.8],"p5-laranja":[336,435,153.9,215.1,1.8],"p2.5-preta":[266,344,121.5,170.1,1.8],"p2.5-laranja":[265,344,121.5,170.1,1.8],"p1.25-preta":[219,285,100.8,141.3,1.8],"p1.25-laranja":[219,285,100.8,141.3,1.8]};
-const SALAS = {"cadeira":[522,728,185.4,699.0,0.54]};
-const URLS = {"manga":"parts/manga.webp","reta":"parts/reta.webp","w":"parts/w.webp","pilha":"parts/pilha.webp","pino":"parts/pino.webp","extra":"parts/extra.webp","rack-0":"parts/rack-0.webp","rack-1":"parts/rack-1.webp","rack-2":"parts/rack-2.webp","rack-3":"parts/rack-3.webp","rack-4":"parts/rack-4.webp","rack-5":"parts/rack-5.webp","rack-6":"parts/rack-6.webp","rack-7":"parts/rack-7.webp","rack-8":"parts/rack-8.webp","rack-9":"parts/rack-9.webp","p25-preta":"parts/p25-preta.webp","p25-laranja":"parts/p25-laranja.webp","p20-preta":"parts/p20-preta.webp","p20-laranja":"parts/p20-laranja.webp","p15-preta":"parts/p15-preta.webp","p15-laranja":"parts/p15-laranja.webp","p10-preta":"parts/p10-preta.webp","p10-laranja":"parts/p10-laranja.webp","p5-preta":"parts/p5-preta.webp","p5-laranja":"parts/p5-laranja.webp","p2.5-preta":"parts/p2.5-preta.webp","p2.5-laranja":"parts/p2.5-laranja.webp","p1.25-preta":"parts/p1.25-preta.webp","p1.25-laranja":"parts/p1.25-laranja.webp","halteres":"parts/halteres.webp","sala-cadeira":"parts/sala-cadeira.webp"};
+const SALAS = {"cadeira":[522,728,185.4,699.0,0.54],"fixa":[806,1334,403.2,1270.2,0.54],"banco":[565,312,282.6,271.2,0.54]};
+const URLS = {"manga":"parts/manga.webp","reta":"parts/reta.webp","w":"parts/w.webp","pilha":"parts/pilha.webp","pino":"parts/pino.webp","extra":"parts/extra.webp","rack-0":"parts/rack-0.webp","rack-1":"parts/rack-1.webp","rack-2":"parts/rack-2.webp","rack-3":"parts/rack-3.webp","rack-4":"parts/rack-4.webp","rack-5":"parts/rack-5.webp","rack-6":"parts/rack-6.webp","rack-7":"parts/rack-7.webp","rack-8":"parts/rack-8.webp","rack-9":"parts/rack-9.webp","p25-preta":"parts/p25-preta.webp","p25-laranja":"parts/p25-laranja.webp","p20-preta":"parts/p20-preta.webp","p20-laranja":"parts/p20-laranja.webp","p15-preta":"parts/p15-preta.webp","p15-laranja":"parts/p15-laranja.webp","p10-preta":"parts/p10-preta.webp","p10-laranja":"parts/p10-laranja.webp","p5-preta":"parts/p5-preta.webp","p5-laranja":"parts/p5-laranja.webp","p2.5-preta":"parts/p2.5-preta.webp","p2.5-laranja":"parts/p2.5-laranja.webp","p1.25-preta":"parts/p1.25-preta.webp","p1.25-laranja":"parts/p1.25-laranja.webp","halteres":"parts/halteres.webp","sala-cadeira":"parts/sala-cadeira.webp","sala-fixa":"parts/sala-fixa.webp","sala-banco":"parts/sala-banco.webp"};
 /* The load as a small physical scene, drawn from rendered parts.
    One orthographic camera took every picture, so a point given in millimetres always lands on the right pixel, at rest or moving.
    Nothing fades, swaps or overshoots: a part is pushed, has mass, touches the next part and stops there. */
@@ -351,7 +377,7 @@ const Boneco = (() => {
   };
   /* turns the numbers of a recipe, at moment u of the rep, into joints in the room */
   const pose = (r, u) => {
-    const m = (a, b) => a == null ? a : Array.isArray(a) ? a.map((x, i) => m(x, (b ?? a)[i])) : typeof a === 'number' ? a + ((b ?? a) - a) * u : a, k = { ...r.a }; Object.keys(r.a).forEach((n) => { k[n] = m(r.a[n], r.b[n]); });
+    const m = (a, b) => a == null ? a : Array.isArray(a) ? a.map((x, i) => m(x, (b ?? a)[i])) : typeof a === 'number' ? a + ((b ?? a) - a) * u : a, k = r.ciclo ? r.ciclo(u) : { ...r.a }; if (!r.ciclo) Object.keys(r.a).forEach((n) => { k[n] = m(r.a[n], r.b[n]); });
     const f = r.costas ? 1 : -1, W = (x, fr, z) => V(x, f * fr, z), th = k.tronco * G, th2 = (k.tronco + (k.arco || 0)) * G, S = W(0, Math.sin(th), Math.cos(th)), S2 = W(0, Math.sin(th2), Math.cos(th2)), N = W(0, Math.cos(th), -Math.sin(th)), N2 = W(0, Math.cos(th2), -Math.sin(th2));
     const P = W(0, ...k.quadril), meio = mais(P, S, OSSO.tronco * 0.45), O = mais(meio, S2, OSSO.tronco * 0.55), cab = (k.tronco + (k.arco || 0) + (k.cabeca || 0)) * G, SC = W(0, Math.sin(cab), Math.cos(cab)), NC = W(0, Math.cos(cab), -Math.sin(cab)), J = { P, meio, O, S, S2, N, N2, SC, NC, f, k };
     J.barra = k.barra && W(0, ...k.barra); if (k.nasCostas) J.barra = mais(mais(O, N2, -92), S2, 40); if (k.noQuadril) J.barra = mais(P, N, 128);
@@ -385,6 +411,7 @@ const Boneco = (() => {
     dorsal: (J, q) => ['tronco', [[[ponto(J, 0.86, q.l * 150, -40), 30]], [[ponto(J, 0.7, q.l * 108, -76), 54]], [[ponto(J, 0.48, q.l * 62, -84), 38]], [[ponto(J, 0.24, q.l * 34, -84), 14]]], -1],
     trapezio: (J, q) => ['tronco', [[[ponto(J, 1.06, q.l * 40, -30), 26]], [[ponto(J, 0.94, q.l * 74, -70), 40]], [[ponto(J, 0.72, q.l * 28, -86), 22]]], -1],
     abdomen: (J, q) => ['tronco', [[[ponto(J, 0.58, q.l * 26, 92), 24]], [[ponto(J, 0.36, q.l * 28, 88), 27]], [[ponto(J, 0.1, q.l * 18, 88), 18]]], 1],
+    obliquo: (J, q) => ['tronco', [[[ponto(J, 0.5, q.l * 80, 40), 30]], [[ponto(J, 0.34, q.l * 78, 40), 46]], [[ponto(J, 0.12, q.l * 78, 36), 40]], [[ponto(J, -0.06, q.l * 70, 30), 18]]]],
     gluteo: (J, q) => ['gluteo', [[[mais(mais(J.P, V(q.l * 74, 0, 0)), J.N, -46), 74]], [[mais(lerp(q.ps, q.jo, 0.16), J.N, -34), 62]]], -1]
   };
   function ponto(J, t, x, d) { const c = t < 0.45 ? mais(J.P, J.S, OSSO.tronco * t) : mais(J.meio, J.S2, OSSO.tronco * (t - 0.45)); return mais(mais(c, V(x, 0, 0)), t < 0.45 ? J.N : J.N2, d); }
@@ -411,12 +438,18 @@ const Boneco = (() => {
       const rolo = (c) => { tubo(c, X(A, -205), X(A, 205), 50, 0); const [x, y] = olha(...X(A, 205)); c.beginPath(); c.ellipse(x, y, 50 * Math.sin(0.8029), 50, 0, 0, 7); c.fillStyle = '#35312c'; c.fill(); };
       return [[k > 0 ? 9e3 : -1.9e3, rolo], [k > 0 ? 8.9e3 : -1.95e3, (c) => tubo(c, X(A, 195), X(A, 300), 13)], [9.1e3, (c) => { tubo(c, X(e, 296), X(A, 296), 19, 0); const [x, y] = olha(...X(e, 312)); c.beginPath(); c.ellipse(x, y, 44 * Math.sin(0.8029), 44, 0, 0, 7); c.fillStyle = '#c9c3b9'; c.fill(); c.beginPath(); c.ellipse(x, y, 15 * Math.sin(0.8029), 15, 0, 0, 7); c.fillStyle = '#5b564f'; c.fill(); }]];
     },
+    /* plates hanging from a belt, between the legs: o.cinto = {placas, giro}; they swing like the pendulum they are */
+    cinto(J, r, o) {
+      const L = o.cinto?.placas || [], g = o.cinto?.giro || 0, C = mais(mais(J.P, J.N, 118), J.S, 6), R = L.length ? Math.max(...L.map((k) => Cena.RAIO[k])) : 0, s = 250 + R, [x0, y0] = olha(...C), D = (t) => mais(C, V(0, J.f * 26, -t));
+      if (!L.length) return []; const gira = (c, f) => { c.save(); c.translate(x0, y0); c.rotate(g); c.translate(-x0, -y0); f(c); c.restore(); };
+      return [[perto(C) + 400, (c) => gira(c, (c) => { let e = 0; const q = D(s); L.slice().reverse().forEach((k) => { const [x, y] = olha(q[0], q[1] + J.f * e, q[2]); c.save(); c.translate(x, y); c.scale(-1, 1); o.peca(c, 'p' + k + '-preta', 0, 0); c.restore(); e += ESP[k]; }); const f = J.f * (e + 6), a = olha(...C), b = olha(q[0], q[1] + f, q[2] + 26); c.lineCap = 'round'; [[15, '#2a2723'], [6, '#b9b2a7']].forEach(([w, cor], i) => { c.setLineDash(i ? [10, 15] : []); c.lineWidth = w; c.strokeStyle = cor; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }); c.setLineDash([]); })]];
+    },
     haste(J, r) { const a = r.haste || 480; return [[perto(J.barra), (c) => { tubo(c, mais(J.barra, V(-a, 0, 0)), mais(J.barra, V(a, 0, 0)), 14); }], [perto(J.barra) - 2, (c) => { if (r.polia) cabo(c, V(0, 0, 2130), J.barra); }]]; }
   };
 
   const suave = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
   /* the rep: lower with control, a short stop, lift, a short stop */
-  const momento = (r, seg) => { const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
+  const momento = (r, seg) => { if (r.ciclo) return seg / r.volta % 1; const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
 
   /* o: {cor, laranja, folga (mm), placas, peca, halter, sala} */
   const desenha = (c, r, u, o) => {
@@ -442,11 +475,24 @@ const Boneco = (() => {
 /* One line of posture per exercise. mm; [across, forward, up] from the middle of the feet. a: start of the rep, b: turning point. */
 const RECEITAS = (() => {
   const pe = [175, 20, 76], alto = { quadril: [-10, 905], tronco: 3 };
+  /* walking and running: where one foot is through a stride; the other is half a stride later */
+  const passada = (T) => (p) => { p = (p % 1 + 1) % 1; const n = T.length; let i = 0; while (i < n - 1 && T[i + 1][0] <= p) i++; const q = (j) => { const v = T[(j % n + n) % n]; return [v[0] + Math.floor(j / n), ...v.slice(1)]; }, [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)], t = (p - b[0]) / (c[0] - b[0]), h = c[0] - b[0]; return [1, 2, 3].map((k) => { const m = (c[k] - a[k]) / (c[0] - a[0]) * h, w = (d[k] - b[k]) / (d[0] - b[0]) * h, s = t * t, z = s * t; return (2 * z - 3 * s + 1) * b[k] + (z - 2 * s + t) * m + (3 * s - 2 * z) * c[k] + (z - s) * w; }); };
+  const corre = passada([[0, 285, 96, -14], [0.17, 0, 76, 0], [0.36, -370, 150, 42], [0.54, -430, 430, 78], [0.72, 60, 395, 40], [0.88, 370, 220, -4]]), anda = passada([[0, 330, 92, -18], [0.28, 20, 76, 0], [0.55, -330, 122, 34], [0.68, -270, 210, 50], [0.84, 130, 120, 8]]);
   return {
     agacha: { nome: 'Agachamento livre com barra', pecas: ['barra'], musculos: ['quadriceps'], a: { ...alto, pe, nasCostas: 1, mao: [330], cotovelo: [0.35, -0.5, -1], joelho: [0.42, 1, 0.1] }, b: { quadril: [-235, 455], tronco: 36, cabeca: -26 } },
+    supino: { nome: 'Supino reto com barra', pecas: ['barra'], musculos: ['peito', 'triceps'], sala: [['banco', -2e3]], a: { quadril: [230, 530], tronco: -90, pe: [230, 500, 76], barra: [-265, 1030], mao: [330], cotovelo: [1, 0.25, -0.6], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: { barra: [-215, 660] } },
     desenv: { nome: 'Desenvolvimento com halteres', pecas: ['halteres'], musculos: ['deltoide', 'triceps'], a: { ...alto, pe: [150, 10, 76], mao: [165, 30, 1955], cotovelo: [1, 0.35, -0.5] }, b: { mao: [330, 50, 1530] } },
     rosca: { nome: 'Rosca direta com barra W', pecas: ['barra'], ondulada: 1, musculos: ['biceps'], ritmo: [1.1, 0.25, 1.8, 0.4], a: { ...alto, pe: [130, 10, 76], barra: [170, 835], mao: [180], cotovelo: [0.15, -1, -0.6] }, b: { barra: [250, 1310], tronco: 0 } },
+    fixa: { nome: 'Barra fixa', pecas: [], musculos: ['dorsal', 'biceps'], costas: 1, sala: [['fixa', -2e3]], ritmo: [1.2, 0.25, 1.9, 0.4], a: { quadril: [0, 1105], tronco: 3, pe: [70, -210, 330], ponta: 62, barra: [0, 2250], mao: [330], cotovelo: [0.8, 0.5, -1], joelho: [0.2, 1, 0], cabeca: -4 }, b: { quadril: [15, 1460], tronco: -10, pe: [70, -170, 680], cabeca: -8 } },
     flexora: { nome: 'Cadeira flexora', pecas: ['alavanca'], alavanca: -1, musculos: ['posterior'], sala: [['cadeira', -2e3]], ritmo: [1.2, 0.3, 1.9, 0.4], a: { quadril: [-250, 590], tronco: -17, pe: [105, 500, 380], ponta: -30, mao: [262, 20, 625], cotovelo: [0.5, -1, 0], joelho: [0.1, 0.4, 1], cabeca: 14 }, b: { pe: [105, 40, 120], ponta: 15 } },
+    fixaPeso: { nome: 'Barra fixa com peso', pecas: ['cinto'], musculos: ['dorsal', 'biceps'], sala: [['fixa', -2e3]], ritmo: [1.2, 0.25, 1.9, 0.4], a: { quadril: [0, 1105], tronco: 3, pe: [120, -150, 330], ponta: 62, barra: [0, 2250], mao: [330], cotovelo: [0.8, 0.5, -1], joelho: [0.5, 1, 0], cabeca: -4 }, b: { quadril: [15, 1460], tronco: -10, pe: [120, -110, 680], cabeca: -8 } },
+    isometrico: { nome: 'Afundo isométrico', pecas: [], musculos: ['quadriceps', 'gluteo'], a: { quadril: [0, 500], tronco: 6, peL: [110, 330, 76], peR: [110, -400, 130], pontaR: 62, mao: [150, 60, 545], cotovelo: [1, -0.6, 0.1], joelho: [0.1, 1, 0] }, b: {} },
+    carrega: { nome: 'Caminhada do fazendeiro', pecas: ['halteres'], musculos: ['trapezio'], volta: 1.25, mini: 0.02, ciclo: (u) => { const L = anda(u), R = anda(u + 0.5), s = Math.cos(u * 4 * Math.PI); return { quadril: [0, 868 - 14 * s], tronco: 3, peL: [80, L[0], L[1]], peR: [80, R[0], R[1]], pontaL: L[2], pontaR: R[2], mao: [262, 25, 792 - 14 * s], eixo: [0, 1, 0], cotovelo: [0.5, -1, 0], joelho: [0.1, 1, 0] }; } },
+    corrida: { nome: 'Corrida', pecas: [], musculos: ['quadriceps', 'panturrilha'], volta: 0.72, mini: 0.02, ciclo: (u) => { const L = corre(u), R = corre(u + 0.5), s = Math.cos(u * 4 * Math.PI + 0.9), b = Math.cos(u * 2 * Math.PI); return { quadril: [0, 872 - 22 * s], tronco: 9, cabeca: -6, peL: [70, L[0], L[1]], peR: [70, R[0], R[1]], pontaL: L[2], pontaR: R[2], maoL: [175, 90 - 235 * b, 1150 - 95 * b - 22 * s], maoR: [175, 90 + 235 * b, 1150 + 95 * b - 22 * s], cotovelo: [0.35, -1, -0.35], joelho: [0.05, 1, 0] }; } },
+    sentado: { nome: 'Descanso no chão', pecas: [], musculos: [], a: { quadril: [-230, 105], tronco: 9, arco: 20, pe: [150, 330, 76], mao: [120, 215, 445], cotovelo: [1, -0.4, -0.2], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: {} },
+    emPe: { nome: 'Descanso em pé', pecas: [], musculos: [], a: { ...alto, pe: [150, 10, 76], mao: [270, 40, 790], cotovelo: [0.5, -1, 0], cabeca: 6 }, b: {} },
+    flexao: { nome: 'Flexão de braço', pecas: [], musculos: ['peito', 'triceps'], a: { eixo: [0.25, 1, -0.12], quadril: [-120, 560], tronco: 72, pe: [70, -900, 130], ponta: 72, mao: [290, 420, 34], cotovelo: [1, -0.7, 0.2], joelho: [0, 0.2, -1], cabeca: -8 }, b: { quadril: [-90, 235], tronco: 86, pe: [70, -900, 130] } },
+    prancha: { nome: 'Prancha', pecas: [], musculos: ['obliquo'], a: { quadril: [-120, 330], tronco: 84, pe: [80, -930, 130], ponta: 72, mao: [170, 640, 40], cotovelo: [0, -1, -1], joelho: [0, 0.2, -1], cabeca: -8 }, b: {} },
   };
 })();
 
@@ -454,18 +500,18 @@ const RECEITAS = (() => {
 const Figura = (() => {
   const caixa = {}, HALTER = 208;
   const quadro = (r, so) => caixa[r.nome + (so ?? '')] ||= (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; const P = (p, m) => { const [x, y] = Boneco.olha(...p); a = Math.min(a, x - m); b = Math.max(b, x + m); c = Math.min(c, y - m); d = Math.max(d, y + m); };
-    (so == null ? [0, 0.5, 1] : [so]).forEach((u) => { const J = Boneco.pose(r, u); [J.L, J.R].forEach((q) => { P(q.gr, r.pecas.includes('halteres') ? 170 : 50); P(q.to, 90); P(q.co, 50); P(q.jo, 60); }); P([J.O[0] + J.SC[0] * 215, J.O[1] + J.SC[1] * 215, J.O[2] + J.SC[2] * 215], 105); P(J.P, 110); if (so == null && J.barra && r.pecas.includes('barra')) { const k = r.ondulada ? 540 : 880; P([J.barra[0] + k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); P([J.barra[0] - k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); } });
+    (so == null ? r.ciclo ? [0, 0.2, 0.4, 0.6, 0.8] : [0, 0.5, 1] : [so]).forEach((u) => { const J = Boneco.pose(r, u); [J.L, J.R].forEach((q) => { P(q.gr, r.pecas.includes('halteres') ? 170 : 50); P(q.to, 90); P(q.co, 50); P(q.jo, 60); }); P([J.O[0] + J.SC[0] * 215, J.O[1] + J.SC[1] * 215, J.O[2] + J.SC[2] * 215], 105); P(J.P, 110); if (so == null && J.barra && r.pecas.includes('barra')) { const k = r.ondulada ? 540 : 880; P([J.barra[0] + k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); P([J.barra[0] - k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); } });
     if (so == null) (r.sala || []).forEach(([n, , dy]) => { const [w, h, ax, ay, q] = SALAS[n], [x, y] = Boneco.olha(0, dy || 0, 0); a = Math.min(a, x - ax / q); b = Math.max(b, x + (w - ax) / q); c = Math.min(c, y - ay / q); d = Math.max(d, y + (h - ay) / q); }); return [a, b, c, d]; })();
-  const nomes = (r, placas) => [...new Set(r.pecas.includes('barra') ? placas.map((k) => 'p' + k + '-preta') : []), ...(r.pecas.includes('halteres') ? ['halteres'] : []), ...(r.sala || []).map(([n]) => 'sala-' + n)];
+  const nomes = (r, placas, o) => [...new Set(r.pecas.includes('barra') ? placas.map((k) => 'p' + k + '-preta') : []), ...(r.pecas.includes('halteres') ? ['halteres'] : []), ...(r.sala || []).map(([n]) => 'sala-' + n), ...(r.pecas.includes('cinto') ? (o.cinto?.placas || []).map((k) => 'p' + k + '-preta') : [])];
   const mostra = (tela, r, u, o) => {
-    const N = nomes(r, o.placas); if (N.map((n) => Cena.carrega(URLS[n], n, o.refaz)).some((x) => !x)) return false;
+    if (o.moveis) r = { ...r, sala: o.moveis }; const N = nomes(r, o.placas, o); if (N.map((n) => Cena.carrega(URLS[n], n, o.refaz)).some((x) => !x)) return false;
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(o.W * d), H = Math.round(o.H * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
-    const [a, b, t, e] = quadro(r, o.perto ? u : null), m = o.margem ?? 0.05, k = Math.min(W * (1 - 2 * m) / (b - a), H * (1 - 2 * m) / (e - t), H / (o.perto ? 1250 : 1900)), c = tela.getContext('2d'), img = Cena.imagens;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k, 0, 0, k, W / 2 - k * (a + b) / 2, H / 2 - k * (t + e) / 2);
-    Boneco.desenha(c, r, u, { cor: o.cor, laranja: o.laranja, folga: Math.max(7, 1.5 * d / k), placas: o.placas,
+    const [a, b, t, e] = quadro(o.como || r, o.perto ? u : null), m = o.margem ?? 0.05, k = Math.min(W * (1 - 2 * m) / (b - a), (H - (o.pe || 0) * d) * (1 - 2 * m) / (e - t), H / (o.menor || (o.perto ? 1250 : 1900))), c = tela.getContext('2d'), img = Cena.imagens;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k, 0, 0, k, W / 2 - k * (a + b) / 2, (H - (o.pe || 0) * d) / 2 - k * (t + e) / 2);
+    Boneco.desenha(c, r, u, { cor: o.cor, laranja: o.laranja, folga: Math.max(7, (o.fresta || 1.5) * d / k), placas: o.placas, cinto: o.cinto,
       peca: (c, n, x, y) => { const [w, h, ax, ay, q] = MAPA[n]; c.drawImage(img[n], x - ax / q, y - ay / q, w / q, h / q); },
       halter: (c, p, v) => { const [x, y] = Boneco.olha(...p), s = HALTER / 0.55 * Math.cbrt((o.kg || 22) / 22); let az = Math.atan2(v[1], v[0]) * 180 / Math.PI, el = Math.asin(Math.max(-1, Math.min(1, v[2]))) * 180 / Math.PI; if (el < 0) { el = -el; az += 180; } az = (az % 360 + 360) % 360; let j = Math.round(el / 15), i = Math.round(az / 15) % 24; if (i > 11) i -= 12; if (j === 6) i = 0; c.drawImage(img.halteres, i * HALTER, j * HALTER, HALTER, HALTER, x - s / 2, y - s / 2, s, s); },
-      sala: (c, n) => { const [w, h, ax, ay, q] = SALAS[n]; c.drawImage(img['sala-' + n], -ax / q, -ay / q, w / q, h / q); } });
+      sala: (c, n) => { const [w, h, ax, ay, q] = SALAS[n]; c.globalAlpha = o.salaAlfa ?? 1; c.drawImage(img['sala-' + n], -ax / q, -ay / q, w / q, h / q); } });
     return true;
   };
   return { mostra };
@@ -516,6 +562,7 @@ const Passagem = (() => {
   const anima = (raiz, f) => {
     const n = mede(raiz, true), E = suave(), T = 560, tinta = getComputedStyle(raiz).getPropertyValue('--tinta').trim(), sobra = raiz.querySelector('.fantasmas');
     if (f.papel && n.papel && Math.abs(f.papel.y - n.papel.y) > 0.5) raiz.querySelector('.papel').animate([{ top: f.papel.y - n.papel.y + 'px' }, { top: '0px' }], { duration: T, easing: E, pseudoElement: '::before' });
+    if (!f.pips.length && f.papel && n.papel && f.papel.y - n.papel.y > 8) raiz.querySelector('.linhaPips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 440 });   /* new dots wait for the sheet to reach them */
     /* reps keep their identity; the ones still in you come from the answer you touched */
     const feitas = raiz.querySelectorAll('.papel .pip,.pips .pip'), mesmo = f.passo.split('.')[0] === raiz.dataset.passo.split('.')[0];
     if (mesmo) feitas.forEach((el, i) => { const b = n.pips[i], a = i < f.pips.length ? f.pips[i] : f.mini?.[i - f.pips.length]; if (!a) return; el.animate([{ transform: `translate(${a.x + a.w / 2 - b.x - b.w / 2}px,${a.y + a.h / 2 - b.y - b.h / 2}px) scale(${a.w / b.w})` }, { transform: 'none' }], { duration: i < f.pips.length ? T : 460, delay: i < f.pips.length ? i * 9 : 0, easing: E, fill: 'backwards' }); });
@@ -548,43 +595,67 @@ const Passagem = (() => {
 })();
 
 class Component extends DCLogic {
-  /* Example data. forca: estimated one-rep strength in kg; cansaco: share of it lost with each set; hist: load of each past session. */
+  /* Example data. forca: estimated one-rep strength in kg; cansaco: share of it lost with each set; hist: each past session.
+     tipo says what a dot is worth: one rep, 5 seconds (tempo), 5 metres (distancia) or one minute (longo).
+     corpo: bodyweight that counts toward the load; without any load it is 1, so the body itself is the whole load. */
   lista() {
-    return [
-      { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100] },
-      { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45] },
-      { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, escala: 1.3, kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] },
-      { id: 'desenv', nome: 'Desenvolvimento com halteres', halter: true, kg: 22, passo: 2, forca: 22 * (1 + 10 / 30), cansaco: 0.03, mira: 7, n: 3, descanso: 90, hist: [18, 20, 20, 22] }
-    ];
+    const i = this.props.inicio || '', eh = (...p) => p.some((x) => i.startsWith(x)), t = eh('corpo', 'ajuda', 'cinto', 'tempo', 'lado', 'dist', 'corr') ? 'corpo' : eh('aquece', 'teste', 'muitas') ? 'longo' : this.props.treino || 'base';
+    const E = {
+      agacha: { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100] },
+      flexora: { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45] },
+      rosca: { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, escala: 1.3, kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] },
+      desenv: { id: 'desenv', nome: 'Desenvolvimento com halteres', halter: true, kg: 22, passo: 2, forca: 22 * (1 + 10 / 30), cansaco: 0.03, mira: 7, n: 3, descanso: 90, hist: [18, 20, 20, 22] },
+      supino: { id: 'supino', nome: 'Supino reto com barra', barra: 20, kg: 80, passo: 2.5, forca: 80 * (1 + 4.6 / 30), cansaco: 0.0005, mira: 3, n: 8, descanso: 120, hist: [72.5, 75, 77.5, 77.5] },
+      flexao: { id: 'flexao', nome: 'Flexão de braço', tipo: 'corpo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 14 / 30, cansaco: 0.027, n: 3, descanso: 60, hist: [10, 11, 11, 12] },
+      ajuda: { id: 'ajuda', fig: 'fixa', nome: 'Barra fixa com ajuda da máquina', ajuda: true, corpo: 78, kg: 20, passo: 5, pilha: true, forca: 58 * (1 + 9 / 30), cansaco: 0.022, mira: 5, n: 3, descanso: 90, hist: [35, 30, 25, 25] },
+      cinto: { id: 'cinto', fig: 'fixaPeso', nome: 'Barra fixa com peso', cinto: true, corpo: 78, corpo2d: true, kg: 10, passo: 2.5, forca: 88 * (1 + 8 / 30), cansaco: 0.022, mira: 6, n: 3, descanso: 120, hist: [5, 7.5, 7.5, 7.5] },
+      prancha: { id: 'prancha', nome: 'Prancha', tipo: 'tempo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 10 / 30, cansaco: 0.022, n: 3, descanso: 60, hist: [6, 7, 8, 8] },
+      lado: { id: 'lado', fig: 'isometrico', nome: 'Afundo isométrico', tipo: 'tempo', lado: true, corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 7 / 30, cansaco: 0.02, n: 2, descanso: 60, hist: [4, 5, 5, 5] },
+      dist: { id: 'dist', fig: 'carrega', nome: 'Caminhada do fazendeiro', tipo: 'distancia', halter: true, kg: 24, passo: 2, forca: 24 * (1 + 9 / 30), cansaco: 0.022, mira: 7, n: 3, descanso: 90, hist: [20, 22, 22, 24] },
+      corr: { id: 'corr', fig: 'corrida', nome: 'Corrida', tipo: 'longo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1, cansaco: 0, alvo: 20, km: 3.3, n: 1, descanso: 0, hist: [2.9, 3, 3.2, 3.2], meio: 0.02 }
+    };
+    return { base: ['agacha', 'flexora', 'rosca', 'desenv'], corpo: ['flexao', 'ajuda', 'cinto', 'prancha', 'lado', 'dist', 'corr'], longo: ['agacha', 'supino', 'flexora'] }[t].map((k) => t !== 'longo' ? E[k] : k === 'agacha' ? { ...E[k], aquec: [{ kg: 20, reps: 8 }, { kg: 57.5, reps: 5 }, { kg: 82.5, reps: 2 }] } : k === 'flexora' ? { ...E[k], n: 3, teste: true } : E[k]);
   }
+  /* What a dot is worth, and how each quantity is written. */
+  por(e) { return { tempo: 5, distancia: 5 }[e.tipo] || 1; }
+  med(e, q) { const v = Math.round(q * this.por(e)); return e.tipo === 'tempo' && v > 59 ? this.rel(v) : String(v); }
+  un(e, q) { return { tempo: Math.round(q * 5) > 59 ? 'min' : 'segundos', distancia: 'metros', longo: 'minutos' }[e.tipo] || (q === 1 ? 'rep' : 'reps'); }
+  tx(e, q) { return this.med(e, q) + ({ tempo: Math.round(q * 5) > 59 ? '' : ' s', distancia: ' m', longo: ' min' }[e.tipo] || (q === 1 ? ' rep' : ' reps')); }
+  semCarga(e) { return !e.passo; }
+  peso(e, kg) { return e.ajuda ? e.corpo - kg : (e.corpo || 0) + kg; }
   /* Everything is worked out again from the logged sets, so correcting one corrects what follows. */
   estado(e, f) {
     let forca = e.forca, kg = e.kg, motivo = '';
     f.forEach((x, i) => {
       kg = x.kg; motivo = '';
       if (typeof x.sobra !== 'number') return;
-      const obs = x.reps + x.sobra, dif = forca == null ? x.sobra - 1 : obs - this.limite(forca, e, i, x.kg);
-      if (dif >= 2) { kg += e.passo; motivo = 'sobe'; } else if (dif <= -2) { kg -= e.passo; motivo = 'desce'; }
-      forca = x.kg * (1 + obs / 30) / (1 - e.cansaco * i);
+      const obs = x.reps + x.sobra, dif = forca == null ? x.sobra - 1 : Math.round(obs - this.limite(forca, e, i, x.kg)), s = e.ajuda ? -1 : 1;
+      if (dif >= 2) { kg += s * e.passo; motivo = 'sobe'; } else if (dif <= -2) { kg -= s * e.passo; motivo = 'desce'; }
+      forca = this.peso(e, x.kg) * (1 + obs / 30) / (1 - e.cansaco * i);
     });
     return { forca, kg, motivo };
   }
-  limite(forca, e, i, kg) { return Math.max(2, Math.floor(30 * (forca * (1 - e.cansaco * i) / kg - 1) + 0.15)); }
+  limite(forca, e, i, kg) { return Math.max(2, Math.floor(30 * (forca * (1 - e.cansaco * i) / this.peso(e, kg) - 1) + 0.15)); }
   prever(e, f, i, kg) {
     const st = this.estado(e, f), c = kg ?? st.kg;
+    if (e.tipo === 'longo') return { kg: 0, reps: e.alvo, lim: e.alvo };
     if (st.forca == null) return { kg: c, reps: e.reps, lim: null };
     const lim = this.limite(st.forca, e, i, c); return { kg: c, reps: lim - 1, lim };
   }
+  /* Next time. dif is always progress: more load, more reps, more time, or less help. */
   proxima(e, f) {
-    const st = this.estado(e, f), hoje = f[0].kg; let kg = hoje - e.passo;
-    for (let c = hoje - e.passo; c <= hoje + 2 * e.passo; c += e.passo) if (this.limite(st.forca ?? 0, e, 0, c) - 1 >= e.mira) kg = c;
-    return { kg, reps: this.limite(st.forca ?? 0, e, 0, kg) - 1, dif: kg - hoje };
+    const st = this.estado(e, f), hoje = f[0].kg;
+    if (e.tipo === 'longo') { const km = Math.round((f[0].km * 1.05) * 10) / 10; return { kg: 0, km, reps: e.alvo, dif: Math.round((km - f[0].km) * 10) / 10 }; }
+    if (this.semCarga(e)) { const h = Math.floor(f[0].reps), q = Math.max(h - 1, Math.min(h + 2, this.limite(st.forca, e, 0, 0) - 1)), r = f.every((x) => x.sobra >= 1) ? Math.max(q, h + 1) : q; return { kg: 0, reps: r, dif: r - h }; }
+    const s = e.ajuda ? -1 : 1; let kg = hoje - s * e.passo;
+    for (let i = -1; i <= (e.ajuda ? 1 : 2); i++) { const c = hoje + s * i * e.passo; if (this.limite(st.forca ?? 0, e, 0, c) - 1 >= e.mira) kg = c; }
+    return { kg, reps: this.limite(st.forca ?? 0, e, 0, kg) - 1, dif: s * (kg - hoje) };
   }
   comeco() {
-    const b = { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, total: 120, folha: null, aviso: null }, L = this.lista(), i = this.props.inicio ?? 'antes';
-    const faz = (e, sobras) => { const f = []; sobras.forEach((s, k) => { const p = this.prever(e, f, k); f.push({ kg: p.kg, reps: p.reps, sobra: s }); }); return f; };
+    const b = { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, total: 120, folha: null, aviso: null, aq: {}, prova: {}, lado: 0, t0: null, fixo: null }, L = this.lista(), i = this.props.inicio ?? 'antes', onde = (id) => L.findIndex((x) => x.id === id);
+    const faz = (e, sobras) => { const f = []; sobras.forEach((s, k) => { const p = this.prever(e, f, k); f.push({ kg: p.kg, reps: p.reps, sobra: s, ...(e.km ? { km: e.km } : {}) }); }); return f; };
     if (i === 'maquina' || i === 'halteres') return { ...b, ex: i === 'maquina' ? 1 : 3 };
-    const poe = (x, sobras, m) => Object.assign(b, { ex: x, feitos: { ...b.feitos, [L[x].id]: faz(L[x], sobras) } }, m);
+    const poe = (x, sobras, m) => { x = typeof x === 'string' ? onde(x) : x; Object.assign(b, { ex: x, feitos: { ...b.feitos, [L[x].id]: faz(L[x], sobras) } }, m); };
     if (i === 'carga') b.kg = 105;
     if (i === 'conferir') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114 });
     if (i === 'reacao') poe(0, [4], { modo: 'descanso', resto: 84 });
@@ -594,6 +665,39 @@ class Component extends DCLogic {
     if (i === 'nova') b.ex = 2;
     if (i === 'aprendeu') poe(2, [3], { modo: 'descanso', resto: 60, total: 90 });
     if (i === 'fim') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], {}); poe(2, [3, 1, 1], {}); poe(3, [1, 1, 1], { modo: 'fim' }); }
+    /* without load */
+    if (i === 'corpoConferir') poe('flexao', [null], { modo: 'conferir', conf: 0, resto: 55 });
+    if (i === 'corpoDescanso') poe('flexao', [3], { modo: 'descanso', resto: 41, total: 60 });
+    if (i === 'corpoFecho') poe('flexao', [1, 1, 1], { modo: 'fecho', resto: 40 });
+    if (i === 'ajuda') b.ex = onde('ajuda');
+    if (i === 'ajudaFecho') poe('ajuda', [3, 2, 1], { modo: 'fecho', resto: 40 });
+    if (i === 'cinto') b.ex = onde('cinto');
+    if (i.startsWith('tempo')) b.ex = onde('prancha');
+    if (i === 'tempoPronto') Object.assign(b, { modo: 'valendo', fixo: -3 });
+    if (i === 'tempoValendo') Object.assign(b, { modo: 'valendo', fixo: 32 });
+    if (i === 'tempoPassou') Object.assign(b, { modo: 'valendo', fixo: 56 });
+    if (i === 'tempoConferir') { poe('prancha', [null], { modo: 'conferir', conf: 0, resto: 55 }); b.feitos.prancha[0].reps = 47 / 5; }
+    if (i === 'tempoDescanso') poe('prancha', [1], { modo: 'descanso', resto: 41, total: 60 });
+    if (i === 'lado') b.ex = onde('lado');
+    if (i === 'ladoOutro') Object.assign(b, { ex: onde('lado'), modo: 'valendo', lado: 1, seg: 31, fixo: 12 });
+    if (i === 'dist') b.ex = onde('dist');
+    if (i === 'distConferir') poe('dist', [null], { modo: 'conferir', conf: 0, resto: 85 });
+    if (i === 'corr') b.ex = onde('corr');
+    if (i === 'corrValendo') Object.assign(b, { ex: onde('corr'), modo: 'valendo', fixo: 754 });
+    if (i === 'corrConferir') poe('corr', [null], { modo: 'conferir', conf: 0 });
+    if (i === 'corpoFim') { poe('flexao', [1, 1, 1]); poe('ajuda', [3, 2, 1]); poe('cinto', [1, 1, 1]); poe('prancha', [1, 1, 1]); poe('lado', [1, 1]); poe('dist', [1, 1, 1]); poe('corr', [1], { modo: 'fim' }); }
+    /* warm-up, test set, many sets */
+    if (i === 'aquece2') Object.assign(b, { aq: { agacha: 1 }, resto: 42, total: 60 });
+    if (i === 'aquece3') Object.assign(b, { aq: { agacha: 2 }, resto: 42, total: 60 });
+    if (i === 'aquecePronto') Object.assign(b, { aq: { agacha: 3 }, resto: 42, total: 60 });
+    if (i.startsWith('teste')) poe('flexora', [1, 1], { modo: 'descanso', resto: 62, total: 90 });
+    if (i === 'testePalpite') b.prova = { flexora: 11 };
+    if (i === 'testeVai') Object.assign(b, { prova: { flexora: 11 }, modo: 'antes', resto: null });
+    if (i === 'testeFez') { b.feitos.flexora.push({ kg: 45, reps: 13, sobra: 0, palpite: 11 }); Object.assign(b, { prova: { flexora: 11 }, modo: 'conferir', conf: 2, resto: 80 }); }
+    if (i === 'muitas') poe('supino', [1, 1, 1, 1], {});
+    if (i === 'muitasDescanso') poe('supino', [1, 1, 1, 1], { modo: 'descanso', resto: 84 });
+    if (i === 'muitasSeries') poe('supino', [1, 1, 1, 1], { modo: 'descanso', resto: 84, folha: 'series' });
+    if (onde('agacha') === 0 && b.ex > 0) b.aq = { agacha: 9 };
     return b;
   }
   /* A step of the loop: remember where everything is, change the state, then let each thing travel to its new place. */
@@ -603,15 +707,15 @@ class Component extends DCLogic {
       const f = Passagem.foto(raiz, escolha), o = new MutationObserver(() => { if (raiz.dataset.passo === f.passo) return; o.disconnect(); Passagem.anima(raiz, f); });
       o.observe(raiz, { attributes: true, attributeFilter: ['data-passo'] }); setTimeout(() => o.disconnect(), 600);
     }
-    this._salto = Date.now() + 90; this.setState(p);   /* digits roll only while they count the same thing */
+    this._salto = Date.now() + 90; this._seq = (this._seq || 0) + 1; this.setState(p);   /* digits roll only while they count the same thing */
   }
   est() { if (!this._base) this._base = this.comeco(); return { ...this._base, ...(this.state || {}) }; }
-  componentDidMount() { if (!this.props.parado) this._t = setInterval(() => this.segundo(), 1000); }
-  componentWillUnmount() { clearInterval(this._t); clearTimeout(this._a); }
+  componentDidMount() { if (!this.props.parado) { this._t = setInterval(() => this.segundo(), 1000); this._h = setInterval(() => this.cronometro(), 100); const s = this.est(); if (s.fixo != null) this.setState({ t0: Date.now() - s.fixo * 1000, fixo: null }); } }
+  componentWillUnmount() { clearInterval(this._t); clearInterval(this._h); clearTimeout(this._a); }
   segundo() {
     const s = this.est(); if (s.resto == null || this._vol?.mao) return;
     const resto = s.resto - 1;
-    if (resto <= 0 && s.modo === 'descanso') this.passa({ resto: null, modo: 'antes', kg: null }); else this.setState({ resto: Math.max(0, resto) });
+    if (resto <= 0 && s.modo === 'descanso') this.passa({ resto: null, modo: 'antes', kg: null }); else this.setState({ resto: resto <= 0 && s.modo === 'antes' ? null : Math.max(0, resto) });
   }
   num(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
   rel(t) { return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
@@ -639,11 +743,13 @@ class Component extends DCLogic {
   pinta(tenta = 0) {
     const s = this._quadro, parado = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (!s) return;
     const acha = (id) => document.querySelector('[data-cena="' + id + '"]'), acha2 = (k, id) => document.querySelector('[data-' + k + '="' + id + '"]'), refaz = this._refaz ||= () => { if (this._pede) return; this._pede = true; requestAnimationFrame(() => { this._pede = false; this.pinta(); }); };
-    (s.lista || []).forEach((q) => { const t = acha(q.cid); if (t) { const [k, ox, oy, L, A] = this.palcoDe(q.e, 92, true); Cena.mostra(t, this.arma(q.e, q.kg, q.kg, 92, true), MAPA, URLS, k, ox, oy, L, A, refaz); } });
-    if (s.fig) { const t = acha2('figura', s.cid), g = acha2('filme', s.cid); if (t) this.retrato(t, RECEITAS[s.fig.id].mini ?? 1, refaz, 0.02, true); if (g) { if (parado) this.retrato(g, RECEITAS[s.fig.id].mini ?? 1, refaz, 0.06); else { this.retrato(g, 0, refaz, 0.06); this.filma(); } } }
+    (s.lista || []).forEach((q) => { const t = acha(q.cid); if (t && q.e.corpo2d) this.boneco(t, q.e, { W: 92, H: 76, u: q.e.meio ?? 0.5, perto: true, menor: 1500, margem: 0.08, refaz }); else if (t) { const [k, ox, oy, L, A] = this.palcoDe(q.e, 92, true); Cena.mostra(t, this.arma(q.e, q.kg, q.kg, 92, true), MAPA, URLS, k, ox, oy, L, A, refaz); } });
+    if (s.fig) { const t = acha2('figura', s.cid), g = acha2('filme', s.cid); if (t) this.retrato(t, RECEITAS[s.fig.fig || s.fig.id].mini ?? 1, refaz, 0.02, true); if (g) { if (parado) this.retrato(g, RECEITAS[s.fig.fig || s.fig.id].mini ?? 1, refaz, 0.06); else { this.retrato(g, 0, refaz, 0.06); this.filma(); } } }
     this.regua(parado); if (!s.e) return;
     const t = acha(s.cid); if (!t) { if (tenta < 20) requestAnimationFrame(() => this.pinta(tenta + 1)); return; }
-    if (!this._cena || this._cena.ex !== s.e.id) { this._cena = this.arma(s.e, s.kg, s.base, s.W); this._cena.ex = s.e.id; }
+    if (s.corpo) { this.corpo(t, refaz, parado); return; } this._corpo = null;
+    if (!this._cena || this._cena.ex !== s.e.id) { this._cena = this.arma(s.e, s.kg, s.base, s.W); this._cena.ex = s.e.id; this._cena.baseKg = s.base; }
+    if (s.e.barra && this._cena.baseKg !== s.base) { this._cena.baseKg = s.base; this._cena.base = this.soma(s.e, s.base); this._cena.tem.forEach((p) => { p.nova = false; }); }   /* what was new is now simply on the bar */
     const c = this._cena, [k, ox, oy, L, A] = this.largo(s.e, s.W);
     if (!s.segura) { const alvo = s.e.pilha || s.e.halter ? s.kg : this.soma(s.e, s.kg); if (parado && c.ultimo !== s.kg) c.fixa(alvo); else c.quer(alvo); c.ultimo = s.kg; }
     const mostra = () => Cena.mostra(acha(s.cid) || t, c, MAPA, URLS, k, ox, oy, L, A, refaz), pronto = mostra();
@@ -658,14 +764,48 @@ class Component extends DCLogic {
     };
     requestAnimationFrame(quadro);
   }
+  /* No load: the body takes the place of the load on the stage, and its colour. With a belt, the plates are the load again. */
+  noCinto(kg) { let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
+  tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
+  boneco(tela, e, o) {
+    const r = RECEITAS[o.r || e.fig || e.id], esc = this.props.escuro, tinta = e.cinto || o.claro ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
+    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: [], salaAlfa: 0.55, cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, kg: e.kg, ...o });
+  }
+  /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
+  corpo(t, refaz, parado) {
+    const s = this._quadro, e = s.e, W = s.W * 1.32, agora = performance.now(), alvo = e.id + '.' + (s.corpo === 'descansa' ? 'descansa' : 'faz');
+    let c = this._corpo; const novo = !c || c.ex !== e.id;
+    if (novo) c = this._corpo = { ex: e.id, pose: alvo, t0: s.corpo === 'faz' && !s.feitas && e.tipo !== 'tempo' && e.tipo !== 'longo' ? agora + 700 : null, giro: 0, vg: 0, kg: s.kg };
+    if (c.kg !== s.kg) { c.kg = s.kg; c.vg += 1.5; }                                                        /* the hand that hangs a plate sets it swinging */
+    const pinta = () => {
+      const q = this._quadro, tela = document.querySelector('[data-cena="' + q.cid + '"]'), k = this._corpo; if (!tela || !q.e || !k) return false;
+      const r = RECEITAS[q.e.fig || q.e.id], dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
+      if (d >= T) k.t0 = null;
+      const corre = q.e.tipo === 'longo', u = corre ? (parado ? 0.02 : conta ? Boneco.momento(r, h) : r.mini) : d >= 0 && d < T ? Boneco.momento(r, d) : 0;
+      return this.boneco(tela, q.e, { W, H: 300, u: dorme ? 0 : u, r: dorme ? (r.sala || corre || q.e.lado ? 'emPe' : 'sentado') : null, como: dorme && !r.sala ? null : r, moveis: r.sala, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+    };
+    const roda = () => {
+      if (parado || this._roda) return; this._roda = true; let antes = 0;
+      const quadro = (tt) => { const k = this._corpo; if (!k) { this._roda = false; return; } const dt = Math.min(0.05, (tt - (antes || tt)) / 1000); antes = tt; for (let i = 0; i < 8; i++) { k.vg += (-21 * Math.sin(k.giro) - 1.7 * k.vg) * dt / 8; k.giro += k.vg * dt / 8; } if (Math.abs(k.giro) < 0.002 && Math.abs(k.vg) < 0.01) k.giro = k.vg = 0; if (!pinta()) { this._roda = false; return; } if (k.t0 != null || k.vg || (this._quadro.corpo === 'segura' && this._quadro.e?.tipo === 'longo')) requestAnimationFrame(quadro); else if (this._quadro.corpo === 'segura') setTimeout(() => requestAnimationFrame(quadro), 200); else this._roda = false; };   /* a hold only changes colour, so five frames a second are enough */
+      requestAnimationFrame(quadro);
+    };
+    if (c.pose !== alvo && !parado) {                                                                      /* a clean cut between two poses: the body never slides through the floor */
+      if (this._corta) return; this._corta = true;
+      t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in' }).onfinish = () => { this._corta = false; const q = this._quadro; if (!this._corpo || !q.corpo || !q.e || q.e.id !== this._corpo.ex) return; this._corpo.pose = q.e.id + '.' + (q.corpo === 'descansa' ? 'descansa' : 'faz'); this._corpo.t0 = null; pinta(); const z = document.querySelector('[data-cena="' + q.cid + '"]'); z?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); roda(); };
+      return;
+    }
+    c.pose = alvo; pinta(); roda();
+  }
+  /* seconds since the set began; below zero while you get into position */
+  tempoDe() { const s = this.est(); return s.modo !== 'valendo' ? 0 : s.fixo != null ? s.fixo : (Date.now() - s.t0) / 1000; }
   /* The figure for an exercise, holding the load on the screen now. */
   retrato(tela, u, refaz, margem, perto) {
-    const q = this._quadro, r = RECEITAS[q.fig.id], a = tela.parentNode.getBoundingClientRect(), z = a.width / (tela.parentNode.offsetWidth || a.width) || 1, esc = this.props.escuro;
-    return Figura.mostra(tela, r, u, { W: a.width / z, H: a.height / z, margem, perto, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', placas: q.fig.barra ? this.soma(q.fig, q.figKg) : [], kg: q.figKg, refaz });
+    const q = this._quadro, r = RECEITAS[q.fig.fig || q.fig.id], a = tela.parentNode.getBoundingClientRect(), z = a.width / (tela.parentNode.offsetWidth || a.width) || 1, esc = this.props.escuro;
+    return Figura.mostra(tela, r, u, { W: a.width / z, H: a.height / z, margem, perto, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', placas: q.fig.barra ? this.soma(q.fig, q.figKg) : [], cinto: { placas: q.fig.cinto ? this.noCinto(q.figKg) : [], giro: 0 }, kg: q.figKg, refaz });
   }
   filma() {
     if (this._filma) return; this._filma = true; let t0 = 0;
-    const quadro = (t) => { const q = this._quadro, tela = document.querySelector('[data-filme="' + q.cid + '"]'); if (!tela || !q.fig) { this._filma = false; return; } if (!t0) t0 = t; this.retrato(tela, Boneco.momento(RECEITAS[q.fig.id], (t - t0) / 1000), () => {}, 0.06); requestAnimationFrame(quadro); };
+    const quadro = (t) => { const q = this._quadro, tela = document.querySelector('[data-filme="' + q.cid + '"]'); if (!tela || !q.fig) { this._filma = false; return; } if (!t0) t0 = t; this.retrato(tela, Boneco.momento(RECEITAS[q.fig.fig || q.fig.id], (t - t0) / 1000), () => {}, 0.06); requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
   }
   regua(parado) {
@@ -687,8 +827,24 @@ class Component extends DCLogic {
   avisa(t) { clearTimeout(this._a); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2600); }
   registrar() {
     this.toque(18);
-    const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg);
-    this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: p.reps, sobra: null }]) }, kg: null, conf: f.length, modo: 'conferir', resto: e.descanso, total: e.descanso });
+    const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg), g = f.length === e.n - 1 ? s.prova[e.id] : null;
+    this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: g || p.reps, sobra: g ? 0 : null, ...(g ? { palpite: g } : {}) }]) }, kg: null, conf: f.length, modo: 'conferir', resto: e.descanso, total: e.descanso });
+  }
+  /* a warm-up step: nothing to answer. The rest runs while the next plates go on. */
+  aqueceu(pula) { this.toque(12); const s = this.est(), e = this.lista()[s.ex], j = pula ? e.aquec.length : (s.aq[e.id] || 0) + 1; this.passa({ aq: { ...s.aq, [e.id]: j }, kg: null, resto: pula ? null : 60, total: 60 }); }
+  /* a set measured by the screen: five seconds to get into position, then it counts for you */
+  comecar() { this.toque(18); this.passa({ modo: 'valendo', lado: 0, seg: null, kg: null, resto: null, fixo: null, t0: Date.now() + 5400, visto: null }); }
+  cronometro() {
+    const s = this.est(); if (s.modo !== 'valendo' || s.fixo != null) return;
+    const e = this.lista()[s.ex], v = Math.floor(this.tempoDe()), alvo = this.prever(e, s.feitos[e.id] || [], (s.feitos[e.id] || []).length).reps * (e.tipo === 'longo' ? 60 : 5); if (v === s.visto) return;
+    if (v === 0 && s.visto === -1) { this.toque(40); this._salto = Date.now() + 90; } if (v === alvo) this.toque([60, 80, 60]); this.setState({ visto: v });
+  }
+  parar() {
+    const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], t = Math.floor(this.tempoDe()); this.toque(18);
+    if (t < 1) { this.passa({ modo: f.length && !s.lado ? 'antes' : 'antes', t0: null, fixo: null, lado: 0 }); return; }
+    if (e.lado && !s.lado) { this.passa({ lado: 1, seg: t, fixo: null, t0: Date.now() + 5400, visto: null }); return; }
+    const longo = e.tipo === 'longo', q = longo ? { reps: Math.max(1, Math.round(t / 60)), km: Math.max(0.1, Math.round(e.km * t / 60 / e.alvo * 10) / 10) } : { reps: (e.lado ? Math.min(s.seg, t) : t) / 5 };
+    this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: 0, sobra: null, ...q }]) }, conf: f.length, modo: 'conferir', resto: e.descanso || null, total: e.descanso, t0: null, fixo: null, lado: 0 });
   }
   muda(p) { const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id].slice(); f[s.conf] = { ...f[s.conf], ...p }; return { ...s.feitos, [e.id]: f }; }
   responde(v) {
@@ -696,86 +852,137 @@ class Component extends DCLogic {
     const s = this.est(), e = this.lista()[s.ex], fim = s.feitos[e.id].length >= e.n;
     this.passa({ feitos: this.muda({ sobra: v }), modo: fim ? 'fecho' : s.resto ? 'descanso' : 'antes', kg: null }, typeof v === 'number' ? v : null);
   }
+  /* The sets, in one row that never grows: what matters now is written out, the rest is a dot. Full is done, empty is to come. */
+  trilho(itens, agora, W) {
+    const n = itens.length, g = 6, ponto = (x) => x.leve ? 8 : 12, min = Math.max(...itens.filter((x) => !x.leve).map((x) => x.txt.length)) * 8.4 + 22, soma = (S) => itens.reduce((t, x, i) => t + (S.has(i) ? min : ponto(x)), g * (n - 1));
+    const S = new Set([agora]), quer = []; itens.forEach((x, i) => { if (i !== agora && !x.leve) quer.push(i); });
+    if (itens.some((x) => x.leve)) quer.sort((a, b) => a - b); else quer.sort((a, b) => (a > agora ? a - agora : agora - a + 0.5) - (b > agora ? b - agora : agora - b + 0.5));
+    const limite = itens.some((x) => x.leve) ? 2 : n; for (const i of quer) { if (S.size >= limite) break; S.add(i); if (soma(S) > W) { S.delete(i); break; } }
+    let livre = W - g * (n - 1); itens.forEach((x, i) => { if (!S.has(i)) livre -= ponto(x); }); const w = livre / S.size; let x = 0;
+    return itens.map((q, i) => { const t = S.has(i), l = t ? w : ponto(q), r = { ...q, x: x.toFixed(1) + 'px', w: l.toFixed(1) + 'px', h: t ? '40px' : l + 'px', classe: 'serie' + (t ? '' : ' ponto') + (q.leve ? ' leve' : '') + (q.feita ? ' feita' : '') + (q.agora ? ' agora' : '') }; x += l + g; return r; });
+  }
   renderVals() {
-    const s = this.est(), L = this.lista(), e = L[s.ex], f = s.feitos[e.id] || [], n = this.num.bind(this);
-    const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim';
-    const pip = (cheios, vazios, alem) => { const t = cheios + vazios, tam = Math.min(18, Math.floor((antes ? 196 : 316) / t) - 6) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, atraso: i * 28 + 'ms', classe: 'pip ' + (i < cheios ? 'sim' : i < t - alem ? 'nao' : 'alem') })); };
-    const reps = (x) => x + (x === 1 ? ' rep' : ' reps');
-    let numero = '', unidade = '', legenda = '', ajusta = false, menos = () => {}, mais = () => {}, menosTxt = '−', maisTxt = '+', menosRot = '', maisRot = '', sinal = '28px';
-    let voz = '', base = '', pips = [], pipsRot = '', sobre = '', principalTxt = '', principal = () => {}, botaoClasse = 'cheio', segundaTxt = '', segunda = () => {}, caminho = [], lista = [], linhaD = 'M0 0', futuroD = 'M0 0', proxEx = null;
-    const p = this.prever(e, f, f.length, antes ? s.kg : null), st = this.estado(e, f), k = f.length;
+    const s = this.est(), L = this.lista(), e = L[s.ex], f = s.feitos[e.id] || [], n = this.num.bind(this), W = this.props.largura || 390, k = f.length;
+    const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim', vale = s.modo === 'valendo';
+    const tempo = e.tipo === 'tempo', longo = e.tipo === 'longo', nua = this.semCarga(e), dist = e.tipo === 'distancia', U = this.por(e), porLado = e.lado ? ' de cada lado' : '';
+    const j = s.aq[e.id] || 0, degraus = e.aquec || [], aquece = antes && !k && j < degraus.length, degrau = aquece ? degraus[j] : null, palpite = k === e.n - 1 ? s.prova[e.id] : null, convite = desc && e.teste && k === e.n - 1 && palpite === undefined, prova = conf && f[s.conf].palpite;
+    const soPips = nua || vale || !antes || palpite;
+    const pip = (cheios, vazios, alem, o = {}) => { const t = cheios + vazios, tam = (conf ? Math.max(6, Math.min(22, Math.floor((W - 36) / Math.max(o.base || 0, t)) - (Math.max(o.base || 0, t) > 14 ? 6 : 9))) : Math.max(8, Math.min(18, Math.floor((soPips ? W - 74 - (o.vao ? 14 : 0) : W - 194) / Math.max(o.base || 0, t)) - 6))) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, vao: '0px', d: '0s', f: 0, atraso: i * 28 + 'ms', classe: 'pip ' + (i < cheios ? o.leve ? 'leve' : 'sim' : i < t - alem ? 'nao' : 'alem') })); };
+    const tx = (q) => this.tx(e, q), nq = (q) => this.med(e, q) + (dist ? ' m' : tempo && q * 5 < 60 ? ' s' : ''), reps = (x) => x + (x === 1 ? ' rep' : ' reps'), kg = (x) => n(x) + ' kg' + (e.ajuda ? ' de ajuda' : '');
+    let numero = '', unidade = '', legenda = '', ajusta = false, menos = () => {}, mais = () => {}, menosTxt = '−', maisTxt = '+', menosRot = '', maisRot = '', sinal = '28px', ao = '';
+    let voz = '', base = '', pips = [], pipsRot = '', sobre = '', principalTxt = '', principal = () => {}, botaoClasse = 'cheio', segundaTxt = '', segunda = () => {}, caminho = [], lista = [], linhaD = 'M0 0', futuroD = 'M0 0', opcoes = null, tituloReps = '';
+    const st = this.estado(e, f), p = degrau ? { kg: s.kg ?? degrau.kg, reps: degrau.reps, lim: null } : this.prever(e, f, k, antes ? s.kg : null), pl = this.placas(e, p.kg), montando = antes && s.resto != null ? 'Descanse ' + this.rel(s.resto) + (e.barra ? ' enquanto troca as anilhas.' : ' antes de começar.') : '';
+    const ladoB = (v) => { if (e.lado) v.forEach((x, i) => { if (i === v.length / 2) x.vao = '14px'; }); return v; };
     if (antes) {
-      numero = n(p.kg); unidade = 'kg'; const pl = this.placas(e, p.kg); legenda = pl ? ', ' + pl : e.pilha ? ' na pilha' : e.halter ? ' em cada mão' : ''; ajusta = true;
-      const [de, ate] = e.pilha ? [5, 62.5] : e.halter ? [16, 30] : [e.barra, e.barra + 300];
-      menos = () => this.setState({ kg: Math.max(de, p.kg - e.passo) }); mais = () => this.setState({ kg: Math.min(ate, p.kg + e.passo) }); menosRot = 'Menos ' + n(e.passo) + ' kg'; maisRot = 'Mais ' + n(e.passo) + ' kg';
-      if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = 'Primeira vez aqui. Esta série mostra a sua carga.'; pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; }
+      if (nua) { numero = longo ? String(p.reps) : this.med(e, p.reps); unidade = this.un(e, p.reps); legenda = longo ? ', perto de ' + n(e.km) + ' km' : porLado; }
+      else {
+        numero = n(p.kg); unidade = 'kg'; legenda = pl ? ', ' + pl : e.ajuda ? ' de ajuda' : e.cinto ? ' presos no cinto' : e.pilha ? ' na pilha' : e.halter ? ' em cada mão' : ''; ajusta = true;
+        const [de, ate] = e.pilha ? [5, 62.5] : e.halter ? [16, 30] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300];
+        menos = () => this.setState({ kg: Math.max(de, p.kg - e.passo) }); mais = () => this.setState({ kg: Math.min(ate, p.kg + e.passo) }); menosRot = 'Menos ' + n(e.passo) + ' kg'; maisRot = 'Mais ' + n(e.passo) + ' kg';
+      }
+      if (aquece) {
+        tituloReps = String(p.reps); pips = pip(p.reps, 0, 0, { leve: 1 }); pipsRot = 'Aquecimento, ' + reps(p.reps);
+        voz = j === 0 ? p.kg === e.barra ? 'Aqueça só com a barra.' : 'Aqueça leve.' : j < degraus.length - 1 ? 'Mais um passo, ainda leve.' : 'Último passo antes de valer.';
+        base = montando || (degraus.length > 1 ? ['', '', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis'][degraus.length] + ' passos até ' : 'Um passo até ') + n(e.kg) + ' kg. Não conta como série.';
+        segundaTxt = 'Pular aquecimento'; segunda = () => this.aqueceu(true);
+      } else if (longo) { voz = 'No seu ritmo, isso dá ' + n(e.km) + ' km.'; base = 'Previsão pelas suas últimas ' + e.hist.length + ' corridas.'; pips = pip(p.reps, 0, 0).map((x) => ({ ...x, classe: 'pip nao' })); pipsRot = p.reps + ' minutos'; }
+      else if (palpite) { voz = 'Vá até a última com boa forma.'; base = 'Você disse ' + palpite + '. Pare na hora se algo doer.'; pips = pip(0, palpite, 0); pipsRot = 'Seu palpite: ' + palpite + ' reps'; }
+      else if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = 'Primeira vez aqui. Esta série mostra a sua carga.'; pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; tituloReps = String(p.reps); }
       else {
         const mudou = s.kg != null && s.kg !== st.kg;
-        voz = (mudou ? 'Com ' + n(p.kg) + ' kg, você' : 'Você') + ' deve aguentar ' + p.lim + '. Pare na ' + p.reps + '.';
+        voz = (mudou ? 'Com ' + kg(p.kg) + ', você' : 'Você') + ' deve aguentar ' + nq(p.lim) + '. Pare ' + (tempo ? 'nos ' + this.med(e, p.reps) : dist ? 'nos ' + this.med(e, p.reps) : 'na ' + p.reps) + '.';
         const perde = k ? this.limite(st.forca, e, k - 1, p.kg) - p.lim : 0;
-        base = mudou ? 'As reps acompanham a carga.' : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + reps(perde) + ' por série.' : 'Já contando o cansaço.';
-        pips = pip(p.reps, 1, 0); pipsRot = 'Faça ' + p.reps + ' de ' + p.lim + ' reps previstas';
+        base = montando || (mudou ? (dist ? 'A distância acompanha a carga.' : 'As reps acompanham a carga.') : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + tx(perde) + ' por série.' : 'Já contando o cansaço.');
+        pips = e.lado ? ladoB([...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 }), ...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 })]) : pip(p.reps, 1, 0); pipsRot = 'Faça ' + tx(p.reps) + ' de ' + tx(p.lim) + ' previstos'; if (!nua) tituloReps = this.med(e, p.reps);
       }
-      principalTxt = 'Feito'; principal = () => this.registrar();
+      if (tempo || longo) pips = pips.map((x) => ({ ...x, classe: 'pip nao' }));   /* here the screen fills them, so before it starts they are all empty */
+      principalTxt = aquece || !(tempo || longo) ? 'Feito' : 'Começar'; principal = () => aquece ? this.aqueceu() : tempo || longo ? this.comecar() : this.registrar();
+    }
+    if (vale) {
+      const t = this.tempoDe(), v = Math.floor(t), alvo = p.reps * (longo ? 60 : 5), lim = p.lim * (longo ? 60 : 5), passo = longo ? 60 : 5, quieto = this.props.parado, q = longo ? p.reps : p.lim;
+      numero = v < 0 ? String(Math.min(5, -v)) : longo || v > 59 ? this.rel(v) : String(v); if (v < 0) ao = ' leve'; unidade = ''; legenda = v < 0 ? 'para começar' : longo ? 'de ' + p.reps + ' minutos' : 'de ' + this.med(e, p.reps) + ' ' + this.un(e, p.reps) + (e.lado ? s.lado ? ', segundo lado' : ', primeiro lado' : '');
+      voz = v < 0 ? (s.lado ? 'Agora o outro lado.' : longo ? 'Já vai começar.' : 'Fique em posição.') : v < alvo ? (longo ? (p.reps - Math.floor(v / 60) === 1 ? 'Falta 1 minuto.' : 'Faltam ' + (p.reps - Math.floor(v / 60)) + ' minutos.') : 'Segure.') : longo ? 'Chegou nos ' + p.reps + '.' : v < lim ? 'Chegou nos ' + this.med(e, p.reps) + '. Pode parar.' : 'Além do previsto.';
+      base = v < 0 ? 'Eu conto o tempo por você.' : longo ? 'Toque quando terminar.' : 'Toque em qualquer lugar quando parar.';
+      const linha = (T, m, fixa) => { const mais = Math.min(Math.max(0, (e.lado ? 10 : 20) - q), Math.max(0, Math.ceil((T + (quieto ? 0 : 0.2)) / passo) - q)), l = pip(0, q + mais, 0, { base: (e.lado ? 2 : 1) * (q + mais), vao: e.lado }); return l.map((x, i) => ({ ...x, atraso: '0ms', classe: 'pip nao ' + (fixa ? 'medido' : 'enche') + (i >= q ? ' extra' : ''), d: (i * passo - m).toFixed(2) + 's', f: Math.max(0, Math.min(1, (T - i * passo) / passo)).toFixed(3) })); };
+      if (this._ini !== s.t0) { this._ini = s.t0; this._m0 = t; }
+      pips = e.lado ? ladoB([...linha(s.lado ? s.seg : t, this._m0, s.lado || quieto), ...linha(s.lado ? t : 0, s.lado ? this._m0 : 0, !s.lado || quieto)]) : linha(t, this._m0, quieto); if (e.lado && pips.length % 2 === 0) { pips.forEach((x) => { x.vao = '0px'; }); } if (e.lado) { const c = Math.max(q, Math.ceil((s.lado ? s.seg : t) / passo)); if (pips[c]) pips[c].vao = '14px'; }
+      pipsRot = Math.max(0, v) + ' de ' + alvo + ' segundos'; principalTxt = v < 0 ? 'Cancelar' : longo ? 'Terminei' : 'Parei'; botaoClasse = v < 0 ? 'contorno' : 'cheio'; principal = () => this.parar();
     }
     if (conf) {
-      const x = f[s.conf]; numero = String(x.reps); unidade = 'reps'; legenda = ' com ' + n(x.kg) + ' kg'; ajusta = true; sobre = 'Você fez'; voz = 'Quantas reps sobraram?';
-      menos = () => this.setState({ feitos: this.muda({ reps: Math.max(1, x.reps - 1) }) }); mais = () => this.setState({ feitos: this.muda({ reps: x.reps + 1 }) }); menosRot = 'Menos 1 rep'; maisRot = 'Mais 1 rep';
-      pips = pip(x.reps, 0, 0); pipsRot = x.reps + ' reps feitas'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei');
+      const x = f[s.conf], q = x.reps, muda = (y) => this.setState({ feitos: this.muda(y) }); ajusta = true; sobre = 'Você fez'; menosRot = 'Menos ' + tx(1); maisRot = 'Mais ' + tx(1);
+      numero = longo ? n(x.km) : this.med(e, q); unidade = longo ? 'km' : this.un(e, q); legenda = longo ? ' em ' + q + ' minutos' : nua ? porLado : ' com ' + kg(x.kg);
+      menos = () => muda(longo ? { km: Math.max(0.1, Math.round(x.km * 10 - 1) / 10) } : { reps: Math.max(1, Math.ceil(q) - 1) }); mais = () => muda(longo ? { km: Math.round(x.km * 10 + 1) / 10 } : { reps: Math.floor(q) + 1 });
+      if (longo) { voz = 'Confira a distância.'; base = 'Ela aparece no painel da esteira ou no relógio.'; menosRot = 'Menos 0,1 km'; maisRot = 'Mais 0,1 km'; pips = pip(q, 0, 0); pipsRot = q + ' minutos'; }
+      else if (prova) {
+        const g = x.palpite, d = q - g; pips = pip(Math.min(q, g), Math.max(0, g - q), 0, { base: Math.max(q, g) }).concat(pip(0, Math.max(0, d), 0, { base: Math.max(q, g) }).map((y) => ({ ...y, classe: 'pip mais' }))); pipsRot = q + ' reps, palpite de ' + g;
+        voz = d === 0 ? 'Bem no seu palpite.' : reps(Math.abs(d)) + (d > 0 ? ' a mais que o seu palpite.' : ' a menos que o seu palpite.'); base = d === 0 ? 'Você conhece bem o seu limite aqui.' : 'Depois de três testes aqui, passo a corrigir as suas respostas.';
+      } else { voz = 'Quant' + (tempo || dist ? 'os ' : 'as ') + (tempo ? 'segundos' : dist ? 'metros' : 'reps') + ' sobraram?'; pips = pip(Math.floor(q + 0.01), 0, 0); if (q % 1 > 0.05) pips.push({ ...pips[0], classe: 'pip nao medido', f: (q % 1).toFixed(2) }); pipsRot = tx(q) + ' feitos'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei'); }
+      if (longo || prova) { principalTxt = 'É isso'; principal = () => this.responde(longo ? 1 : 0); } else opcoes = [0, 1, 2, 3, 4, 5].map((v) => ({ pontos: Array.from({ length: v }, (_, i) => i), classe: 'chip toca', rot: v * U + (v === 5 ? '+' : ''), aria: v === 5 ? v * U + ' ou mais' : String(v * U), escolher: () => this.responde(v) }));
     }
     if (desc) {
-      const i = k - 1, x = f[i], ant = this.prever(e, f.slice(0, i), i, x.kg), sabe = typeof x.sobra === 'number', dif = sabe && ant.lim != null ? x.reps + x.sobra - ant.lim : 0;
+      const i = k - 1, x = f[i], ant = this.prever(e, f.slice(0, i), i, x.kg), sabe = typeof x.sobra === 'number', dif = sabe && ant.lim != null ? Math.round(x.reps + x.sobra - ant.lim) : 0;
       numero = this.rel(s.resto); unidade = ''; legenda = 'de descanso'; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '16px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
       menos = () => this.setState({ resto: Math.max(1, s.resto - 30) }); mais = () => this.setState({ resto: s.resto + 30, total: Math.max(s.total, s.resto + 30) });
-      const carga = n(p.kg) + ' kg', pl = this.placas(e, p.kg);
-      if (!sabe) { voz = 'A\u00a0próxima segue o plano.'; base = carga + ' para ' + p.reps + ' reps.'; }
+      const carga = kg(p.kg), monte = pl ? ' Monte ' + pl + '.' : '', sobe = this.peso(e, p.kg) > this.peso(e, x.kg);
+      if (convite) {
+        voz = 'Quantas você faz indo até o limite?'; base = 'Com um palpite, a última série vira um teste.'; const a = Math.max(1, p.lim - 2);
+        opcoes = [0, 1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: String(a + v), aria: a + v + ' reps', escolher: () => { this.toque(10); this.passa({ prova: { ...s.prova, [e.id]: a + v } }, v); } })); segundaTxt = 'Fazer série normal'; segunda = () => this.passa({ prova: { ...s.prova, [e.id]: null } });
+      } else if (palpite) { voz = 'Seu palpite: ' + palpite + '.'; base = 'Descanse bem. Depois, vá até o limite com ' + carga + '.'; pips = pip(0, palpite, 0); pipsRot = 'Seu palpite: ' + palpite + ' reps'; }
+      else if (!sabe) { voz = 'A\u00a0próxima segue o plano.'; base = nua ? tx(p.reps) + porLado + '.' : carga + ' para ' + tx(p.reps) + '.'; }
       else if (ant.lim == null) { voz = st.motivo === 'sobe' ? 'Dá para mais. A\u00a0próxima é com ' + carga + '.' : st.motivo === 'desce' ? 'Pesou. A\u00a0próxima é com ' + carga + '.' : 'Boa carga. A\u00a0próxima é igual.'; base = 'O Taurifer já tem a sua primeira previsão aqui.'; }
       else {
-        voz = dif === 0 ? 'Como previsto.' : Math.abs(dif) + (Math.abs(dif) === 1 ? ' rep ' : ' reps ') + (dif > 0 ? 'além' : 'abaixo') + ' do previsto.';
-        base = p.kg > x.kg ? 'A\u00a0próxima sobe para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : p.kg < x.kg ? 'A\u00a0próxima desce para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : 'Mesma carga, agora ' + p.reps + ' reps.';
+        voz = dif === 0 ? 'Como previsto.' : tx(Math.abs(dif)).replace(/ s$/, ' segundos').replace(/ m$/, ' metros') + (dif > 0 ? ' além' : ' abaixo') + ' do previsto.';
+        base = nua ? 'Agora, ' + tx(p.reps).replace(/ s$/, ' segundos') + porLado + '.' : p.kg !== x.kg ? (e.ajuda ? 'A\u00a0próxima é com ' + (sobe ? 'menos' : 'mais') + ' ajuda: ' + n(p.kg) + ' kg.' : 'A\u00a0próxima ' + (sobe ? 'sobe' : 'desce') + ' para ' + carga + '.' + monte) : 'Mesma ' + (e.ajuda ? 'ajuda' : 'carga') + ', agora ' + tx(p.reps) + '.';
       }
-      if (sabe) { pips = pip(x.reps, x.sobra, ant.lim == null ? 0 : Math.min(x.sobra, Math.max(0, dif))); pipsRot = x.reps + ' reps feitas, ' + x.sobra + ' sobrando'; }
-      principalTxt = 'Já fiz a série ' + (k + 1); principal = () => this.registrar(); botaoClasse = 'contorno';
-      segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i });
+      if (sabe && !convite && !palpite) { const c = Math.floor(x.reps + 0.01); pips = pip(c, x.sobra, ant.lim == null ? 0 : Math.min(x.sobra, Math.max(0, dif))); pipsRot = tx(x.reps) + ' feitos, ' + tx(x.sobra) + ' sobrando'; }
+      if (!convite) { principalTxt = tempo ? 'Começar série ' + (k + 1) : palpite ? 'Já fiz o teste' : 'Já fiz a série ' + (k + 1); principal = () => tempo ? this.comecar() : this.registrar(); botaoClasse = 'contorno'; if (palpite) { segundaTxt = 'Mudar palpite'; segunda = () => { const q = { ...s.prova }; delete q[e.id]; this._base.prova = {}; this.passa({ prova: q }); }; } else { segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i }); } }
     }
     if (fecho) {
-      const q = this.proxima(e, f); sobre = 'Na próxima vez'; numero = n(q.kg); unidade = 'kg'; legenda = ' para ' + q.reps + ' reps';
-      voz = q.dif > 0 ? 'Hora de subir ' + n(q.dif) + ' kg.' : q.dif < 0 ? 'Um passo atrás para voltar a subir.' : 'Mais uma vez nessa carga.';
-      base = q.dif > 0 ? 'Suas séries de hoje mostram força para isso.' : q.dif < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.';
-      const pts = e.hist.concat([f[0].kg, q.kg]), a = Math.min(...pts), z = Math.max(...pts) - a || 1, ult = pts.length - 1;
-      const P = pts.map((v, i) => [22 + i * (296 / ult), pts.every((w) => w === a) ? 70 : 104 - (v - a) / z * 84]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
+      const q = this.proxima(e, f), d = q.dif; sobre = 'Na próxima vez';
+      if (longo) { numero = n(q.km); unidade = 'km'; legenda = ' em ' + q.reps + ' minutos'; voz = 'Um pouco mais longe.'; base = 'No mesmo tempo, ' + Math.round(d * 1000) + ' metros a mais.'; }
+      else if (nua) { numero = this.med(e, q.reps); unidade = this.un(e, q.reps); legenda = porLado; voz = d > 0 ? (tempo ? d * 5 + ' segundos a mais.' : d === 1 ? 'Uma rep a mais.' : d + ' reps a mais.') : d < 0 ? 'Um passo atrás para voltar a subir.' : 'Repita e firme esse número.'; base = d > 0 ? 'Suas séries de hoje mostram força para isso.' : d < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.'; }
+      else { numero = n(q.kg); unidade = 'kg'; legenda = e.ajuda ? ' de ajuda, para ' + tx(q.reps) : (dist ? ' por ' : ' para ') + tx(q.reps); voz = d > 0 ? (e.ajuda ? 'Hora de tirar ' + n(d) + ' kg de ajuda.' : 'Hora de subir ' + n(d) + ' kg.') : d < 0 ? 'Um passo atrás para voltar a subir.' : e.ajuda ? 'Mais uma vez com essa ajuda.' : 'Mais uma vez nessa carga.'; base = d > 0 ? 'Suas séries de hoje mostram força para isso.' : d < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.'; }
+      const pts = e.hist.concat(longo ? [f[0].km, q.km] : nua ? [Math.floor(f[0].reps), q.reps] : [f[0].kg, q.kg]), alt = pts.map((v) => e.ajuda ? -v : v), a = Math.min(...alt), z = Math.max(...alt) - a || 1, ult = pts.length - 1, rot = (v) => nua && !longo ? this.med(e, v) : n(v);   /* less help is progress, so its line rises too */
+      const P = alt.map((v, i) => [22 + i * (296 / ult), alt.every((w) => w === a) ? 70 : 104 - (v - a) / z * 84]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
       linhaD = 'M' + poli; futuroD = 'M' + P[ult - 1].map((x) => x.toFixed(1)).join(' ') + 'L' + P[ult].map((x) => x.toFixed(1)).join(' ');
-      caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--chao)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? n(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
-      const prox = L[s.ex + 1]; proxEx = prox; principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: s.ex + 1, modo: 'antes', kg: null, conf: null, resto: null } : { modo: 'fim', resto: null });
-      segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: k - 1 });
+      caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--chao)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? rot(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
+      const prox = L[s.ex + 1]; principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: s.ex + 1, modo: 'antes', kg: null, conf: null, resto: null } : { modo: 'fim', resto: null });
+      segundaTxt = longo ? 'Corrigir distância' : 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: k - 1 });
     }
     if (fim) {
-      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]); return { cid: this._id + x.id, x, kg: q.kg, cor: q.dif > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : q.dif > 0 ? 'sobe ' + n(q.dif) + ' kg' : q.dif < 0 ? 'desce ' + n(-q.dif) + ' kg' : 'mantém' }; });
+      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]), d = q.dif, km = x.tipo === 'longo', nu = this.semCarga(x), mais = km ? n(d) + ' km' : this.tx(x, d || 1).replace(/ s$/, ' segundos'); return { cid: this._id + x.id, x, kg: q.kg, cor: d > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: km ? n(q.km) + ' km' : nu ? this.tx(x, q.reps) : n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : d === 0 ? 'mantém' : nu ? (d > 0 ? mais + ' a mais' : this.tx(x, -d) + ' a menos') : x.ajuda ? n(Math.abs(d)) + ' kg de ajuda a ' + (d > 0 ? 'menos' : 'mais') : (d > 0 ? 'sobe ' : 'desce ') + n(Math.abs(d)) + ' kg' }; });
       principalTxt = 'Finalizar'; principal = () => { this.passa({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
     }
-    const trilha = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k, t = d || this.prever(e, f, i, agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: n(t.kg) + ' × ' + t.reps, classe: 'serie' + (d ? ' feita' : agora && (antes || desc) ? ' agora' : ''), aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + n(t.kg) + ' kg, ' + t.reps + ' reps' }; });
-    const guia = Math.min(conf ? s.conf : k, e.n - 1);
-    const forca = st.forca == null ? '' : n(Math.round(st.forca));
-    const porque = p.lim == null ? ['Ainda não há séries suas neste exercício.', 'Comece por esta carga. O que você fizer já define a próxima.'] : [k ? 'Suas séries de hoje mostram uma força de cerca de ' + forca + ' kg para uma rep.' : 'Suas últimas ' + e.hist.length + ' sessões mostram uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + n(p.kg) + ' kg, isso dá ' + p.lim + ' reps' + (k ? ', já contando o cansaço' : '') + '.', 'Parar na ' + p.reps + ' deixa 1 rep sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
-    const W = this.props.largura || 390, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, ref = antes ? (s.kg != null ? st.kg : k ? f[k - 1].kg : null) : desc ? f[k - 1].kg : null;
-    const palco = antes || desc || conf;
+    /* the row of sets */
+    const escreve = (t, teste) => nua ? tx(t.reps) : n(t.kg) + ' × ' + (teste ? 'máx' : dist ? tx(t.reps) : t.reps), falada = (t) => (nua ? '' : kg(t.kg) + ', ') + tx(t.reps);
+    const series = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k && !aquece, t = d || this.prever(e, f, i, aquece ? null : agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: escreve(t, !d && i === e.n - 1 && s.prova[e.id]), feita: !!d, agora: agora && (antes || desc || vale), aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + falada(t), t, i }; });
+    const passos = degraus.map((x, i) => ({ txt: n(i === j && aquece ? p.kg : x.kg) + ' × ' + x.reps, leve: true, feita: i < j, agora: aquece && i === j, aria: 'Aquecimento ' + (i + 1) }));
+    const itens = aquece ? passos.concat(series) : series, onde = aquece ? j : Math.min(conf ? s.conf : k, e.n - 1), fila = this.trilho(itens, onde, W - 32), trilha = fila.map((x) => ({ ...x, kk: x.aria })), g = fila[onde];
+    const forca = st.forca == null ? '' : n(Math.round(st.forca)), hoje = k ? 'Suas séries de hoje mostram' : 'Suas últimas ' + e.hist.length + ' sessões mostram';
+    const porque = aquece ? ['Você sobe até ' + n(e.kg) + ' kg em ' + (degraus.length === 1 ? 'um passo' : degraus.length + ' passos') + ': ' + degraus.map((x, i) => (i ? i === degraus.length - 1 ? ' e ' : ', ' : '') + n(x.kg) + ' kg').join('') + '.', 'O aquecimento não conta como série e não muda as suas previsões.', 'Se você mudar esses passos do mesmo jeito duas vezes, eles viram o seu aquecimento.']
+      : longo ? ['Suas últimas ' + e.hist.length + ' corridas mostram o seu ritmo.', 'Em ' + p.reps + ' minutos, isso dá cerca de ' + n(e.km) + ' km.']
+      : p.lim == null ? ['Ainda não há séries suas neste exercício.', 'Comece por esta carga. O que você fizer já define a próxima.']
+      : nua ? [hoje + ' que você aguenta cerca de ' + tx(this.limite(st.forca, e, 0, 0)).replace(/ s$/, ' segundos') + porLado + ' na primeira série.', ...(k ? ['Na série ' + (k + 1) + ', já contando o cansaço, isso dá ' + tx(p.lim).replace(/ s$/, ' segundos') + '.'] : []), 'Parar ' + (tempo ? 'nos ' : 'na ') + this.med(e, p.reps) + ' deixa ' + tx(1).replace(/ s$/, ' segundos') + ' sobrando: esforço suficiente para evoluir e chegar bem na próxima série.']
+      : [e.corpo ? hoje + ' o quanto você levanta do próprio corpo.' : dist ? hoje + ' até onde você leva essa carga.' : hoje + ' uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + kg(p.kg) + ', isso dá ' + tx(p.lim).replace(/ m$/, ' metros') + (k ? ', já contando o cansaço' : '') + '.', 'Parar ' + (dist ? 'nos ' : 'na ') + this.med(e, p.reps) + ' deixa ' + tx(1).replace(/ m$/, ' metros') + ' sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
+    const ultimo = j ? degraus[Math.min(j, degraus.length) - 1]?.kg : null, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, palco = antes || desc || conf || vale;
     if (!this._id) this._id = 'c' + Math.random().toString(36).slice(2, 9);
-    this._quadro = { fig: fim ? null : e, figKg: kgPalco, resto: desc ? s.resto : null, conferindo: conf, e: palco ? e : null, kg: kgPalco, base: k ? f[0].kg : st.kg, segura: conf, W, cid: this._id, lista: fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : null };
+    const corpo = !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
+    this._quadro = { fig: fim ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, conferindo: conf, e: palco ? e : null, corpo, feitas: k, alvo: p.reps * 5, kg: kgPalco, base: k ? f[0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : null };
     clearTimeout(this._p); this._p = setTimeout(() => this.pinta(), 0);
-    const total = f.length, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' }));
+    const total = k, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' })), numSerie = Math.min(conf ? s.conf : k, e.n - 1) + 1;
+    const rolagem = desc || (antes && s.resto != null), fSeries = s.folha === 'series' ? (degraus.length && !k ? passos.map((x) => ({ num: '', txt: x.txt, nota: 'aquecimento', classe: 'fila leve', pips: [], abrir: () => {}, parada: true })) : []).concat(series.map((x) => { const q = f[x.i]; return { num: String(x.i + 1), txt: x.txt, nota: q ? typeof q.sobra === 'number' ? '' : 'sem resposta' : x.i === k ? 'agora' : '', classe: 'fila' + (q ? '' : ' futura'), pips: q ? Array.from({ length: Math.floor(q.reps) + (typeof q.sobra === 'number' ? q.sobra : 0) }, (_, i) => ({ classe: 'pip ' + (i < Math.floor(q.reps) ? 'sim' : 'nao') })) : [], abrir: () => q && this.passa({ modo: 'conferir', conf: x.i, folha: null, kg: null }), parada: !q, aria: x.aria + (q ? '. Corrigir' : '') }; })) : [];
     const v = {
-      lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length, passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
-      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (desc ? ' fora' : ''), reguaTab: desc ? '0' : '-1', passoId: s.ex + '.' + s.modo + '.' + k, mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: 'calc((100% - ' + (e.n - 1) * 6 + 'px) / ' + e.n + ')', guiaX: 'calc(' + guia * 100 + '% + ' + guia * 6 + 'px)',
-      temPalco: palco, cid: this._id, contaClasse: 'conta' + (this._vol?.mao || Date.now() < (this._salto || 0) ? ' direto' : ''), temRetrato: !fim, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
-      linha: linhaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: (this.props.largura || 390) + 'px', altura: (this.props.altura || 844) + 'px',
-      nome: fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (antes && !k && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim, trilha, 
-      troca: 'troca' + (k * 2 + (antes || fecho ? 0 : 1) + (conf ? 0 : desc ? 1 : 0) + s.ex) % 2,
-      temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
-      temReps: antes, reps: String(p.reps), temPips: pips.length > 0 && !conf, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Cargas das últimas sessões, de hoje e da próxima' : '', temLista: fim, lista,
-      temVoz: !!voz, voz, base, temBase: !!base, temPorque: antes, abrirPorque: () => this.setState({ folha: 'porque' }),
-      pergunta: conf, opcoes: [0, 1, 2, 3, 4, 5].map((x) => ({ pontos: Array.from({ length: x }, (_, i) => i), rot: x === 5 ? '5+' : String(x), aria: x === 5 ? '5 ou mais' : String(x), escolher: () => this.responde(x) })),
-      temBotao: !conf, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
-      temFolha: !!s.folha, fechar: () => this.setState({ folha: null }), folhaTitulo: s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + n(p.kg) + ' kg × ' + p.reps : 'Mais opções', folhaItens: s.folha === 'figura' ? [] : s.folha === 'porque' ? porque : ['Tabela completa, histórico e recordes', 'Substituir, pular ou adicionar série', 'Nota, dor ou desconforto', 'Timer e modo de registrar esforço', 'Sessão: exercícios, data, peso e notas'],
+      lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [s.ex, s.modo, k, j, s.lado, palpite ?? '', s.conf].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
+      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.cinto ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      mostra: () => { const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
+      linha: linhaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
+      nome: fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
+      troca: 'troca' + (this._seq || 0) % 2, temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
+      temReps: antes && !!tituloReps, reps: tituloReps, repsUn: dist ? ' m' : ' reps', temPips: pips.length > 0 && !conf, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Últimas sessões, hoje e a próxima' : '', temLista: fim, lista,
+      temVoz: !!voz, voz, base, temBase: !!base, temPorque: antes && !palpite && !montando, abrirPorque: () => this.setState({ folha: 'porque' }), pipsNoChao: conf, pipsGap: (pips.length > 14 ? 6 : 9) + 'px', tudo: vale,
+      pergunta: !!opcoes, opcoes: opcoes || [], temBotao: !opcoes, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
+      temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => this.setState({ folha: null }), folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : 'Mais opções', folhaItens: s.folha === 'figura' || s.folha === 'series' ? [] : s.folha === 'porque' ? porque : ['Tabela completa, histórico e recordes', 'Substituir, pular ou adicionar série', 'Nota, dor ou desconforto', 'Timer e modo de registrar esforço', 'Sessão: exercícios, data, peso e notas'],
       abrirMais: () => this.setState({ folha: 'mais' }), voltar: () => this.avisa('Volta para Hoje. A sessão continua guardada.'), temAviso: !!s.aviso, aviso: s.aviso || ''
     };
     return { v };
@@ -784,7 +991,8 @@ class Component extends DCLogic {
 const q = new URLSearchParams(location.search), props = { largura: Math.min(innerWidth, 430), altura: Math.min(innerHeight, 900) };
 for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
 for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
-if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+if (['base', 'corpo', 'longo'].includes(q.get('treino'))) props.treino = q.get('treino');
 const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;
 const le = (c, e) => c.trim().split('.').reduce((o, k) => o?.[k], e);
 const preenche = (t, e) => { const so = t.match(/^\{\{([^}]*)\}\}$/); return so ? le(so[1], e) : t.replace(/\{\{([^}]*)\}\}/g, (_, c) => le(c, e) ?? ''); };
