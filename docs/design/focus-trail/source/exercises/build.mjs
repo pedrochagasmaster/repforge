@@ -45,7 +45,7 @@ export function tabela() {
   const mapa = new Map(), figuras = [];
   const linhas = EXERCISE_LIBRARY.map((x) => {
     const [familia, escolhas] = Classifica.le(x.name), nomes = (porNome.get(x.name).primaryMuscle || []).map((i) => cat.uuidIndex[i].name);
-    const musculos = Classifica.musculos(nomes, familia, escolhas), o = Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(escolhas))).filter(([, v]) => v !== 0));
+    const c = porNome.get(x.name), grupos = (L) => (L || []).map((i) => cat.uuidIndex[i].name), certos = Classifica.musculos(nomes, familia, escolhas), musculos = certos.length ? certos : Classifica.reserva(x.name, grupos(c.primaryFeatureMuscle), grupos(c.secondaryFeatureMuscle)), o = Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(escolhas))).filter(([, v]) => v !== 0));
     const chave = familia + JSON.stringify(o) + musculos;
     if (!mapa.has(chave)) { mapa.set(chave, figuras.length); figuras.push([familia, o, musculos]); }
     return [x.namePt, x.name, musculos.reduce((a, m) => a | 1 << (GRUPO[m] || 8), 0) || 256, mapa.get(chave), carga(porNome.get(x.name)) + medida(porNome.get(x.name)), comeco(porNome.get(x.name), carga(porNome.get(x.name))), x.searchBoostValue || 0];

@@ -5,7 +5,9 @@ const Catalogo = (() => {
   /* arms out for presses and pulls from above, the far end for the rest */
   const INICIO = { supino: 1, desenvolve: 1, testa: 1, frances: 1, peitoMaquina: 1, peitoCabo: 1, thruster: 1, clean: 1, mergulho: 1, mergulhoBanco: 1, flexao: 1, pike: 1, pullover: 1, legpress: 1, puxada: 1, impulsao: 1, landminePress: 1, bracoReto: 1, fixa: 1, joga: 1, burpee: 1 };
   const figura = (i) => linhas[i][3], receita = (i) => feitas[figura(i)] ||= Acervo.monta(...figuras[figura(i)], 'f' + figura(i));
-  const pose = (i) => { const r = receita(i); return r.ciclo ? r.volta > 5 ? 0.35 : r.mini ?? 0.25 : INICIO[figuras[figura(i)][0]] ? 0 : 1; };
+  /* the moment that shows the working muscle best, where neither end of the movement does; free weights halfway up, forearms upright */
+  const MELHOR = { peitoCabo: 0.65, landminePress: 0.5, peitoMaquina: 0.6, abdMaquina: 0.35, abdCabo: 0.45, giraMaquina: 0.6, mergulhoBanco: 0.6, frances: 0.35, empurra: 0.3 };
+  const pose = (i) => { const r = receita(i), f = figuras[figura(i)][0]; return r.ciclo ? r.volta > 5 ? 0.35 : r.mini ?? 0.25 : MELHOR[f] ?? (r.curva && r.pecas.includes('halteres') ? 0.45 : INICIO[f] ? 0 : 1); };
   /* same first muscle; the same gesture comes first, then the fewest differences. One of each figure. */
   const parecidos = (i) => perto[i] ||= (() => {
     const [f, v, m] = figuras[figura(i)], visto = new Set([figura(i)]), nota = figuras.map(([g, w, n]) => { if (n[0] !== m[0]) return -1e9; let d = 0; new Set([...Object.keys(v), ...Object.keys(w)]).forEach((k) => { if (JSON.stringify(v[k]) !== JSON.stringify(w[k])) d++; }); return (g === f ? 6 : 0) - d; });

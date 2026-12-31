@@ -142,7 +142,6 @@ a band or a sled is an example.
   reserve after timed sets too, and here it would ask for seconds or meters. The next step for time and distance (5
   seconds, 5 meters) is only an example.
 - Check the warm-up steps against the plates. Some steps swap a plate that a slightly different weight would keep.
-- Approve the new Portuguese sentences for a first time without a load, with time and with distance.
 - Know the equipment. 189 movements list both pin and plate machines, so the app must use the lifter's choice.
 - Show plates only where the bar's weight is known. The app knows the 20 kg barbell today, not other bars.
 - Have an experienced lifter check every object against real equipment.
@@ -152,23 +151,54 @@ further than the guide. Adopting them needs the owner's approval and an update t
 
 ## All 1,345 exercises
 
-![The 1,035 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
+![The same six exercises: the flat silhouette of the previous version above, the mannequin of this one below](render/18-before-after.webp)
 
-Nobody can draw 1,345 exercises one at a time and keep them consistent. Here the body is code: a flat silhouette with no
-fingers and no face, whose hands and feet stay where they hold or stand. The working muscle is orange, and the equipment
-holds the lifter's own load. A small figure in the header opens the exercise's sheet, which repeats the movement.
+The owner rated the first figures 6 out of 10, a good sketch. This version replaces the flat silhouette with a mannequin that
+has volume, anatomy and real depth. It is still drawn by code, in the browser, with no 3D library and no picture of a person.
+
+![The 1,058 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
+
+**The body**
+
+- **One neutral mannequin,** with no face and no clothes. The shape starts from the MakeHuman base mesh, which its authors
+  released under CC0, with face and small detail smoothed away.
+- **The joints bend like joints.** The skin follows the bones and is then relaxed, so a deep squat or an arm overhead folds
+  without pinching.
+- **Hands and feet touch what they should.** Hands close around bars and lie flat on the floor. Toes bend when the heel
+  rises, and a kneeling foot rests on its instep. Someone lying down comes down until the skin meets the floor.
+
+**The muscle**
+
+- **20 muscles drawn as in an anatomy plate,** each with its heads, from where it is born to where it attaches. The chest
+  shows its two parts, the thigh its separate heads, the abdomen its segments.
+- **The working one is orange and swells as it shortens.** The rest of the body stays in one color.
+- **A hidden muscle glows through.** In an overhead press the arm covers the shoulder, so the muscle behind it shows softly.
+- **The small picture shows the moment that explains it best.** For 11 kinds of movement that is halfway, not at either end.
+
+**The scene**
+
+- **Everything has depth.** Body, bar, bench and machine are painted into one depth buffer, so a hand goes around the bar and a
+  plate hangs behind the post without anyone deciding an order. A clean gap separates what passes in front of what.
+- **A soft shadow marks the contact with the floor.** There is no other shadow, so the figure still sits well on a flat screen.
+- **Free weights travel as they do in the gym,** out and then in, with the forearm upright under the dumbbell. No hand, ball
+  or dumbbell passes through the head or the trunk, and no joint jumps.
 
 **A figure is a combination:** a gesture, then choices such as the load, the angle of the bench, the grip and the side.
 "Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 56
 characters.
 
-- **124 gestures draw the catalog.** They give 1,035 distinct figures. 528 exercises share one with another, usually
-  because they differ in the pause, the tempo, the grip or the brand of machine, which a silhouette does not show.
+- **124 gestures draw the catalog.** They give 1,058 distinct figures. 495 exercises share theirs with another, usually
+  because they differ in the pause, the tempo, the grip or the brand of machine, which a figure does not show.
 - **Furniture is drawn by code and fits the body.** Benches, racks, pulleys and machines are placed from where the hips,
   hands and feet are. A new kind of machine is a short function, not a 3D model.
 - **The muscle comes from the catalog.** One-sided exercises light only the side that works.
 - `source/exercises/resolve.js` reads the exercise's name and chooses the combination. It runs once, when the table is
   built, and the app would receive only the table.
+
+**On a slow phone** the moving figure uses fewer points and keeps its pace, and the still one is always complete. In a browser
+slowed down four times, the first screen of the library takes 2.1 seconds, a scroll step 23 to 28 milliseconds, and a moving
+figure about 25 to 30 milliseconds per frame for the drawing alone. No real phone has been measured. The mannequin, the
+muscles and the painter add about 167 KB of source before compression.
 
 ![The library: everything, a search, an open exercise, and the dark theme](render/17-exercise-browser.webp)
 
@@ -176,20 +206,20 @@ The page is also a proposal for the exercise library: search in either language,
 and a grid that draws only what is on the screen. Tapping an exercise opens its figure in motion. Tapping the figure
 pauses it.
 
-`node source/exercises/check.mjs` draws every figure at up to eight moments of the rep and fails when a hand or foot
-misses its contact, a limb goes through the floor, furniture moves by itself, a picture is missing, or the body is not
-in the posture that the name says. All pass; two contacts are 15 and 20 mm off, inside its tolerance. A second
-measurement, on the painted pictures, found the load thin in 17 figures (cables, bands and a hand gripper) and the lit
-muscle small in one, the side-lying external rotation.
+`node source/exercises/check.mjs` draws every figure at several moments of the rep, in under a minute. It fails when a hand or
+foot misses its contact, the skin goes more than 20 mm through the floor, furniture moves by itself, a joint jumps, a hand or
+its dumbbell goes through the head or the trunk, the working muscle never shows, a picture is missing, or the body is not in the
+posture that the name says. All pass. Five figures still go 16 to 18 mm into the floor, inside its tolerance.
 
 **What is only approximate**
 
 - Log, axle, safety, cambered, Buffalo, Marrs and Swiss bars, and the yoke, are drawn as a straight bar.
 - Pin and plate versions of a machine have the same drawing, and machines are generic, not a brand's.
-- The hand is a mitt, so pronated and supinated grips look alike.
-- These exercises are missing part of their equipment: Combo twist, Power runner, treadmill and SkiErg handles. Kneeling
-  machine rotation is drawn seated.
-- 32 exercises have no muscle lit, because the catalog gives none.
+- Muscles are placed by hand from anatomy references. Nobody with training in anatomy has checked them yet.
+- In deep crunches and planks the abdomen faces away from the camera, so little of it shows. The camera angle is the same for
+  every exercise.
+- The run on a power runner is drawn without its machine, and the kneeling machine rotation is drawn seated.
+- 14 exercises have no muscle lit, 13 of them cardio, because the catalog gives none.
 
 ## With no load, the body is the load
 
@@ -197,7 +227,7 @@ muscle small in one, the side-lying external rotation.
 
 241 movements use no load. The screen keeps its shape, and two rules replace the plates:
 
-- **What is black is the load.** With nothing to lift but yourself, the silhouette takes the stage in black. Hang a
+- **What is black is the load.** With nothing to lift but yourself, the figure takes the stage in black. Hang a
   plate from a belt and the plate is black again, while the body goes back to its light color.
 - **A dot is the unit of effort.** It is worth 1 rep, 5 seconds, 5 meters or 1 minute, everywhere on the screen. The
   question follows it: "Quantos segundos sobraram?" offers 0, 5, 10, 15, 20 and 25+.
@@ -211,7 +241,7 @@ What each kind of movement does:
   the prediction are orange. For one side at a time, the dots come in two groups.
 - **Distance.** The load is adjusted as usual, and the dots are meters.
 - **A machine that helps.** The stack shows the help. Less help is progress, so the line of sessions still goes up.
-- **A run.** The silhouette runs while the time runs and each dot is a minute. At the end the lifter confirms the
+- **A run.** The figure runs while the time runs and each dot is a minute. At the end the lifter confirms the
   distance, which the app cannot know.
 
 The two resting poses are recipes like the others. A change of pose is a short cut between two
@@ -376,10 +406,9 @@ exercises.
 Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
 Not checked: a real phone, a screen reader and English text. The save failure, the second tab and the unreadable workout
 are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
-first loads on the catalog's exercises, which the app would compute for each person. The owner still has to approve the
-sentences.
+first loads on the catalog's exercises, which the app would compute for each person.
 
 `source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the exercise library
-and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
+with its mannequin and painter, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
 its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
 module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
