@@ -6,8 +6,8 @@
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
 workouts and calculations are examples. It has three workouts: the default, `?treino=corpo` for movements with no load
-and `?treino=longo` for a warm-up, eight sets and a test set. [The figures page](figures.html) shows 24 exercises
-moving. Both load their pictures from `parts/`.
+and `?treino=longo` for a warm-up, eight sets and a test set. [The exercises page](exercises.html) shows all 1,345
+exercises of the catalog, with search and movement. Both load their pictures from `parts/`.
 
 ## The essence
 
@@ -129,18 +129,14 @@ header opens the exercise's figure, which repeats the movement.
 - **Hands and feet are contacts,** so they stay where they hold or stand while the body moves.
 - Furniture is shared: six pieces serve these 24 exercises, and one picture sheet covers a dumbbell at every angle.
 
-How far it reaches, counted by the movement pattern in the catalog: these 24 fall in 18 of its 42 patterns, and those
-patterns hold 1,074 of the 1,345 exercises. That is a measure of how much is shared, not of what is done. Each
-variation still needs its own line, and some need furniture that does not exist yet.
-
-Technique and muscle areas need checking by a professional before use.
+The Focus prototype uses these recipes. The whole catalog is drawn by the library described next.
 
 **Before this can ship**
 
 - Model the other bars (trap, safety, Swiss and similar), the remaining dumbbell and kettlebell weights, pound plates,
   bands and vests.
-- Write the recipes for movements with no load. On that screen the figure is the main picture, so each one needs its own.
-  Three movements in the catalog have no metric at all and would be treated as reps.
+- Move the Focus prototype to the exercise library. It still uses its own recipes.
+- Three movements in the catalog have no metric at all and would be treated as reps.
 - Decide on three new behaviors. The app has no timer for a set today, and the seconds are typed. It asks for reps in
   reserve after timed sets too, and here it would ask for seconds or meters. The next step for time and distance (5
   seconds, 5 meters) is only an example.
@@ -151,6 +147,46 @@ Technique and muscle areas need checking by a professional before use.
 
 The surfaces are flat, as today's brand guide asks. The rendered objects, the floating sheet and this use of orange still go
 further than the guide. Adopting them needs the owner's approval and an update to it.
+
+## All 1,345 exercises
+
+![The 1,035 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
+
+Nobody can draw 1,345 exercises one at a time and keep them consistent. **A figure is a combination:** a gesture, then
+choices such as the load, the angle of the bench, the grip and the side. "Supino inclinado com halteres" is the gesture
+`supino` with dumbbells and an inclined bench. One figure takes about 56 characters.
+
+- **124 gestures draw the catalog.** They give 1,035 distinct figures. 528 exercises share one with another, usually
+  because they differ in the pause, the tempo, the grip or the brand of machine, which a silhouette does not show.
+- **Furniture is drawn by code and fits the body.** Benches, racks, pulleys and machines are placed from where the hips,
+  hands and feet are. A new kind of machine is a short function, not a 3D model.
+- **The muscle comes from the catalog.** One-sided exercises light only the side that works.
+- `source/exercises/resolve.js` reads the exercise's name and chooses the combination. It runs once, when the table is
+  built, and the app would receive only the table.
+
+![The library: everything, a search, an open exercise, and the dark theme](render/17-exercise-browser.webp)
+
+The page is also a proposal for the exercise library: search in either language, with or without accents, eight groups,
+and a grid that draws only what is on the screen. Tapping an exercise opens its figure in motion. Tapping the figure
+pauses it.
+
+`node source/exercises/check.mjs` draws every figure at up to eight moments of the rep and fails when a hand or foot
+misses its contact, a limb goes through the floor, furniture moves by itself, a picture is missing, or the body is not
+in the posture that the name says. All pass; two contacts are 15 and 20 mm off, inside its tolerance. A second
+measurement, on the painted pictures, found the load thin in 17 figures (cables, bands and a hand gripper) and the lit
+muscle small in one, the side-lying external rotation.
+
+**What is only approximate**
+
+- Log, axle, safety, cambered, Buffalo, Marrs and Swiss bars, and the yoke, are drawn as a straight bar.
+- Pin and plate versions of a machine have the same drawing, and machines are generic, not a brand's.
+- The hand is a mitt, so pronated and supinated grips look alike.
+- These exercises are missing part of their equipment: Combo twist, Power runner, treadmill and SkiErg handles. Kneeling
+  machine rotation is drawn seated.
+- 32 exercises have no muscle lit, because the catalog gives none.
+
+**A name to check:** "Upright machine 3D hip abduction" is "Abdução de quadril 3D em pé na máquina" in Portuguese.
+Beside "Reclined machine 3D hip abduction", upright seems to mean sitting with the trunk upright. The figure is seated.
 
 ## With no load, the body is the load
 
@@ -303,8 +339,9 @@ rest says what "···" is for and lights the button. There are no balloons and 
 | Recovery week | The same screen, with fewer sets and more reps left |
 | Resume, recover, discard an unfinished workout | The same sheet, on the way back in |
 
-**Different from today:** skipping an exercise does not ask for a reason. Pain and little time are recorded when that is what
-the lifter said. Equipment, schedule and recovery are not, so the weekly review would lose them for skipped exercises.
+**Decided by the owner:** skipping an exercise does not ask for a reason. Pain and little time are still recorded when that
+is what the lifter said. Equipment, schedule and recovery are not, so the weekly review no longer has them for skipped
+exercises.
 
 ## Helpful at each moment
 
@@ -338,6 +375,8 @@ Not checked: a real phone, a screen reader and English text. The save failure, t
 are drawn, not produced by real ones. The app already estimates a first load from bodyweight, but the swap candidates, the
 minutes per set and the sentences are examples: it would need to provide the first two, and the owner to approve the third.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the figures and the
-object models. The two pages carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders
+`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the figures, the
+exercise library and the object models. The exercises page loads `source/exercises/` directly, and
+`node source/exercises/build.mjs` rebuilds its table after the catalog changes. The prototype and the earlier
+[figures page](figures.html), with the first 24 recipes, carry their own copy of the code. The renders
 need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

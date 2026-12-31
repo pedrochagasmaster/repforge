@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Todos os exercícios</title>
+<!-- Design prototype, not app code. See README.md. Query: ?grupo=0..8, ?busca=, ?abre=<English name>, ?escuro=1, ?parado=1 -->
+<link rel="stylesheet" href="source/exercises/browser.css">
+<style>
+@font-face{font-family:"Plex Sans";src:url(../../../fonts/plexsans.woff2) format("woff2");font-weight:100 700}
+body{margin:0}
+#tela{height:100vh;height:100dvh;max-width:900px;margin:0 auto}
+</style>
+</head>
+<body>
+<main id="tela"></main>
+<script>
+/* where each picture's own origin is: width, height, x, y, pixels per mm */
+const MAPA = {
+  'p25-preta': [530, 678, 241.5, 335.25, 1.5],
+  'p20-preta': [522, 677, 241.5, 335.25, 1.5],
+  'p15-preta': [464, 602, 214.5, 298.5, 1.5],
+  'p10-preta': [467, 606, 216.0, 299.7, 1.8],
+  'p5-preta': [336, 435, 153.9, 215.1, 1.8],
+  'p2.5-preta': [266, 344, 121.5, 170.1, 1.8],
+  'p1.25-preta': [219, 285, 100.8, 141.3, 1.8]
+}, SALAS = {};
+const URLS = Object.fromEntries([...Object.keys(MAPA), 'halteres'].map((n) => [n, 'parts/' + n + '.webp']));
+</script>
+<script src="source/scene.js"></script>
+<script src="source/exercises/body.js"></script>
+<script src="source/exercises/draw.js"></script>
+<script src="source/exercises/gestures.js"></script>
+<script src="source/exercises/table.js"></script>
+<script src="source/exercises/browser.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+Biblio.abre(document.getElementById('tela'), DADOS, { grupo: +q.get('grupo') || 0, busca: q.get('busca') || '', abre: q.get('abre') || '', escuro: !!q.get('escuro'), parado: !!q.get('parado'), u: q.has('u') ? +q.get('u') : undefined });
+</script>
+</body>
+</html>
