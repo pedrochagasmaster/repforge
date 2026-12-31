@@ -31,7 +31,8 @@ const Figura = (() => {
   let folego = 1, media = 0; const mede = (ms) => { media = media ? media * 0.8 + ms * 0.2 : ms; if (media > 17 && folego > 0.5) { folego = Math.max(0.5, folego * 0.85); media *= 0.8; } else if (media < 8 && folego < 1) { folego = Math.min(1, folego * 1.08); media *= 1.1; } };
   const mostra = (tela, r, u, o) => {
     if (o.movel) r = { ...r, movel: o.movel }; const N = nomes(r, o.placas, o); if (N.map((n) => Cena.carrega(URLS[n], n, o.refaz)).some((x) => !x)) return false;
-    const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(o.W * d), H = Math.round(o.H * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
+    const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(o.W * d), H = Math.round(o.H * d); if (!(W > 0 && H > 0)) return true;   /* no room for it on this screen */
+    if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
     const [a, b, t, e] = quadro(o.como || r, o.perto ? u : null), m = o.margem ?? 0.05, k = Math.min((o.larg ? o.larg * d : W * (1 - 2 * m)) / (b - a), (H - (o.pe || 0) * d) * (1 - 2 * m) / (e - t), H / (o.menor || (o.perto ? 1250 : 1900))), c = tela.getContext('2d'), img = Cena.imagens, tx = W / 2 - k * (a + b) / 2, ty = (H - (o.pe || 0) * d) / 2 - k * (t + e) / 2;
     /* the picture in depth, a little larger than the screen, then brought down to it */
     const vez = tela._vez = (tela._vez || 0) + 1, agora = performance.now(), corre = tela._antes && agora - tela._antes < 90; clearTimeout(tela._fim); if (corre) tela._fim = setTimeout(() => { if (tela.isConnected) { tela._antes = 0; mostra(tela, r, u, o); } }, 140);

@@ -180,11 +180,16 @@ has volume, anatomy and real depth. It is still drawn by code, in the browser, w
 - **Everything has depth.** Body, bar, bench and machine are painted into one depth buffer, so a hand goes around the bar and a
   plate hangs behind the post without anyone deciding an order. A clean gap separates what passes in front of what.
 - **A soft shadow marks the contact with the floor.** There is no other shadow, so the figure still sits well on a flat screen.
-- **Free weights travel as they do in the gym,** out and then in, with the forearm upright under the dumbbell. No hand, ball
-  or dumbbell passes through the head or the trunk, and no joint jumps.
+- **Free weights travel as they do in the gym,** out and then in, with the forearm upright under the dumbbell. No joint jumps.
+- **What the hands hold stays out of the body.** A bar rests on the skin instead of sinking into it, a dumbbell passes beside
+  the thigh, and a cable goes around the leg. In 219 figures the hands move a few centimeters for that.
+- **Machines are built like machines.** A pad sits on a lever, the lever turns on an axis, and the axis stands on a post. The
+  pad follows the arc that this gives, and the platform of a leg press slides on its rails.
+- **Everything is held by something.** Each cable has two ends, each piece reaches the floor or the body, and each closed hand
+  has something in it. A free hand is open.
 
 **A figure is a combination:** a gesture, then choices such as the load, the angle of the bench, the grip and the side.
-"Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 56
+"Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 70
 characters.
 
 - **124 gestures draw the catalog.** They give 1,058 distinct figures. 495 exercises share theirs with another, usually
@@ -194,6 +199,8 @@ characters.
 - **The muscle comes from the catalog.** One-sided exercises light only the side that works.
 - `source/exercises/resolve.js` reads the exercise's name and chooses the combination. It runs once, when the table is
   built, and the app would receive only the table.
+- `source/exercises/clear.mjs` measures how far a weight goes into the skin during the rep and writes into the table how much
+  the hands must move away. It also runs only when the table is built, which takes about one minute.
 
 **On a slow phone** the moving figure uses fewer points and keeps its pace, and the still one is always complete. In a browser
 slowed down four times, the first screen of the library takes 2.1 seconds, a scroll step 23 to 28 milliseconds, and a moving
@@ -206,19 +213,27 @@ The page is also a proposal for the exercise library: search in either language,
 and a grid that draws only what is on the screen. Tapping an exercise opens its figure in motion. Tapping the figure
 pauses it.
 
-`node source/exercises/check.mjs` draws every figure at several moments of the rep, in under a minute. It fails when a hand or
-foot misses its contact, the skin goes more than 20 mm through the floor, furniture moves by itself, a joint jumps, a hand or
-its dumbbell goes through the head or the trunk, the working muscle never shows, a picture is missing, or the body is not in the
-posture that the name says. All pass. Five figures still go 16 to 18 mm into the floor, inside its tolerance.
+`node source/exercises/check.mjs` draws every figure at several moments of the rep, in about two minutes. All of them pass. It
+fails when:
+
+- a hand or a foot misses its contact, or a joint jumps;
+- the skin goes more than 20 mm through the floor, or more than 50 mm into a bench or a pad, which would give that much;
+- a weight, a bar or a cable goes more than 20 mm into the body;
+- a cable ends in the air, a piece floats, or a closed hand holds nothing (`source/exercises/hold.mjs`);
+- furniture moves by itself, the working muscle never shows, or a picture is missing;
+- the body is not in the posture that the name says.
+
+Five figures still go 16 to 18 mm into the floor, inside that tolerance.
 
 **What is only approximate**
 
-- Log, axle, safety, cambered, Buffalo, Marrs and Swiss bars, and the yoke, are drawn as a straight bar.
+- Log, axle, safety, cambered, Buffalo, Marrs and Swiss bars are drawn as a straight bar.
 - Pin and plate versions of a machine have the same drawing, and machines are generic, not a brand's.
 - Muscles are placed by hand from anatomy references. Nobody with training in anatomy has checked them yet.
 - In deep crunches and planks the abdomen faces away from the camera, so little of it shows. The camera angle is the same for
   every exercise.
-- The run on a power runner is drawn without its machine, and the kneeling machine rotation is drawn seated.
+- The kneeling machine rotation is drawn seated.
+- Rings and suspension straps hang from above the picture, so what holds them does not show.
 - 14 exercises have no muscle lit, 13 of them cardio, because the catalog gives none.
 
 ## With no load, the body is the load
