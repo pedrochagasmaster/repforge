@@ -1484,7 +1484,7 @@ const DADOS = { figuras: [
 ["Abdominal six-inch com cabeça elevada","Six-inch leg raise with head up",128,851],
 ["Abdominal tesoura com cabeça apoiada","Flutter kick with head down",160,362],
 ["Abdominal tesoura com cabeça elevada","Flutter kick with head up",160,363],
-["Abdução de quadril 3D em pé na máquina","Upright machine 3D hip abduction",256,973],
+["Abdução de quadril 3D sentado na máquina","Upright machine 3D hip abduction",256,973],
 ["Abdução de quadril deitado de lado com caneleira","Side-lying weighted hip abduction leg raise",32,753],
 ["Abdução de quadril deitado de lado com elástico","Side-lying banded hip abduction leg raise",32,748],
 ["Abdução de quadril deitado de lado com peso corporal","Side-lying bodyweight hip abduction leg raise",32,750],

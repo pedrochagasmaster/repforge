@@ -185,9 +185,6 @@ muscle small in one, the side-lying external rotation.
   machine rotation is drawn seated.
 - 32 exercises have no muscle lit, because the catalog gives none.
 
-**A name to check:** "Upright machine 3D hip abduction" is "Abdução de quadril 3D em pé na máquina" in Portuguese.
-Beside "Reclined machine 3D hip abduction", upright seems to mean sitting with the trunk upright. The figure is seated.
-
 ## With no load, the body is the load
 
 ![Push-up, rest, plank and its question; assisted pull-up, belt, split-squat hold and run](render/8-no-load.webp)
