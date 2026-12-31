@@ -66,7 +66,8 @@ const Boneco = (() => {
   };
   const cabeca = (J, folga) => { const c = mais(J.O, J.SC, 212), P = new Path2D(); casco([[mais(J.O, J.SC, 40), 56 + folga], [mais(J.O, J.SC, 130), 50 + folga]], P); casco([[mais(c, J.NC, -12), 83 + folga], [mais(mais(c, J.SC, 26), J.NC, -4), 80 + folga], [mais(mais(c, J.SC, -56), J.NC, 34), 50 + folga]], P); return P; };
   /* a foot: flat in the room when it stands, square to the shin when it is free */
-  const pe = (q, J, folga) => { const c = Math.cos(q.pit), s = Math.sin(q.pit), D = (fr, z, r) => { const a = fr * c + z * s, b = z * c - fr * s; return [q.sola ? mais(mais(mais(q.to, q.sola[1], a), q.sola[0], b), J.X, q.l * fr * 0.18) : mais(q.to, J.W(q.l * fr * 0.18, a, b)), r + folga]; }; return cadeia([[D(0, 0, 32)], [D(-22, -34, 34), D(30, -22, 36)], [D(110, -44, 26), D(-22, -36, 32)], [D(172, -50, 20), D(100, -46, 24)]], 0); };
+  const ptPe = (q, J, fr, z) => { const c = Math.cos(q.pit), s = Math.sin(q.pit), a = fr * c + z * s, b = z * c - fr * s; return q.sola ? mais(mais(mais(q.to, q.sola[1], a), q.sola[0], b), J.X, q.l * fr * 0.18) : mais(q.to, J.W(q.l * fr * 0.18, a, b)); }, biqueira = (q, J) => ptPe(q, J, 172, -50);
+  const pe = (q, J, folga) => { const D = (fr, z, r) => [ptPe(q, J, fr, z), r + folga]; return cadeia([[D(0, 0, 32)], [D(-22, -34, 34), D(30, -22, 36)], [D(110, -44, 26), D(-22, -36, 32)], [D(172, -50, 20), D(100, -46, 24)]], 0); };
 
   /* the working muscle: a spindle laid on one side of its limb, or a pad on the trunk, always cut by the body's own outline */
   const fuso = (a, b, de, ate, lado, r, fora = 26) => [0, 0.2, 0.5, 0.8, 1].map((t, i) => [[mais(lerp(a, b, de + (ate - de) * t), lado, [0.6, 0.95, 1, 0.9, 0.5][i] * fora), r * [0.45, 0.86, 1, 0.8, 0.36][i]]]);
@@ -305,11 +306,11 @@ const Boneco = (() => {
   /* the rep: lower with control, a short stop, lift, a short stop */
   const momento = (r, seg) => { if (r.ciclo) return seg / r.volta % 1; const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
 
-  /* o: {cor, laranja, folga (mm), placas, peca, halter, sala} */
+  /* o: {cor, laranja, folga (mm), placas, peca, halter} */
   const tons = (o) => { const n = o?.tom === 'escuro' ? 'escuro' : 'claro'; TOM = { ...TONS[n], fio: n === 'escuro' ? '#8d8579' : '#3a3631', corda: n === 'escuro' ? '#9b8f7e' : '#756b5e', faixa: n === 'escuro' ? '#a08f78' : '#6b5f51' }; };
   const pecas = (J, r, o) => [...(o.mudo ? [] : r.pecas || []).flatMap((n) => EQ[n](J, r, o)), ...(r.movel || []).flatMap(([n, a, q]) => SALA[n](q ? { ...J, ...q } : J, r, a))];
   /* the room the whole movement takes */
-  const ocupa = (r, o) => { tons(o); CX = [1e9, -1e9, 1e9, -1e9]; (r.ciclo ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875] : [0, 0.5, 1]).forEach((u) => { const J = pose(r, u); [J.L, J.R].forEach((q) => { toca(q.gr, 50); toca(q.to, 90); toca(q.co, 50); toca(q.jo, 62); toca(q.om, 60); }); toca(mais(J.O, J.SC, 215), 105); toca(J.P, 110); pecas(J, r, o); }); const c = CX; CX = null; return c; };
+  const ocupa = (r, o) => { tons(o); CX = [1e9, -1e9, 1e9, -1e9]; (r.ciclo ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875] : [0, 0.5, 1]).forEach((u) => { const J = pose(r, u); [J.L, J.R].forEach((q) => { toca(q.gr, 50); toca(q.to, 90); toca(q.co, 50); toca(q.jo, 62); toca(q.om, 60); toca(biqueira(q, J), 24); }); toca(mais(J.O, J.SC, 215), 105); toca(J.P, 110); pecas(J, r, o); }); const c = CX; CX = null; return c; };
   const desenha = (c, r, u, o) => {
     tons(o); const J = pose(r, u), f = J.f, itens = [], corpo = (z, forma, folga, liga) => itens.push([z, (x) => { if (folga) { x.save(); x.globalCompositeOperation = 'destination-out'; x.fill(folga); x.restore(); } x.fillStyle = o.cor; x.fill(forma); (liga || []).forEach((p) => x.fill(p)); }]);
     const g = o.folga, zt = perto(J.meio), alvo = r.musculos || [], parada = (m, q) => r.soEste && q.l < 0 && !['abdomen', 'obliquo', 'lombar', 'pescoco'].includes(m), pinta = (nome, dono, clip, q, z) => { if (parada(nome, q)) return; const [onde, L, face] = MUSCULO[nome](J, q); if (onde !== dono) return; if (face && dot(face > 0 ? J.N2 : mais(J.N2, [0, 0, 0], 1), CAM) * face < -0.34) return; const P = cadeia(L); itens.push([z, (x) => { x.save(); x.clip(clip); x.fillStyle = o.laranja; x.fill(P); x.restore(); }]); };
@@ -324,10 +325,10 @@ const Boneco = (() => {
       const C = membro(q.ps, q.jo, FORMA.coxa), D = membro(q.jo, q.to, FORMA.canela), cx = cadeia(C), cn = cadeia(D), zc = perto(q.jo), fr = zc > perto(q.ps) + 30, zC = fr ? Math.max(zt + 4, zc - 90) : zt + 0.05; corpo(zC, cx, fr || q.l > 0 ? cadeia(C.slice(2), g) : null, fr ? null : [cadeia(D.slice(0, 2))]); alvo.forEach((k) => { pinta(k, 'coxa', cx, q, Math.max(zC, zt) + 0.4); pinta(k, 'gluteo', cx, q, Math.max(zC, zt) + 0.5); });
       const zD = perto(lerp(q.jo, q.to, 0.5)), acima = zD > zc - 200 && fr ? Math.max(zC + 0.6, zD) : Math.min(zC - 0.02, Math.max(zD, zt + 0.02)); corpo(acima, cn, cadeia(D.slice(1), g), [cadeia([[[q.jo, 57]], [[q.jo, 56.9]]])]); alvo.forEach((k) => pinta(k, 'canela', cn, q, acima + 0.1)); corpo(acima + 0.2, pe(q, J, 0), null);
     });
-    itens.push(...pecas(J, r, o)); (r.sala || []).forEach(([n, z, dy]) => itens.push([z, (x) => { x.save(); const [a, b] = olha(0, dy || 0, 0); x.translate(a, b); o.sala(x, n); x.restore(); }]));
+    itens.push(...pecas(J, r, o));
     itens.map((i, k) => [i[0], k, i[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((i) => i[2](c)); return J;
   };
   /* where each piece of furniture touches the floor, to prove that it stands still */
   const pisa = (r, u) => { tons({}); const J = pose(r, u); return (r.movel || []).map(([n, a, q]) => { PTS = []; SALA[n](q ? { ...J, ...q } : J, r, a); const L = PTS.filter((p) => p[2] < 60); PTS = null; return [n, L]; }); };
-  return { desenha, pose, pisa, ocupa, momento, olha, perto, OSSO };
+  return { desenha, pose, pisa, ocupa, biqueira, momento, olha, perto, OSSO };
 })();

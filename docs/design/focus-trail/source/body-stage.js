@@ -4,8 +4,8 @@ class CorpoNoPalco {
   noCinto(kg) { let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
   tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
   boneco(tela, e, o) {
-    const r = RECEITAS[o.r || e.fig || e.id], esc = this.props.escuro, claro = esc ? '#CDB79F' : '#CBB398', escura = esc ? '#EFE9DF' : '#2B2621', tinta = o.sombra ? this.tom(claro, escura, o.sombra) : e.cinto || o.claro ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
-    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: [], salaAlfa: 0.55, cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, kg: e.kg, ...o });
+    const r = o.r || Catalogo.receita(e.linha), leva = e.passo && !e.ajuda, esc = this.props.escuro, claro = esc ? '#CDB79F' : '#CBB398', escura = esc ? '#EFE9DF' : '#2B2621', tinta = o.sombra ? this.tom(claro, escura, o.sombra) : leva ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
+    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.soma(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, kg: e.kg, ...o, r: undefined });
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
   corpo(t, refaz, parado) {
@@ -16,10 +16,10 @@ class CorpoNoPalco {
     if (c.kg !== s.kg) { c.kg = s.kg; c.vg += 1.5; }                                                        /* the hand that hangs a plate sets it swinging */
     const pinta = () => {
       const q = this._quadro, tela = document.querySelector('[data-cena="' + q.cid + '"]'), k = this._corpo; if (!tela || !q.e || !k) return false;
-      const r = RECEITAS[q.e.fig || q.e.id], dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
+      const r = Catalogo.receita(q.e.linha), alto = (r.movel || []).filter(([n]) => n === 'fixa' || n === 'argolas'), dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
       if (d >= T) k.t0 = null;
-      const corre = q.e.tipo === 'longo', u = corre ? (parado ? 0.02 : conta ? Boneco.momento(r, h) : r.mini) : d >= 0 && d < T ? Boneco.momento(r, d) : 0;
-      return this.boneco(tela, q.e, { W, H: 300, u: dorme ? 0 : u, r: dorme ? (r.sala || corre || q.e.lado ? 'emPe' : 'sentado') : null, como: dorme && !r.sala ? null : r, moveis: r.sala, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, sombra: k.sombra, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+      const corre = q.e.tipo === 'longo', u = corre ? (!parado && conta ? Boneco.momento(r, h) : Catalogo.pose(q.e.linha)) : d >= 0 && d < T ? Boneco.momento(r, d) : 0;
+      return this.boneco(tela, q.e, { W, H: 300, larg: s.W - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, sombra: k.sombra, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
     };
     const roda = () => {
       if (parado || this._roda) return; this._roda = true; let antes = 0;

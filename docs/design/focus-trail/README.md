@@ -1,13 +1,14 @@
 # Focus: every set is a prediction about you
 
-**Date:** 2026-12-30\
-**Status:** Exploration for owner review, not an approved implementation specification. The app is unchanged.\
+**Date:** 2026-12-31\
+**Status:** Exploration for owner review, not an approved implementation specification. The app's screens are unchanged.\
 **Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
 workouts and calculations are examples. It has three workouts: the default, `?treino=corpo` for movements with no load
-and `?treino=longo` for a warm-up, eight sets and a test set. [The exercises page](exercises.html) shows all 1,345
-exercises of the catalog, with search and movement. Both load their pictures from `parts/`.
+and `?treino=longo` for a warm-up, eight sets and a test set. `?exercicio=` with an English name from the catalog, such as
+`?exercicio=Goblet squat`, opens the workout on that exercise. [The exercises page](exercises.html) shows all 1,345
+exercises, with search and movement. Both load their pictures from `parts/`.
 
 ## The essence
 
@@ -70,19 +71,20 @@ see is the load, and loads are few objects.
 
 ![Barbell in the dark theme, weight stack, dumbbells](render/4-objects.webp)
 
-| Object | Movements |
-| --- | --- |
-| Sleeve with plates, on a bar | 231 |
-| Sleeve with plates, on a machine | 187 |
-| Weight stack with a pin (machines and cables) | 318 |
-| Dumbbells | 245 |
-| Kettlebell | 59 |
-| Loose plate | 13 |
-| No load: bodyweight, time or distance | 244 |
-| Not covered: bands, vests and rare items | 48 |
+| Load | Movements | On the stage |
+| --- | --- | --- |
+| Plates on a bar | 251 | One sleeve, with its plates |
+| Plates on a machine | 164 | The same sleeve |
+| Plates on one end (T-bar, landmine) | 27 | The same sleeve |
+| Weight stack, machines and cables | 277 | The stack and its pin |
+| Dumbbells | 200 | The rack |
+| Kettlebell | 57 | The figure holding it |
+| Belt, or help from a band or a partner | 30 | The figure |
+| Bands, sleds, vests, loose plates and rare items | 98 | The figure holding it |
+| No load: bodyweight, time or distance | 241 | The figure, in black |
 
-These counts come from each movement's equipment and metrics in `assets/exercise-catalog.json`. A movement that allows
-several kinds of equipment is counted once, under the first match, so they show the scale and are not final assignments.
+The counts come from each movement's equipment and metrics in `assets/exercise-catalog.json`. A movement that allows several
+kinds of equipment is counted once, under the first. In six timed holds with a bar or dumbbells the figure is on the stage.
 
 **How the parts work.** Each part is a 3D model with real proportions, lit and rendered once in Blender by the same
 orthographic camera. That camera has no perspective, so the page can place a plate anywhere along the bar and it lands
@@ -113,34 +115,34 @@ The page draws the parts on a canvas and moves them with a small simulation inst
 `node source/scene.test.mjs source/scene.js` runs hundreds of random and interrupted changes and checks every frame
 for overlap, jumps, parts that appear or vanish in view, and movement after contact.
 
-## One body, and one line per exercise
+## Any of the 1,345 exercises
 
-![24 exercises drawn by the same code](render/6-figures.webp)
+![The catalog inside the workout; a held weight, a leg press, light dumbbells; kettlebells, a band that helps, a T-bar, a rower](render/6-any-exercise.webp)
 
-These replace the older generated movement pictures. The body is a flat silhouette, the working muscle is orange, and
-the equipment is the same rendered object as on the stage, with the lifter's own load on the bar. A small one in the
-header opens the exercise's figure, which repeats the movement.
+The screen no longer has exercises of its own. Every name, figure and way of loading comes from the catalog, so any exercise
+can be the current one.
 
-- **The body is code, and it is always the same code.** It has no fingers and no face. A hand is a plain mitt that
-  closes on the bar.
-- **An exercise is one line of about 310 characters** in `source/figures/recipes.js`: where the hips, feet and hands
-  are at the start of the rep and at the turning point, which muscles work, and which furniture is there. Joints,
-  outline, muscle areas, load and movement are worked out from it. No model or render is made for an exercise.
-- **Hands and feet are contacts,** so they stay where they hold or stand while the body moves.
-- Furniture is shared: six pieces serve these 24 exercises, and one picture sheet covers a dumbbell at every angle.
+- **"Ver todos" opens the catalog over the workout,** on "Parecidos": the same main muscle, closest gesture first. Search
+  always looks at everything. One tap swaps, and "Voltar para Agachamento" undoes it.
+- **The catalog says what to put on the stage.** 437 exercises show a sleeve with plates, 277 a weight stack and 199 the
+  dumbbell rack. In the other 432 the figure takes the stage: 241 have no load, and the rest use a load that only makes
+  sense in the hands or on the body, such as a kettlebell, a band, a belt or a weighted hold.
+- **A first time never looks empty.** The load starts from the app's own beginner estimate, or from a light default where
+  the app has none. The first set says "Faça 10 e sinta quantas sobram.", and the first answer already becomes a prediction.
+- Plates on one end, as in a T-bar, are written "na ponta". Dumbbells go from 1 to 10 kg one by one, then by twos.
 
-The Focus prototype uses these recipes. The whole catalog is drawn by the library described next.
+The mapping is computed by `source/exercises/build.mjs` from each movement's equipment and metrics. The step of a kettlebell,
+a band or a sled is an example.
 
 **Before this can ship**
 
-- Model the other bars (trap, safety, Swiss and similar), the remaining dumbbell and kettlebell weights, pound plates,
-  bands and vests.
-- Move the Focus prototype to the exercise library. It still uses its own recipes.
+- Model the other bars (trap, safety, Swiss and similar), dumbbells above 32 kg, half kilos and pound plates.
 - Three movements in the catalog have no metric at all and would be treated as reps.
 - Decide on three new behaviors. The app has no timer for a set today, and the seconds are typed. It asks for reps in
   reserve after timed sets too, and here it would ask for seconds or meters. The next step for time and distance (5
   seconds, 5 meters) is only an example.
 - Check the warm-up steps against the plates. Some steps swap a plate that a slightly different weight would keep.
+- Approve the new Portuguese sentences for a first time without a load, with time and with distance.
 - Know the equipment. 189 movements list both pin and plate machines, so the app must use the lifter's choice.
 - Show plates only where the bar's weight is known. The app knows the 20 kg barbell today, not other bars.
 - Have an experienced lifter check every object against real equipment.
@@ -152,9 +154,13 @@ further than the guide. Adopting them needs the owner's approval and an update t
 
 ![The 1,035 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
 
-Nobody can draw 1,345 exercises one at a time and keep them consistent. **A figure is a combination:** a gesture, then
-choices such as the load, the angle of the bench, the grip and the side. "Supino inclinado com halteres" is the gesture
-`supino` with dumbbells and an inclined bench. One figure takes about 56 characters.
+Nobody can draw 1,345 exercises one at a time and keep them consistent. Here the body is code: a flat silhouette with no
+fingers and no face, whose hands and feet stay where they hold or stand. The working muscle is orange, and the equipment
+holds the lifter's own load. A small figure in the header opens the exercise's sheet, which repeats the movement.
+
+**A figure is a combination:** a gesture, then choices such as the load, the angle of the bench, the grip and the side.
+"Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 56
+characters.
 
 - **124 gestures draw the catalog.** They give 1,035 distinct figures. 528 exercises share one with another, usually
   because they differ in the pause, the tempo, the grip or the brand of machine, which a silhouette does not show.
@@ -189,7 +195,7 @@ muscle small in one, the side-lying external rotation.
 
 ![Push-up, rest, plank and its question; assisted pull-up, belt, split-squat hold and run](render/8-no-load.webp)
 
-244 movements use no load. The screen keeps its shape, and two rules replace the plates:
+241 movements use no load. The screen keeps its shape, and two rules replace the plates:
 
 - **What is black is the load.** With nothing to lift but yourself, the silhouette takes the stage in black. Hang a
   plate from a belt and the plate is black again, while the body goes back to its light color.
@@ -208,7 +214,7 @@ What each kind of movement does:
 - **A run.** The silhouette runs while the time runs and each dot is a minute. At the end the lifter confirms the
   distance, which the app cannot know.
 
-The four new exercises and two resting poses are recipes like the others. A change of pose is a short cut between two
+The two resting poses are recipes like the others. A change of pose is a short cut between two
 pictures, never a body sliding through the floor.
 
 ## Warm-ups, test sets and many sets
@@ -233,8 +239,8 @@ Today's screen puts its less common functions in two sheets and expects the lift
 one question, **"O que mudou?"**, and the lifter says what happened. Taurifer answers with a plan already worked out.
 
 - **"Não dá para fazer este agora."** The first answer is the next exercise, with this one right after it. Under it are
-  three exercises that can replace it, each with its figure and its predicted load. "Pular hoje" and the full list come
-  last.
+  three exercises that can replace it, first the ones the lifter knows, each with its figure and its load. "Pular hoje"
+  and "Ver todos", which opens the catalog, come last.
 - **"Algo está doendo."** It records the pain at once and suggests stopping this exercise. The lifter can swap it, go to the
   next one, end the workout or continue. "Não era nada" removes the record.
 - **"Estou com pouco tempo."** Tap how many minutes are left and the sets that do not fit shrink to a point.
@@ -369,11 +375,11 @@ exercises.
 
 Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
 Not checked: a real phone, a screen reader and English text. The save failure, the second tab and the unreadable workout
-are drawn, not produced by real ones. The app already estimates a first load from bodyweight, but the swap candidates, the
-minutes per set and the sentences are examples: it would need to provide the first two, and the owner to approve the third.
+are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
+first loads on the catalog's exercises, which the app would compute for each person. The owner still has to approve the
+sentences.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the figures, the
-exercise library and the object models. The exercises page loads `source/exercises/` directly, and
-`node source/exercises/build.mjs` rebuilds its table after the catalog changes. The prototype and the earlier
-[figures page](figures.html), with the first 24 recipes, carry their own copy of the code. The renders
-need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
+`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the exercise library
+and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
+its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
+module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

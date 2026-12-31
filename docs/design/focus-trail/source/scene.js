@@ -7,7 +7,7 @@ const Cena = (() => {
   const ESP = { 25: 46, 20: 38, 15: 34, 10: 29, 5: 23, 2.5: 18, 1.25: 14 }, RAIO = { 25: 225, 20: 225, 15: 200, 10: 167.5, 5: 120, 2.5: 95, 1.25: 79 };
   const MANGA = 415, FURO = 25;                                                                         /* sleeve: length and radius */
   const ROT = -22 * Math.PI / 180, eixo = [Math.cos(ROT), Math.sin(ROT)], lado = [-Math.sin(ROT), Math.cos(ROT)], PLACA = 27, PLACAS = 12, FACE = 46, LIVRE = 84, FORA = 104, GAVETA = 82;
-  const PESOS = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32], PASSO = 620;
+  const PESOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32], PASSO = 620;
   /* A hand moves a mass toward a goal: limited push, limited speed, and it arrives still moving a little, so contact is felt. */
   const empurra = (o, alvo, acel, vmax, toque, dt) => {
     const d = alvo - o.x, s = Math.sign(d), livre = Math.sqrt(toque * toque + 2 * acel * 1.15 * Math.abs(d)), quer = s * Math.min(vmax, livre);
@@ -107,24 +107,27 @@ const Cena = (() => {
 
   /* ---- dumbbells: they stay on the rack; you walk along it to the next pair */
   class Rack {
-    constructor() { this.tipo = 'rack'; this.c = { x: 0, v: 0 }; this.q = 0; this.v = 0; }
+    /* menor: the lightest pair of this gym, when it is not the lightest of all; the rack ends there */
+    constructor(menor) { this.de = Math.max(0, PESOS.indexOf(menor)); this.tipo = 'rack'; this.c = { x: 0, v: 0 }; this.q = 0; this.v = 0; }
     fixa(kg) { this.quer(kg); this.c.x = this.q; this.c.v = this.v = 0; }
     quer(kg) { this.q = Math.max(0, PESOS.indexOf(kg)) * PASSO; }
     passo(dt) { empurra(this.c, this.q, 5200, 1900, 0, dt); return 0; }
     parada() { return this.c.x === this.q && this.c.v === 0; }
-    desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(PESOS.length - 1, i + 2); k >= Math.max(0, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia('rack-' + k, x + a, y + b); } }
+    nome(k) { return 'halter-' + PESOS[k] + (k && k === this.de ? '-ponta' : ''); }
+    desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(PESOS.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }
   }
 
   const pontos = { barra: (w) => w ? ['w', 'manga'] : ['reta', 'manga'] }, img = {};
   const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
   /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
   const mostra = (tela, cena, MAPA, URLS, k, ox, oy, L, A, refaz) => {
-    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => 'p' + p.kg + (p.nova ? '-laranja' : '-preta')))] : cena.tipo === 'pilha' ? ['pilha', 'pino', 'extra'] : PESOS.map((_, i) => 'rack-' + i);
+    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => 'p' + p.kg + (p.nova ? '-laranja' : '-preta')))] : cena.tipo === 'pilha' ? ['pilha', 'pino', 'extra'] : PESOS.map((_, i) => i).filter((i) => i >= cena.de && [cena.c.x, cena.q].some((x) => Math.abs(i - x / PASSO) < 2.6)).map((i) => cena.nome(i));
+    if (cena.tipo === 'rack') PESOS.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
     if (cena.tipo === 'barra') ['25', '20', '15', '10', '5', '2.5', '1.25'].forEach((p) => ['preta', 'laranja'].forEach((x) => carrega(URLS['p' + p + '-' + x], 'p' + p + '-' + x)));   // ready before a change needs them
     if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(L * d), H = Math.round(A * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
     const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k * d, 0, 0, k * d, ox * d, oy * d);
-    c.peca = c.fatia = (n, x, y) => { const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
+    c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
     cena.desenha(c); return true;
   };
   return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, PASSO, LIVRE, FORA, GAVETA, PLACAS };

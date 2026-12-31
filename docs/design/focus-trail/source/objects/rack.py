@@ -1,7 +1,7 @@
 import sys;sys.path.insert(0,'objects')
 from lib import *
 import lib
-PES=[14,16,18,20,22,24,26,28,30,32];PASSO,PAR=620,214;G=68   # distance between pairs, between the two of a pair, half the handle
+PES=[1,2,3,4,5,6,7,8,9,10,12,14,16,18,20,22,24,26,28,30,32];PASSO,PAR=620,214;G=68   # distance between pairs, between the two of a pair, half the handle
 diam=lambda kg:(kg/2*1000/.0055*8/math.pi)**(1/3)
 def haltere(kg,y,z,K,sem):
     D_=diam(kg);L=D_*.52;g=G;ch=aco(asp=.13);bo=borracha(semente=sem);P=[lathe([(-g,0,0),(-g,15,0),(-34,16.4,9),(34,16.4,9),(g,15,0),(g,0,0)],recartilha(raio=16),closed=False,seg=160)]
@@ -23,5 +23,8 @@ def monta(pes,y0):
                 o=caixa(48,R*1.42,46,(x,y,23),bl,4);bpy.ops.mesh.primitive_cylinder_add(radius=(R+.2)*S,depth=1,vertices=256,location=(x*S,y*S,z*S),rotation=(0,math.pi/2,0));c=bpy.context.object;c.hide_render=True;c.hide_viewport=False;m=o.modifiers.new('f','BOOLEAN');m.object=c;m.operation='DIFFERENCE'
 if __name__=='__main__':
     if sys.argv[1]=='teste': start(48);monta([20,22,24],-PASSO);foto('rack-teste',1300,900,0,-90,False)
-    else:
-        lib.PPMM=1.7;a=int(sys.argv[1]);start(110);monta(PES,0);foto('rack-%d'%a,1020,1100,round(proj((0,a*PASSO,0))[0]),round(proj((0,a*PASSO,0))[1])-90,False)
+    else:                                       # indices of the pairs; the lamps walk along with the camera, so the slices join with no seam
+        lib.PPMM=1.7;start(90);lamps=[(o,o.location.y) for o in list(bpy.context.scene.objects)];monta(PES,0)
+        for a in map(int,sys.argv[1:]):
+            for o,y in lamps:o.location.y=y+a*PASSO*S
+            q=proj((0,a*PASSO,0));foto('halter-%d'%PES[a],1020,1100,round(q[0]),round(q[1])-90,False)

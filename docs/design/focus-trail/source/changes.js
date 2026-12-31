@@ -5,7 +5,21 @@ class QuandoMuda {
      is already done. Nothing asks for confirmation: the way back stays on the sheet until the next set. */
   plano() { return this.est().plano || this.treino().map((e) => ({ id: e.id, n: e.n })); }
   ficha(id) { return this.treino().find((e) => e.id === id) || this.fichas()[id]; }
-  curto(e) { return e.nome.split(' com ')[0].replace(' livre', ''); }
+  /* the ones that can take its place: first those the lifter knows, then the closest in the catalog */
+  parecidos(e, n) {
+    const tem = new Set(this.plano().map((p) => this.ficha(p.id).linha)), L = (e.parecidos || []).map((id) => this.fichas()[id]).filter((x) => !tem.has(x.linha)); L.forEach((x) => tem.add(x.linha));
+    for (const i of Catalogo.parecidos(e.linha)) { if (L.length >= n) break; if (!tem.has(i)) L.push(this.daLinha(i)); } return L.slice(0, n);
+  }
+  /* the whole catalog, over the workout: a tap there is the swap itself, and the way back stays on the sheet as always */
+  livro(el, linha) {
+    const raiz = el.parentNode, s = this.est(), e = this.lista()[s.ex], quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (el.firstChild) return;
+    const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); [...raiz.children].forEach((c) => { if (c !== el) c.inert = true; });
+    let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = fim; };
+    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, igualA: e.linha, nome: this.curto(e).toLowerCase(), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
+      escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else this.troca(x.id); }); } });
+    if (!quieto) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' }); cx.querySelector('.sai')?.focus({ preventScroll: true });
+  }
+  curto(e) { return e.nome.replace(/ livre\b| \d+°/g, '').split(/ com | na (?:máquina|polia|barra)| no (?:Smith|landmine|GHD)| pegadas? | em pé| sentad[oa]| unilateral| ajoelhad[oa]/)[0]; }
   muda2(plano, id, volta, { diz, ...m } = {}) {
     const { volta: _, aviso: __, ...antes } = this.est(), L = plano.filter((p) => !p.fora); this.toque(12);
     if (m.modo && antes.modo === 'conferir' && !m.feitos) { const x = antes.feitos[this.lista()[antes.ex].id][antes.conf]; if (x.sobra == null) m.feitos = this.muda({ sobra: 'nao-sei' }); } if (m.modo) m = { lado: 0, t0: null, fixo: null, ...m };
@@ -50,10 +64,14 @@ class QuandoMuda {
     const s = this.est(), e = this.lista()[s.ex]; if (!(v > 0)) { this.passa({ digita: null }); return; }
     if (e.falta === 'peso' && s.modo === 'antes') { this.passa({ digita: null, pesoCorpo: Math.max(30, Math.min(250, v)) }); return; }
     if (s.modo === 'conferir') { this.passa({ digita: null, feitos: this.muda(e.tipo === 'longo' ? { km: v } : { reps: Math.max(1, v / this.por(e)) }) }); return; }
-    const [de, ate] = this.faixa(e), kg = Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
+    const [de, ate] = this.faixa(e), P = Cena.PESOS, kg = e.halter && e.passo === 2 ? P.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a) : Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
     if (Math.abs(kg - v) > 0.01) this.avisa('O mais perto que dá para montar é ' + this.num(kg) + ' kg.');
   }
-  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [14, 32] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
+  faixa(e) { const P = Cena.PESOS; return e.pilha ? [5, 62.5] : e.halter ? [e.minimo || P[0], P[P.length - 1]] : e.cinto ? [2.5, 40] : e.barra != null ? [e.barra || e.passo, e.barra + 300] : [e.passo, 100]; }
+  sobe(e, kg, n) {
+    const [de, ate] = this.faixa(e), P = Cena.PESOS; if (!e.passo) return 0; if (!e.halter || e.passo !== 2) { while (n && (kg + n * e.passo > ate || kg + n * e.passo < de)) n -= Math.sign(n); return kg + n * e.passo; }
+    const i = P.indexOf(P.reduce((a, b) => Math.abs(b - kg) < Math.abs(a - kg) ? b : a)); return Math.max(de, P[Math.max(0, Math.min(P.length - 1, i + n))]);
+  }
   /* one sheet becomes the next: it keeps its place at the bottom and changes height */
   abre(folha, m = {}) {
     const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), h = raiz?.querySelector(':scope > .folha')?.offsetHeight, quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
@@ -67,8 +85,8 @@ class QuandoMuda {
   folhas(s, L, e) {
     const n = this.num.bind(this), fecha = () => this.setState({ folha: null, min: null }), vazio = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, campos: false }, k = (s.feitos[e.id] || []).length;
     const linha = (nome, abrir, o = {}) => ({ nome, abrir, sub: '', classe: 'opcao', foto: '', pips: [], pega: '', pegaRot: '', ...o });
-    const carga = (x) => { const p = this.prever(x, s.feitos[x.id] || [], (s.feitos[x.id] || []).length); return this.semCarga(x) ? this.tx(x, p.reps) : n(p.kg) + ' kg' + (x.ajuda ? ' de ajuda' : '') + (x.tipo === 'distancia' ? ' por ' : ' × ') + (x.tipo === 'distancia' ? this.tx(x, p.reps) : p.reps); };
-    const foto = (x) => this._id + '-' + x.id, prox = L[this.seguinte(L, s, e.id)], F = this.fichas(), jaTem = (id) => this.plano().some((p) => p.id === id), iguais = (e.parecidos || []).filter((id) => !jaTem(id)).map((id) => F[id]);
+    const carga = (x) => { const p = this.prever(x, s.feitos[x.id] || [], (s.feitos[x.id] || []).length); return this.semCarga(x) ? this.tx(x, p.reps) : n(p.kg) + ' kg' + (x.ajuda ? ' de ajuda' : '') + (x.tipo ? ' por ' : ' × ') + (x.tipo ? this.tx(x, p.reps) : p.reps); };
+    const foto = (x) => this._id + '-' + x.id, prox = L[this.seguinte(L, s, e.id)], F = this.fichas(), iguais = s.folha === 'trocar' || s.folha === 'dor' ? this.parecidos(e, 3) : [];
     const trocas = iguais.map((x) => linha(x.nome, () => this.troca(x.id), { classe: 'opcao comFoto', foto: foto(x), e: x, sub: x.hist.length ? carga(x) : 'primeira vez, comece com ' + (this.semCarga(x) ? this.tx(x, x.reps) : n(x.kg) + ' kg') }));
     const separa = (nome) => linha(nome, () => {}, { classe: 'grupo' });
     if (s.folha === 'mais') {
@@ -79,7 +97,7 @@ class QuandoMuda {
     if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
       ...(e.noLugar ? [linha('Voltar para ' + this.curto(this.ficha(e.noLugar)), () => this.troca(e.noLugar), { classe: 'opcao comFoto', foto: foto(this.ficha(e.noLugar)), e: this.ficha(e.noLugar), sub: 'o exercício do seu treino' })] : []),
       ...(prox && !s.dor[e.id] ? [linha(this.curto(prox) + ' primeiro', () => this.depois(), { classe: 'opcao comFoto', foto: foto(prox), e: prox, sub: 'e ' + this.curto(e).toLowerCase() + ' logo depois' })] : []),
-      ...(trocas.length ? [separa('Ou trocar por'), ...trocas] : [])], link: ['Pular hoje', () => this.pula(e.id, 'pulado')], link2: ['Ver todos', () => this.avisa('Aqui abre a biblioteca, com os 1.345 exercícios.')] };
+      ...(trocas.length ? [separa('Ou trocar por'), ...trocas] : [])], link: ['Pular hoje', () => this.pula(e.id, 'pulado')], link2: ['Ver todos', () => { this.toque(8); this.sai(); this.setState({ folha: null, livro: true }); }] };
     if (s.folha === 'dor') return { ...vazio, titulo: 'Melhor parar este exercício.', texto: 'Anotei, e lembro você na próxima vez. Se a dor for forte ou não passar, procure um profissional de saúde.', linhas: [
       ...(trocas.length ? [linha('Trocar por outro exercício', () => this.abre('trocar'))] : []), ...(prox ? [linha('Ir para ' + this.curto(prox), () => this.pula(e.id, 'dor'))] : []), linha('Encerrar o treino', () => this.abre('encerrar'))], link: ['Vou continuar', fecha], link2: ['Não era nada', () => { const d = { ...s.dor }; delete d[e.id]; this._base.dor = {}; this.setState({ dor: d, folha: null }); }] };
     if (s.folha === 'tempo') {
@@ -101,7 +119,7 @@ class QuandoMuda {
     }
     return vazio;
   }
-  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, hora: false, fadiga: false, sei: {}, adj: 0, ritmo: {}, padrao: {}, soHoje: null, motivo: null, antesDe: null, acabou: null, passou: 0, viuMenu: false, ontem: false, aba: false, perda: null, pausa: false }; }
+  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, hora: false, fadiga: false, sei: {}, adj: 0, ritmo: {}, padrao: {}, soHoje: null, motivo: null, antesDe: null, acabou: null, passou: 0, viuMenu: false, livro: false, ontem: false, aba: false, perda: null, pausa: false }; }
   /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
   arrasta() {
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-pega]').forEach((g) => {

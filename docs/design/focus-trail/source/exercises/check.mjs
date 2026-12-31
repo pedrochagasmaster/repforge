@@ -7,7 +7,7 @@ import { tabela } from './build.mjs';
 
 const aqui = (n) => fs.readFileSync(new URL(n, import.meta.url), 'utf8'), pedidas = new Set();
 class Path2D { constructor() { return new Proxy(this, { get: (t, k) => k in t ? t[k] : () => {} }); } }
-const c = vm.createContext({ console, Math, Path2D, MAPA: {}, SALAS: {}, URLS: {}, devicePixelRatio: 1 });
+const c = vm.createContext({ console, Math, Path2D, MAPA: {}, URLS: {}, devicePixelRatio: 1 });
 vm.runInContext(['../scene.js', 'body.js', 'draw.js', 'gestures.js'].map(aqui).join('\n') + '\n;globalThis.X = { Cena, Boneco, Figura, Acervo };', c);
 const { Cena, Boneco, Figura, Acervo } = c.X, papel = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ addColorStop() {} }), set: (t, k, v) => { t[k] = v; return true; } });
 Cena.carrega = (_, n) => { pedidas.add(n); return false; };
@@ -25,7 +25,7 @@ figuras.forEach(([familia, escolhas, musculos], i) => {
     if (!r.ciclo) { const b = Boneco.pisa(r, 1); Boneco.pisa(r, 0).forEach(([n, A], k) => { const B = b[k][1], d = A.length === B.length ? Math.max(0, ...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) : 0; if (d > 25) falha('furniture moves', i, `${n} ${Math.round(d)} mm`); }); }
     const placas = r.ondulada || r.curta ? [5] : [20, 10], usadas = new Set(); pedidas.clear();
     Figura.mostra({ width: 1, height: 1, getContext: papel }, r, 0.5, { W: 100, H: 100, placas });
-    for (const u of [0, 0.5, 1]) Boneco.desenha(papel(), r, u, { cor: '#ccc', laranja: '#e50', folga: 7, placas: r.placasSo || placas, peca: (_, n) => usadas.add(n), halter: () => usadas.add('halteres'), sala() {} });
+    for (const u of [0, 0.5, 1]) Boneco.desenha(papel(), r, u, { cor: '#ccc', laranja: '#e50', folga: 7, placas, peca: (_, n) => usadas.add(n), halter: () => usadas.add('halteres'), sala() {} });
     const semPedir = [...usadas].filter((n) => !pedidas.has(n)); if (semPedir.length) falha('picture not loaded', i, semPedir);
     const alto = Math.max(...P.map((J) => J.P[2])), emPe = Math.abs(P[0].S[2]);
     for (const n of nomes[i]) {
@@ -36,7 +36,7 @@ figuras.forEach(([familia, escolhas, musculos], i) => {
     }
   } catch (e) { falha('error', i, e.message); }
 });
-const velha = !fs.existsSync(new URL('table.js', import.meta.url)) || !aqui('table.js').includes(JSON.stringify(linhas[0])) || (aqui('table.js').match(/^\[/gm) || []).length !== linhas.length + figuras.length;
+const gravada = fs.existsSync(new URL('table.js', import.meta.url)) ? aqui('table.js') : '', velha = linhas.concat(figuras).some((x) => !gravada.includes(JSON.stringify(x))) || (gravada.match(/^\[/gm) || []).length !== linhas.length + figuras.length;
 if (velha) falhas['table.js is old'] = ['run build.mjs'];
 for (const [k, l] of Object.entries(falhas)) console.log(`${k}: ${l.length}\n  ${l.join('\n  ')}`);
 console.log(`${linhas.length} exercises, ${figuras.length} figures, ${new Set(figuras.map((f) => f[0])).size} gestures: ${Object.keys(falhas).length ? 'FAILED' : 'ok'}`);

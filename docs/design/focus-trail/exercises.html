@@ -25,7 +25,7 @@ const MAPA = {
   'p5-preta': [336, 435, 153.9, 215.1, 1.8],
   'p2.5-preta': [266, 344, 121.5, 170.1, 1.8],
   'p1.25-preta': [219, 285, 100.8, 141.3, 1.8]
-}, SALAS = {};
+};
 const URLS = Object.fromEntries([...Object.keys(MAPA), 'halteres'].map((n) => [n, 'parts/' + n + '.webp']));
 </script>
 <script src="source/scene.js"></script>
@@ -33,10 +33,11 @@ const URLS = Object.fromEntries([...Object.keys(MAPA), 'halteres'].map((n) => [n
 <script src="source/exercises/draw.js"></script>
 <script src="source/exercises/gestures.js"></script>
 <script src="source/exercises/table.js"></script>
+<script src="source/exercises/catalog.js"></script>
 <script src="source/exercises/browser.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
-Biblio.abre(document.getElementById('tela'), DADOS, { grupo: +q.get('grupo') || 0, busca: q.get('busca') || '', abre: q.get('abre') || '', escuro: !!q.get('escuro'), parado: !!q.get('parado'), u: q.has('u') ? +q.get('u') : undefined });
+Biblio.abre(document.getElementById('tela'), { grupo: +q.get('grupo') || 0, busca: q.get('busca') || '', abre: q.get('abre') || '', escuro: !!q.get('escuro'), parado: !!q.get('parado'), u: q.has('u') ? +q.get('u') : undefined });
 </script>
 </body>
 </html>
