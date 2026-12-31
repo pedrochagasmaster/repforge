@@ -208,8 +208,8 @@ one question, **"O que mudou?"**, and the lifter says what happened. Taurifer an
 - **"Quero mais uma série."** The new set enters the row with its load and reps already predicted.
 
 **These changes ask for no confirmation, because each has a way back.** The sheet keeps one quiet link, such as "Voltar
-para Agachamento", "Tirar essa série" or "Voltar ao treino inteiro", until the next set is done. Only two things ask
-first: ending early, which closes the workout, and deleting it, which cannot be undone.
+para Agachamento", "Tirar essa série" or "Voltar ao treino inteiro", until the next set is done. Only
+ending early asks first, because it closes the workout.
 
 The same sheet leads to today's workout, where exercises are dragged into another order, and to notes, bodyweight and date.
 
@@ -233,6 +233,46 @@ The other functions have no button of their own until the moment they make sense
 Changing exercise slides the whole floor, so one load leaves as the other arrives and they never cross. Going back slides
 the other way.
 
+## When Taurifer does not know yet
+
+![Both sides or one, the answer, bodyweight, the step of a stack; a manual load, old sets, a plan that does not fit, a recovery week](render/13-asks-what-is-missing.webp)
+
+Today, when setup is incomplete, the app explains what is missing and sends the lifter to another screen. Here
+**Taurifer asks for that one thing where the prediction would be**, with the keys the lifter already uses, and the
+answer turns into the prediction.
+
+- **"Os dois lados juntos ou um de cada vez?"**, whether a load was per hand or both together, and how much a stack goes
+  up by are each one tap. "Mudar resposta" stays until the set is done.
+- **Bodyweight** takes the place of the load, because it is the load. The body turns black, and the plate goes on the belt
+  after the answer.
+- **"Agora não"** always works. The lifter trains without a prediction, and that first set already helps.
+- **On Manual, the lifter picks the load.** The dots show the range, 10 filled and 5 hollow for "10 a 15", and nothing
+  predicts the next load. "Quero previsão" turns it on, with a way back.
+- **When history cannot be used, or the plan asks for a load that the gym does not have,** the line under the main sentence
+  says why.
+
+## The first time
+
+The two guides of today become sentences that explain themselves once, in the place they are about. The first effort
+question adds "Se ainda desse para fazer 2, toque 2." The first prediction says what filled and hollow dots mean. The second
+rest says what "···" is for and lights the button. There are no balloons and nothing to close.
+
+## Rest, erase and return
+
+![The first question, the first prediction, the menu shown once, a rest it learned; erased, back after 25 minutes, yesterday's workout, one that did not open](render/14-first-time-rest-return.webp)
+
+- **More rest.** A paused rest offers "Recomeçar o descanso". A minute after the rest ends, the sheet says how long it has
+  been and offers "Descansar mais".
+- **Rest that learns.** The same change on two sets in a row becomes the rest for that exercise. It says so once, and "Só
+  desta vez" refuses it.
+- **Ending without saving asks nothing first.** The plates come off the bar, and "Trazer de volta" puts them back. The
+  workout is only deleted when the lifter leaves that screen. The reason is optional and comes already marked if they had
+  said they were in pain or short of time.
+- **Coming back** after a break, the next day, from another tab, from an older plan or to a workout that did not open uses
+  the same sheet. It says what is safe first, and the main button is the likely choice.
+
+![Answering the bodyweight, erasing a workout and bringing it back, frame by frame](render/15-answer-and-erase-steps.webp)
+
 ### Where each function of today went
 
 | Today | Here |
@@ -252,12 +292,19 @@ the other way.
 | History, record, exercise note | The small figure in the header |
 | Exercise list, reorder, hidden today | "Treino de hoje" |
 | Workout notes, bodyweight, date | "Notas, peso e data" |
-| Finish, finish early, end without saving, idle for an hour | "Encerrar o treino", or offered after an hour |
-| Rest length for one exercise | Proposed: the same change twice becomes the new default. Not built |
+| Finish, finish early, idle for an hour | "Encerrar o treino", or offered after an hour |
+| End without saving, and its optional reason | "Encerrar sem salvar", then "O que aconteceu?" |
+| Restart the rest, rest that ran over | A link when it is paused, or a minute after it ends |
+| Rest length for one exercise | The same change twice, with "Só desta vez" to refuse |
+| Incomplete setup, per side or total, bodyweight | One question where the prediction would be |
+| Manual load, target range | "Faça de 10 a 15 reps." and "Quero previsão" |
+| Finding a first load step by step | One first set, whose load can be changed or typed |
+| First-use guides | Sentences that explain themselves once |
+| Recovery week | The same screen, with fewer sets and more reps left |
+| Resume, recover, discard an unfinished workout | The same sheet, on the way back in |
 
-**Not drawn yet:** a load that Taurifer cannot suggest because the setup is incomplete or the exercise is on Manual, the
-first-use guides, the optional reason for ending without saving, restarting the rest, and recovering an unfinished
-session. They need a place before this replaces today's screen.
+**Different from today:** skipping an exercise does not ask for a reason. Pain and little time are recorded when that is what
+the lifter said. Equipment, schedule and recovery are not, so the weekly review would lose them for skipped exercises.
 
 ## Helpful at each moment
 
@@ -287,10 +334,10 @@ session. They need a place before this replaces today's screen.
 ## Not covered yet
 
 Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
-The functions without a place yet are listed [above](#where-each-function-of-today-went). Not checked: a real phone, a
-screen reader and English text. The swap candidates, the minutes per set and the sentences are examples: the app would need
-to provide the first two, and the owner to approve the third.
+Not checked: a real phone, a screen reader and English text. The save failure, the second tab and the unreadable workout
+are drawn, not produced by real ones. The app already estimates a first load from bodyweight, but the swap candidates, the
+minutes per set and the sentences are examples: it would need to provide the first two, and the owner to approve the third.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the figures and the object models.
-The two pages carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders need
-Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
+`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the figures and the
+object models. The two pages carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders
+need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Foco: protótipo da trilha</title>
-<!-- Design prototype, not app code. See README.md. Query: ?inicio=, ?treino=base|corpo|longo, ?escuro=1, ?largura=, ?altura=, ?parado=1 -->
+<!-- Design prototype, not app code. See README.md. Query: ?inicio=, ?treino=base|corpo|longo|perguntas|primeira, ?escuro=1, ?largura=, ?altura=, ?parado=1 -->
 <style>
 @font-face{font-family:"Plex Sans";src:url(../../../fonts/plexsans.woff2) format("woff2");font-weight:100 700}
 body{margin:0;display:flex;justify-content:center;background:#8883}
@@ -54,6 +54,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .palco{flex:none;position:relative;width:132%;height:300px;margin-top:8px}
 .foco .cena{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .foco .pips{position:relative;z-index:4;display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:354px;margin-top:4px}
+.foco .pips.sobe{margin-top:-14px}
 .foco .pip{box-sizing:border-box;border-radius:50%;flex:none;animation:conta .3s var(--mola) backwards}
 .foco .pip.sim{background:var(--tinta)}
 .foco .pip.nao{box-shadow:inset 0 0 0 1.75px var(--vago)}
@@ -99,6 +100,8 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .falar{flex:none;width:60px;height:60px;border-radius:50%;background:var(--toque)!important;display:flex;align-items:center;justify-content:center}
 .foco .conta{position:relative}.foco .tocaNum{position:absolute;inset:0;width:100%;border-radius:28px}
 .foco .chip.palavra{font-size:18px}
+.foco .motivos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 4px;animation:surge .46s}.foco .motivo{height:46px;border-radius:23px;background:var(--toque);font-size:16px;font-weight:500}.foco .motivo.escolhido{background:var(--tinta);color:var(--chao)}
+.foco .menu{border-radius:50%}.foco .menu.chama{background:var(--branco)}
 .foco .pip.meia{box-shadow:inset 0 0 0 1.75px var(--tinta);background:linear-gradient(90deg,var(--tinta) 50%,transparent 50%)}
 .foco .serie{animation:nasce .5s var(--mola)}.foco .novo .serie{animation:none}
 /* the end of the session: one white list on the ground */
@@ -155,8 +158,8 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 @keyframes revela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @container foco (max-height:790px){.foco .topo{padding-top:4px;height:60px}.foco .trilho{margin-top:9px}.foco .faixa{height:46px}.foco .conta{height:74px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .links+.acao{margin-top:0}}
 @container foco (max-width:375px){.foco .voz{font-size:19.5px}.foco .conta{font-size:70px}.foco .linhaNum{padding:0 16px}}
-@container foco (max-width:340px){.foco .linhaFim{gap:9px}.foco .linhaFim span{font-size:16px!important}.foco .linhaFim>span:last-child{font-size:20px!important}.foco .lista{padding:5px 14px 5px 7px}}
-@container foco (max-height:690px){.foco .topo .retrato{display:none}.foco .passos{padding-top:2px}.foco .palco,.foco .miolo .pips{display:none}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.68;margin-top:6px!important}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}.foco .tecla{height:43px}.foco .retrato.grande{aspect-ratio:1.45}.foco .opcao .vai{min-height:52px}}
+@container foco (max-width:340px){.foco .chip.palavra{font-size:16px}.foco .motivo{font-size:15px}.foco .linhaFim{gap:9px}.foco .linhaFim span{font-size:16px!important}.foco .linhaFim>span:last-child{font-size:20px!important}.foco .lista{padding:5px 14px 5px 7px}}
+@container foco (max-height:690px){.foco .topo .retrato{display:none}.foco .passos{padding-top:2px}.foco .palco,.foco .miolo .pips{display:none}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.68;margin-top:6px!important}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}.foco .tecla{height:43px}.foco .motivos{margin:8px 0 0}.foco .motivo{height:40px}.foco .retrato.grande{aspect-ratio:1.45}.foco .opcao .vai{min-height:52px}}
 @media (prefers-reduced-motion:reduce){.foco *:not(.enche),.foco *::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -170,7 +173,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <button type="button" class="toca" aria-label="Voltar para Hoje" onClick="{{ v.voltar }}" style="flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
       <sc-if value="{{ v.temRetrato }}" hint-placeholder-val="{{ true }}"><button type="button" class="toca" aria-label="{{ v.retratoRot }}" onClick="{{ v.abrirRetrato }}" style="flex: none; border-radius: 50%; margin-left: 2px"><span class="retrato"><canvas data-figura="{{ v.cid }}" aria-hidden="true"></canvas></span></button></sc-if>
       <div style="flex: 1 1 0; min-width: 0; padding: 0 10px"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
-      <button type="button" class="toca" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+      <sc-if value="{{ v.temMais }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.maisClasse }}" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></sc-if>
     </div>
     <div class="passos" role="img" aria-label="{{ v.passosRot }}"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="passo"><span style="width: {{ g.w }}"></span></div></sc-for></div>
     <sc-if value="{{ v.temTrilha }}" hint-placeholder-val="{{ true }}">
@@ -196,7 +199,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
         <div class="palco" role="img" aria-label="{{ v.barraRot }}" onClick="{{ v.mostra }}"><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div>
       </sc-if>
       <sc-if value="{{ v.pipsNoChao }}" hint-placeholder-val="{{ false }}">
-        <div class="pips" role="img" aria-label="{{ v.pipsRot }}" style="gap: {{ v.pipsGap }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}; --f: {{ p.f }}"></span></sc-for></div>
+        <div class="{{ v.pipsClasse }}" role="img" aria-label="{{ v.pipsRot }}" style="gap: {{ v.pipsGap }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}; --f: {{ p.f }}"></span></sc-for></div>
       </sc-if>
       <sc-if value="{{ v.temCaminho }}" hint-placeholder-val="{{ false }}">
         <div class="caminho" role="img" aria-label="{{ v.caminhoRot }}" style="position: relative; width: 340px; height: 150px; margin-top: 70px">
@@ -227,6 +230,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <div class="{{ v.troca }}"><p class="voz">{{ v.voz }}</p>
       <sc-if value="{{ v.temBase }}" hint-placeholder-val="{{ true }}"><p class="base">{{ v.base }} <sc-if value="{{ v.temElo }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.elo }}" style="font-weight: 600; color: var(--link); padding: 10px 2px; margin: -10px 0">{{ v.eloTxt }}</button></sc-if></p></sc-if></div>
     </sc-if>
+    <sc-if value="{{ v.temMotivos }}" hint-placeholder-val="{{ false }}"><div class="motivos" role="group" aria-label="Motivo, se quiser dizer"><sc-for list="{{ v.motivos }}" as="m" hint-placeholder-count="6"><button type="button" class="{{ m.classe }}" aria-pressed="{{ m.sim }}" onClick="{{ m.escolher }}">{{ m.rot }}</button></sc-for></div></sc-if>
     <sc-if value="{{ v.temLinks }}" hint-placeholder-val="{{ false }}"><div class="links {{ v.troca }}"><sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ true }}"><button type="button" class="segunda toca" onClick="{{ v.segunda }}">{{ v.segundaTxt }}</button></sc-if><sc-if value="{{ v.temSegunda2 }}" hint-placeholder-val="{{ false }}"><button type="button" class="segunda toca" onClick="{{ v.segunda2 }}">{{ v.segunda2Txt }}</button></sc-if></div></sc-if>
     <sc-if value="{{ v.temLenta }}" hint-placeholder-val="{{ false }}"><div class="links {{ v.troca }}"><span class="lenta">A última rep foi lenta?</span><button type="button" class="segunda sn toca" aria-label="Sim, a última rep foi lenta" onClick="{{ v.lentaSim }}">Sim</button><button type="button" class="segunda sn toca" aria-label="Não foi lenta" onClick="{{ v.lentaNao }}">Não</button></div></sc-if>
     <sc-if value="{{ v.temTeclado }}" hint-placeholder-val="{{ false }}"><div class="teclado"><sc-for list="{{ v.teclas }}" as="t" hint-placeholder-count="12"><button type="button" class="{{ t.classe }}" aria-label="{{ t.aria }}" onClick="{{ t.bate }}">{{ t.rot }}<sc-if value="{{ t.apaga }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"></path><path d="M12 9.5l5 5M17 9.5l-5 5"></path></svg></sc-if></button></sc-for></div></sc-if>
@@ -621,7 +625,7 @@ const Passagem = (() => {
   /* where a thing is laid out, whatever it is doing right now */
   const lugar = (el, raiz) => { let x = 0, y = 0; for (let e = el; e && e !== raiz; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
   const mede = (raiz, fixo) => { const r = raiz.getBoundingClientRect(), z = r.width / raiz.offsetWidth || 1, um = (s) => { const e = raiz.querySelector(s); return e && (fixo ? lugar(e, raiz) : caixa(e, r, z)); }, L = (s) => [...raiz.querySelectorAll(s)].map((e) => fixo ? lugar(e, raiz) : caixa(e, r, z)); return { papel: um('.papel'), botao: um('.principal'), chips: L('.chip'), pips: L('.papel .pip,.pips .pip'), um: (e) => caixa(e, r, z) }; };
-  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.teclado = !!raiz.querySelector('.teclado'); f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
+  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.teclado = !!raiz.querySelector('.teclado'); f.trilho = !!raiz.querySelector('.trilho'); f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
   const anima = (raiz, f, rumo = 1) => {
     const n = mede(raiz, true), E = suave(), T = 560, tinta = getComputedStyle(raiz).getPropertyValue('--tinta').trim(), sobra = raiz.querySelector('.fantasmas');
     if (f.papel && n.papel && Math.abs(f.papel.y - n.papel.y) > 0.5) raiz.querySelector('.papel').animate([{ top: f.papel.y - n.papel.y + 'px' }, { top: '0px' }], { duration: T, easing: E, pseudoElement: '::before' });
@@ -634,6 +638,7 @@ const Passagem = (() => {
     if (conta && f.conta && conta.getAttribute('aria-label') !== f.num) { some(...f.conta, { transform: 'translateY(-22px)' }, 120); conta.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 100, easing: E, fill: 'backwards' }); }
     raiz.querySelectorAll('.teclado .tecla').forEach((el, i) => { if (!f.teclado) el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 + Math.floor(i / 3) * 0.12 }, { opacity: 1 }], { duration: 420 }); });
     const trilho = raiz.querySelector('.trilho'); if (trilho && !mesmo) trilho.animate([{ opacity: 0, transform: `translateX(${60 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: T, easing: E, fill: 'backwards' });
+    if (trilho && mesmo && !f.trilho) trilho.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 170, fill: 'backwards' });   /* the row waits for what stood in its place */
     const chips = raiz.querySelectorAll('.chip'), botao = raiz.querySelector('.principal');
     if (chips.length && f.botao) chips.forEach((el, i) => {
       const b = n.chips[i], w = f.botao.w / chips.length, x = f.botao.x + w * i, r = '30px';
@@ -656,6 +661,7 @@ const Passagem = (() => {
       const [k, q] = f.cena; k.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px`; sobra.style.zIndex = 1; sobra.appendChild(k);
       k.animate(troca ? [{ transform: 'none' }, { transform: `translateX(${-q.w * rumo}px)` }] : [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-50 * rumo}px)` }], { duration: troca ? 700 : 260, fill: 'forwards', easing: troca ? E : 'ease-in' }).onfinish = () => { k.remove(); sobra.style.zIndex = ''; };
     }
+    if (palco && f.cena && mesmo) { const c = palco.querySelector('.cena'), k = f.cena[1].w / c.offsetWidth || 1, y = (f.cena[1].y - lugar(c, raiz).y) / k; if (Math.abs(y) > 1) palco.firstElementChild.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: T, easing: E }); }   /* the load is carried to its new height */
     if (troca) palco.firstElementChild.animate([{ transform: `translateX(${f.cena[1].w * rumo}px)` }, { transform: 'none' }], { duration: 700, easing: E, fill: 'backwards' });
     else if (palco && !f.cena) palco.firstElementChild.animate([{ opacity: 0, transform: `translateX(${90 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60, easing: E, fill: 'backwards' });
   };
@@ -672,10 +678,10 @@ class Component extends DCLogic {
   fichas() { this.treino(); return this._dia.E; }
   lista() {
     const de = (k) => this.state && k in this.state ? this.state[k] : this._base?.[k], P = de('plano'), ig = de('igual') || {};
-    return (P ? P.filter((p) => !p.fora).map((p) => ({ ...this.ficha(p.id), n: p.n, noLugar: p.noLugar })) : this.treino()).map((e) => ig[e.id] ? { ...e, igual: true } : e);
+    return (P ? P.filter((p) => !p.fora).map((p) => ({ ...this.ficha(p.id), n: p.n, noLugar: p.noLugar })) : this.treino()).map((e) => e.falta || e.manual ? this.completa(e, de('sei'), de('pesoCorpo')) : ig[e.id] ? { ...e, igual: true } : e);
   }
   monta() {
-    const i = this.props.inicio || '', eh = (...p) => p.some((x) => i.startsWith(x)), t = eh('corpo', 'ajuda', 'cinto', 'tempo', 'lado', 'dist', 'corr') ? 'corpo' : eh('aquece', 'teste', 'muitas') ? 'longo' : this.props.treino || 'base';
+    const i = this.props.inicio || '', eh = (...p) => p.some((x) => i.startsWith(x)), t = eh('falta', 'manual', 'velhas', 'faixa', 'planejada') ? 'perguntas' : eh('primeir') ? 'primeira' : eh('corpo', 'ajuda', 'cinto', 'tempo', 'lado', 'dist', 'corr') ? 'corpo' : eh('aquece', 'teste', 'muitas') ? 'longo' : this.props.treino || 'base';
     const E = {
       agacha: { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100], ultima: { kg: 100, reps: [8, 7, 6] }, parecidos: ['afundoTras', 'extensora', 'afundo'] },
       flexora: { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45], ultima: { kg: 45, reps: [11, 10] }, nota: 'Encosto no furo 3', parecidos: ['stiff', 'ponte'], caiu: true },
@@ -700,7 +706,7 @@ class Component extends DCLogic {
       puxada: { id: 'puxada', nome: 'Puxada alta', pilha: true, kg: 55, passo: 2.5, forca: 55 * (1 + 11 / 30), cansaco: 0.022, mira: 8, n: 3, descanso: 90, hist: [50, 52.5, 52.5, 55] },
       abdominal: { id: 'abdominal', nome: 'Abdominal no solo', tipo: 'corpo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 19 / 30, cansaco: 0.02, n: 3, descanso: 60, hist: [16, 18, 18] }
     };
-    const L = { base: ['agacha', 'flexora', 'rosca', 'desenv'], corpo: ['flexao', 'ajuda', 'cinto', 'prancha', 'lado', 'dist', 'corr'], longo: ['agacha', 'supino', 'flexora'] }[t].map((k) => t !== 'longo' ? E[k] : k === 'agacha' ? { ...E[k], aquec: [{ kg: 20, reps: 8 }, { kg: 57.5, reps: 5 }, { kg: 82.5, reps: 2 }] } : k === 'flexora' ? { ...E[k], n: 3, teste: true } : E[k]); return { E, L };
+    const L = { base: ['agacha', 'flexora', 'rosca', 'desenv'], corpo: ['flexao', 'ajuda', 'cinto', 'prancha', 'lado', 'dist', 'corr'], longo: ['agacha', 'supino', 'flexora'], primeira: ['agacha', 'flexora', 'desenv'], perguntas: ['cinto', 'martelo', 'inclinado', 'puxada', 'extensora', 'stiff', 'desenv', 'ponte'] }[t].map((k) => t === 'primeira' ? { ...E[k], hist: [], ultima: null, forca: null, reps: 10, nota: null, mira: 9, caiu: false, ...{ agacha: { kg: 40, partida: 'peso' }, flexora: { kg: 25, reps: 12, partida: 'peso' }, desenv: { kg: 16, partida: 'peso' } }[k] } : t === 'perguntas' ? { ...E[k], ...{ cinto: { falta: 'peso' }, martelo: { falta: 'jeito' }, inclinado: { falta: 'somado', kg: 28, forca: 28 * (1 + 10 / 30), hist: [24, 26, 26, 28] }, puxada: { falta: 'passo' }, extensora: { manual: true, faixaR: [10, 15] }, stiff: { velhas: 'esforco', forca: null, faixaR: [8, 12], hist: [60, 65, 70] }, desenv: { kg: 14, forca: 14 * (1 + 9.3 / 30), hist: [], ultima: null, plano: [12, 15], caiu: false }, ponte: { partida: 'plano' } }[k] } : i === 'semanaLeve' ? { ...E[k], n: Math.ceil(E[k].n / 2), folga: 3 } : t !== 'longo' ? E[k] : k === 'agacha' ? { ...E[k], aquec: [{ kg: 20, reps: 8 }, { kg: 57.5, reps: 5 }, { kg: 82.5, reps: 2 }] } : k === 'flexora' ? { ...E[k], n: 3, teste: true } : E[k]); return { E, L };
   }
   /* What a dot is worth, and how each quantity is written. */
   por(e) { return { tempo: 5, distancia: 5 }[e.tipo] || 1; }
@@ -715,7 +721,7 @@ class Component extends DCLogic {
     f.forEach((x, i) => {
       kg = !e.ajuda && e.passo && x.kg < 0.75 * e.kg ? e.kg : x.kg; motivo = '';   /* a very light set was a warm-up, whatever it was called */
       if (typeof x.sobra !== 'number') return;
-      const obs = x.reps + x.sobra, dif = forca == null ? x.sobra - 1 : Math.round(obs - this.limite(forca, e, i, x.kg)), s = e.ajuda ? -1 : 1;
+      if (e.manual) return; const obs = x.reps + x.sobra, dif = forca == null ? x.sobra - (e.folga || 1) : Math.round(obs - this.limite(forca, e, i, x.kg)), s = e.ajuda ? -1 : 1;
       if (dif >= 2) { kg += s * e.passo; motivo = 'sobe'; } else if (dif <= -2) { kg -= s * e.passo; motivo = 'desce'; }
       forca = this.peso(e, x.kg) * (1 + obs / 30) / (1 - e.cansaco * i);
     });
@@ -727,13 +733,15 @@ class Component extends DCLogic {
     if (igual) { const r = e.ultima.reps[Math.min(i, e.ultima.reps.length - 1)]; return { kg: c, reps: r, lim: st.forca == null ? null : Math.max(r + 1, this.limite(st.forca, e, i, c)) }; }
     if (e.tipo === 'longo') return { kg: 0, reps: e.alvo, lim: e.alvo };
     if (st.forca == null) return { kg: c, reps: e.reps, lim: null };
-    const lim = this.limite(st.forca, e, i, c); return { kg: c, reps: lim - 1, lim };
+    if (e.manual) return { kg: c, reps: f.length ? f[f.length - 1].reps : e.reps, lim: null };
+    const lim = this.limite(st.forca, e, i, c); return { kg: c, reps: Math.max(1, lim - (e.folga || 1)), lim };
   }
   /* Next time. dif is always progress: more load, more reps, more time, or less help. */
   proxima(e, f) {
     const st = this.estado(e, f), hoje = f[0].kg;
     if (e.tipo === 'longo') { const km = Math.round((f[0].km * 1.05) * 10) / 10; return { kg: 0, km, reps: e.alvo, dif: Math.round((km - f[0].km) * 10) / 10 }; }
     if (this.semCarga(e)) { const h = Math.floor(f[0].reps), q = Math.max(h - 1, Math.min(h + 2, this.limite(st.forca, e, 0, 0) - 1)), r = f.every((x) => x.sobra >= 1) ? Math.max(q, h + 1) : q; return { kg: 0, reps: r, dif: r - h }; }
+    if (e.manual) return { kg: f[f.length - 1].kg, reps: f[f.length - 1].reps, dif: 0 };
     const s = e.ajuda ? -1 : 1; let kg = hoje - s * e.passo;
     for (let i = -1; i <= (e.ajuda ? 1 : 2); i++) { const c = hoje + s * i * e.passo; if (this.limite(st.forca ?? 0, e, 0, c) - 1 >= e.mira) kg = c; }
     return { kg, reps: this.limite(st.forca ?? 0, e, 0, kg) - 1, dif: s * (kg - hoje) };
@@ -797,7 +805,7 @@ class Component extends DCLogic {
     if (i === 'maisUma') { poe(0, [1, 1, 2], { modo: 'descanso', resto: 71 }); b.plano = fora('agacha', { n: 4 }); b.volta = { txt: 'Tirar essa série', antes: { ...b, plano: null, modo: 'fecho' } }; }
     if (i === 'treinoHoje' || i === 'arrasta') poe(0, [1, 1, 1], { ex: 1, folha: 'treino' });
     if (i === 'notas') Object.assign(b, { ex: 1, folha: 'notas' });
-    if (i === 'encerrar' || i === 'encerrarSem') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], { modo: 'fecho', resto: 40, folha: 'encerrar', joga: i === 'encerrarSem' }); }
+    if (i === 'encerrar') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], { modo: 'fecho', resto: 40, folha: 'encerrar' }); }
     if (i === 'encerrado') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], { modo: 'fim' }); }
     if (i === 'parciais') poe(0, [1, 0], { modo: 'descanso', resto: 84 });
     if (i === 'parciaisQuantas') poe(0, [1, 0], { modo: 'descanso', resto: 84, parc: true });
@@ -805,7 +813,33 @@ class Component extends DCLogic {
     if (i === 'teclado') Object.assign(b, { digita: '' });
     if (i === 'tecladoReps') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114, digita: '10' });
     if (i === 'pausado') poe(0, [1], { modo: 'descanso', resto: 84, pausa: true });
-    if (i === 'umaHora') poe(0, [1, 1], { hora: true });
+    if (i === 'umaHora') poe(0, [1, 1], { hora: 64 });
+    /* what Taurifer does not know yet, first times, and coming back */
+    if (i === 'faltaPeso') b.ex = onde('cinto');
+    if (i === 'faltaJeito') b.ex = onde('martelo');
+    if (i === 'faltaSomado') b.ex = onde('inclinado');
+    if (i === 'faltaPasso') b.ex = onde('puxada');
+    if (i === 'faltaRespondida') { b.ex = onde('martelo'); b.volta = { txt: 'Mudar resposta', antes: { ...b } }; b.sei = { martelo: { jeito: 'um' } }; }
+    if (i === 'manual') b.ex = onde('extensora');
+    if (i === 'manualDescanso') { b.ex = onde('extensora'); Object.assign(b, { feitos: { extensora: [{ kg: 50, reps: 12, sobra: 2 }] }, modo: 'descanso', resto: 71, total: 90 }); }
+    if (i === 'manualFecho') { b.ex = onde('extensora'); Object.assign(b, { feitos: { extensora: [{ kg: 50, reps: 12, sobra: 2 }, { kg: 50, reps: 11, sobra: 1 }, { kg: 50, reps: 10, sobra: 1 }] }, modo: 'fecho', resto: 40 }); }
+    if (i === 'velhas') b.ex = onde('stiff');
+    if (i === 'faixa') b.ex = onde('desenv');
+    if (i === 'planejada') b.ex = onde('ponte');
+    if (i === 'primeira') b.ex = 0;
+    if (i === 'primeiraPergunta') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114 });
+    if (i === 'primeiraPrevisao') poe(0, [1], {});
+    if (i === 'primeiroMenu') poe(0, [1, 1], { modo: 'descanso', resto: 84 });
+    if (i === 'recomecar') poe(0, [1, 1], { modo: 'descanso', resto: 84, pausa: true });
+    if (i === 'semanaLeve') b.ex = 0;
+    if (i === 'descansoLongo') poe(0, [1], { acabou: 1, passou: 3 });
+    if (i === 'descansoNovo') poe(0, [1, 1], { modo: 'descanso', resto: 141, total: 150, adj: 30, ritmo: { agacha: 150 } });
+    if (i === 'apagado') { poe(0, [1, 1], {}); b.antesDe = { ...b }; b.modo = 'apagado'; }
+    if (i === 'apagadoDor') { poe(0, [1, 1], { dor: { agacha: true } }); b.antesDe = { ...b }; Object.assign(b, { modo: 'apagado', motivo: 'Dor' }); }
+    if (i === 'voltou') poe(0, [1, 1], { hora: 25 });
+    if (i === 'ontem') { poe(0, [1, 1, 1], {}); poe(1, [1], { ontem: true }); }
+    if (i === 'outraAba') { poe(0, [null], { modo: 'conferir', conf: 0, aba: true }); b.feitos.agacha[0].reps = 6; }
+    if (i === 'ilegivel' || i === 'semMemoria' || i === 'planoAntigo') Object.assign(b, { modo: 'perdido', perda: i });
     if (i === 'naoSalvou') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114, falha: true });
     if (i === 'igual') b.igual = { agacha: true };
     if (i === 'fadiga') b.fadiga = true;
@@ -830,9 +864,9 @@ class Component extends DCLogic {
   componentDidMount() { setTimeout(() => Object.keys(URLS).forEach((n) => (n.startsWith('sala-') || n === 'halteres') && Cena.carrega(URLS[n], n, () => {})), 400); if (!this.props.parado) { this._t = setInterval(() => this.segundo(), 1000); this._h = setInterval(() => this.cronometro(), 100); const s = this.est(); if (s.fixo != null) this.setState({ t0: Date.now() - s.fixo * 1000, fixo: null }); } }
   componentWillUnmount() { clearInterval(this._t); clearInterval(this._h); clearTimeout(this._a); }
   segundo() {
-    const s = this.est(); if (s.hora || s.pausa) return; if (this._quando && Date.now() - this._quando > 36e5 && (s.modo === 'descanso' || s.modo === 'antes')) { this._quando = 0; this.passa({ hora: true, resto: null, folha: null, digita: null }); return; } if (s.resto == null || this._vol?.mao) return;
+    const s = this.est(); if (s.hora || s.pausa) return; if (this._quando && Date.now() - this._quando > 36e5 && (s.modo === 'descanso' || s.modo === 'antes')) { this._quando = 0; this.passa({ hora: 60, resto: null, folha: null, digita: null }); return; } if (s.modo === 'antes' && s.acabou > 1) { const m = Math.floor((Date.now() - s.acabou + this.folga(this.lista()[s.ex]) * 1000) / 60000), q = Date.now() - s.acabou > 60000 ? m : 0; if (q !== s.passou) this.setState({ passou: q }); } if (s.resto == null || this._vol?.mao) return;
     const resto = s.resto - 1;
-    if (resto <= 0 && s.modo === 'descanso') this.passa({ resto: null, modo: 'antes', kg: null }); else this.setState({ resto: resto <= 0 && s.modo === 'antes' ? null : Math.max(0, resto) });
+    if (resto <= 0 && s.modo === 'descanso') this.passa({ ...this.fechaDescanso(s, this.lista()[s.ex]), resto: null, modo: 'antes', kg: null, acabou: Date.now(), passou: 0 }); else this.setState({ resto: resto <= 0 && s.modo === 'antes' ? null : Math.max(0, resto) });
   }
   num(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
   rel(t) { return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
@@ -886,25 +920,26 @@ class Component extends DCLogic {
   noCinto(kg) { let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
   tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
   boneco(tela, e, o) {
-    const r = RECEITAS[o.r || e.fig || e.id], esc = this.props.escuro, tinta = e.cinto || o.claro ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
+    const r = RECEITAS[o.r || e.fig || e.id], esc = this.props.escuro, claro = esc ? '#CDB79F' : '#CBB398', escura = esc ? '#EFE9DF' : '#2B2621', tinta = o.sombra ? this.tom(claro, escura, o.sombra) : e.cinto || o.claro ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
     return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: [], salaAlfa: 0.55, cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, kg: e.kg, ...o });
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
   corpo(t, refaz, parado) {
     const s = this._quadro, e = s.e, W = s.W * 1.32, agora = performance.now(), alvo = e.id + '.' + (s.corpo === 'descansa' ? 'descansa' : 'faz');
     let c = this._corpo; const novo = !c || c.ex !== e.id;
-    if (novo) c = this._corpo = { ex: e.id, pose: alvo, t0: s.corpo === 'faz' && !s.feitas && e.tipo !== 'tempo' && e.tipo !== 'longo' ? agora + 700 : null, giro: 0, vg: 0, kg: s.kg };
+    if (novo) c = this._corpo = { ex: e.id, pose: alvo, t0: s.corpo === 'faz' && !s.feitas && e.tipo !== 'tempo' && e.tipo !== 'longo' ? agora + 700 : null, giro: 0, vg: 0, kg: s.kg, sombra: s.pesa ? 1 : 0 };
+    if (parado) c.sombra = s.pesa ? 1 : 0;
     if (c.kg !== s.kg) { c.kg = s.kg; c.vg += 1.5; }                                                        /* the hand that hangs a plate sets it swinging */
     const pinta = () => {
       const q = this._quadro, tela = document.querySelector('[data-cena="' + q.cid + '"]'), k = this._corpo; if (!tela || !q.e || !k) return false;
       const r = RECEITAS[q.e.fig || q.e.id], dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
       if (d >= T) k.t0 = null;
       const corre = q.e.tipo === 'longo', u = corre ? (parado ? 0.02 : conta ? Boneco.momento(r, h) : r.mini) : d >= 0 && d < T ? Boneco.momento(r, d) : 0;
-      return this.boneco(tela, q.e, { W, H: 300, u: dorme ? 0 : u, r: dorme ? (r.sala || corre || q.e.lado ? 'emPe' : 'sentado') : null, como: dorme && !r.sala ? null : r, moveis: r.sala, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+      return this.boneco(tela, q.e, { W, H: 300, u: dorme ? 0 : u, r: dorme ? (r.sala || corre || q.e.lado ? 'emPe' : 'sentado') : null, como: dorme && !r.sala ? null : r, moveis: r.sala, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, sombra: k.sombra, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
     };
     const roda = () => {
       if (parado || this._roda) return; this._roda = true; let antes = 0;
-      const quadro = (tt) => { const k = this._corpo; if (!k) { this._roda = false; return; } const dt = Math.min(0.05, (tt - (antes || tt)) / 1000); antes = tt; for (let i = 0; i < 8; i++) { k.vg += (-21 * Math.sin(k.giro) - 1.7 * k.vg) * dt / 8; k.giro += k.vg * dt / 8; } if (Math.abs(k.giro) < 0.002 && Math.abs(k.vg) < 0.01) k.giro = k.vg = 0; if (!pinta()) { this._roda = false; return; } if (k.t0 != null || k.vg || (this._quadro.corpo === 'segura' && this._quadro.e?.tipo === 'longo')) requestAnimationFrame(quadro); else if (this._quadro.corpo === 'segura') setTimeout(() => requestAnimationFrame(quadro), 200); else this._roda = false; };   /* a hold only changes colour, so five frames a second are enough */
+      const quadro = (tt) => { const k = this._corpo; if (!k) { this._roda = false; return; } const dt = Math.min(0.05, (tt - (antes || tt)) / 1000), tom = this._quadro.pesa ? 1 : 0; antes = tt; k.sombra += Math.sign(tom - k.sombra) * Math.min(Math.abs(tom - k.sombra), dt / 0.4); for (let i = 0; i < 8; i++) { k.vg += (-21 * Math.sin(k.giro) - 1.7 * k.vg) * dt / 8; k.giro += k.vg * dt / 8; } if (Math.abs(k.giro) < 0.002 && Math.abs(k.vg) < 0.01) k.giro = k.vg = 0; if (!pinta()) { this._roda = false; return; } if (k.t0 != null || k.vg || k.sombra !== tom || (this._quadro.corpo === 'segura' && this._quadro.e?.tipo === 'longo')) requestAnimationFrame(quadro); else if (this._quadro.corpo === 'segura') setTimeout(() => requestAnimationFrame(quadro), 200); else this._roda = false; };   /* a hold only changes colour, so five frames a second are enough */
       requestAnimationFrame(quadro);
     };
     if (c.pose !== alvo && !parado) {                                                                      /* a clean cut between two poses: the body never slides through the floor */
@@ -936,10 +971,10 @@ class Component extends DCLogic {
     pinta(); anda(); if (cx._liga) return; cx._liga = true;
     let x0 = 0, x1 = 0, t1 = 0, vx = 0; const esc = () => cx.getBoundingClientRect().width / cx.offsetWidth || 1;
     cx.addEventListener('pointerdown', (ev) => { if (this._quadro.resto == null) return; try { cx.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } x0 = x1 = ev.clientX; t1 = ev.timeStamp; vx = 0; v.pega(); anda(); });
-    cx.addEventListener('pointermove', (ev) => { if (!v.mao) return; const z = esc(), dt = Math.max(1, ev.timeStamp - t1), de = v.t; vx = 0.7 * (ev.clientX - x1) / z / dt * 1000 + 0.3 * vx; x1 = ev.clientX; t1 = ev.timeStamp; v.leva((ev.clientX - x0) / z); if (Math.floor(de / 5) !== Math.floor(v.t / 5)) this.toque(4); if (Math.round(v.t) !== Math.round(de)) this.setState({ resto: Math.max(1, Math.round(v.t)) }); else pinta(); });
-    const solta = (ev) => { if (!v.mao) return; const t = v.solta(ev.timeStamp - t1 > 80 ? 0 : vx); this.setState({ resto: t, total: Math.max(this.est().total, t) }); anda(); };
+    cx.addEventListener('pointermove', (ev) => { if (!v.mao) return; const z = esc(), dt = Math.max(1, ev.timeStamp - t1), de = v.t; vx = 0.7 * (ev.clientX - x1) / z / dt * 1000 + 0.3 * vx; x1 = ev.clientX; t1 = ev.timeStamp; v.leva((ev.clientX - x0) / z); if (Math.floor(de / 5) !== Math.floor(v.t / 5)) this.toque(4); if (Math.round(v.t) !== Math.round(de)) this.mexe(Math.max(1, Math.round(v.t))); else pinta(); });
+    const solta = (ev) => { if (!v.mao) return; const t = v.solta(ev.timeStamp - t1 > 80 ? 0 : vx); this.mexe(t); anda(); };
     cx.addEventListener('pointerup', solta); cx.addEventListener('pointercancel', solta);
-    cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); const t = Math.max(1, Math.min(600, s.resto + p)); this.setState({ resto: t, total: Math.max(s.total, t) }); });
+    cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); const t = Math.max(1, Math.min(600, s.resto + p)); this.mexe(t); });
   }
   casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', corta: 'hidden', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === ':' ? '.32em' : '.27em', y: '0em', corta: 'visible', itens: [c] }); }
   toque(ms) { try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
@@ -952,13 +987,13 @@ class Component extends DCLogic {
   }
   registrar() {
     this._quando = Date.now(); this.toque(18);
-    const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg), g = f.length === e.n - 1 ? s.prova[e.id] : null;
-    this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: g || p.reps, sobra: g ? 0 : null, ...(g ? { palpite: g } : {}) }]) }, kg: null, conf: f.length, modo: 'conferir', resto: e.descanso, total: e.descanso });
+    const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg), g = f.length === e.n - 1 ? s.prova[e.id] : null, fd = this.fechaDescanso(s, e);
+    this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: g || p.reps, sobra: g ? 0 : null, ...(g ? { palpite: g } : {}) }]) }, kg: null, conf: f.length, modo: 'conferir', acabou: null, passou: 0, pausa: false, ...fd, resto: fd.padrao?.[e.id] ?? this.folga(e), total: fd.padrao?.[e.id] ?? this.folga(e) });
   }
   /* a warm-up step: nothing to answer. The rest runs while the next plates go on. */
   aqueceu(pula) { this.toque(12); const s = this.est(), e = this.lista()[s.ex], j = pula ? e.aquec.length : (s.aq[e.id] || 0) + 1; this.passa({ aq: { ...s.aq, [e.id]: j }, kg: null, resto: pula ? null : 60, total: 60 }); }
   /* a set measured by the screen: five seconds to get into position, then it counts for you */
-  comecar() { this.toque(18); this.passa({ modo: 'valendo', lado: 0, seg: null, kg: null, resto: null, fixo: null, t0: Date.now() + 5400, visto: null }); }
+  comecar() { this.toque(18); const s0 = this.est(); this.passa({ ...this.fechaDescanso(s0, this.lista()[s0.ex]), acabou: null, passou: 0, pausa: false, modo: 'valendo', lado: 0, seg: null, kg: null, resto: null, fixo: null, t0: Date.now() + 5400, visto: null }); }
   cronometro() {
     const s = this.est(); if (s.modo !== 'valendo' || s.fixo != null) return;
     const e = this.lista()[s.ex], v = Math.floor(this.tempoDe()), alvo = this.prever(e, s.feitos[e.id] || [], (s.feitos[e.id] || []).length).reps * (e.tipo === 'longo' ? 60 : 5); if (v === s.visto) return;
@@ -1033,11 +1068,12 @@ class Component extends DCLogic {
   tecla(t) { const d = this.est().digita ?? ''; this.toque(6); this._salto = Date.now() + 90; this.setState({ digita: t === 'apaga' ? d.slice(0, -1) : t === ',' ? d.includes(',') ? d : (d || '0') + ',' : (d + t).replace(/^0(\d)/, '$1').slice(0, d.includes(',') ? 6 : 3) }); }
   digitou(v) {
     const s = this.est(), e = this.lista()[s.ex]; if (!(v > 0)) { this.passa({ digita: null }); return; }
+    if (e.falta === 'peso' && s.modo === 'antes') { this.passa({ digita: null, pesoCorpo: Math.max(30, Math.min(250, v)) }); return; }
     if (s.modo === 'conferir') { this.passa({ digita: null, feitos: this.muda(e.tipo === 'longo' ? { km: v } : { reps: Math.max(1, v / this.por(e)) }) }); return; }
     const [de, ate] = this.faixa(e), kg = Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
     if (Math.abs(kg - v) > 0.01) this.avisa('O mais perto que dá para montar é ' + this.num(kg) + ' kg.');
   }
-  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [16, 30] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
+  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [14, 32] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
   /* one sheet becomes the next: it keeps its place at the bottom and changes height */
   abre(folha, m = {}) {
     const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), h = raiz?.querySelector(':scope > .folha')?.offsetHeight, quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
@@ -1071,7 +1107,7 @@ class Component extends DCLogic {
       return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.curto(x.e).toLowerCase()).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
         linhas: c.L.filter((x) => x.k < x.e.n).map((x) => { const i = x.i; return linha(this.curto(x.e), () => {}, { classe: 'opcao plano' + (c.r[i] || x.k ? '' : ' some'), pips: Array.from({ length: x.e.n }, (_, j) => ({ classe: 'pip ' + (j < x.k ? 'sim' : 'nao') + (j >= x.k + c.r[i] ? ' corta' : '') })) }); }),
         chips: [1, 2, 3, 4, 5, 6].map((v) => ({ rot: String(v * passo), aria: v * passo + ' minutos', classe: 'chip toca so' + (s.min === v * passo ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ min: v * passo }); } })), unidade: 'minutos',
-        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar')] };
+        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar', { motivo: 'Sem tempo' })] };
     }
     if (s.folha === 'treino') {
       const P = this.plano(), atual = e.id;
@@ -1081,12 +1117,11 @@ class Component extends DCLogic {
     if (s.folha === 'notas') return { ...vazio, titulo: 'Notas', campos: true, botao: ['Pronto', fecha] };
     if (s.folha === 'encerrar') {
       const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
-      if (s.joga) return { ...vazio, titulo: 'Apagar o treino de hoje?', texto: (T === 1 ? 'A série que você fez some' : 'As ' + T + ' séries que você fez somem') + ' do histórico. Isso não tem volta.', botao: ['Continuar treinando', () => this.setState({ folha: null, joga: false })], link: ['Apagar tudo', () => { this.passa({ ...this.zera() }); this.avisa('Treino apagado. O protótipo recomeçou.'); }] };
-      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? ' e já contam para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.abre('encerrar', { joga: true })] : null };
+      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? (T === 1 ? ' e já conta' : ' e já contam') + ' para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.apaga()] : null };
     }
     return vazio;
   }
-  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, joga: false, hora: false, fadiga: false }; }
+  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, hora: false, fadiga: false, sei: {}, adj: 0, ritmo: {}, padrao: {}, soHoje: null, motivo: null, antesDe: null, acabou: null, passou: 0, viuMenu: false, ontem: false, aba: false, perda: null, pausa: false }; }
   /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
   arrasta() {
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-pega]').forEach((g) => {
@@ -1109,13 +1144,52 @@ class Component extends DCLogic {
     /* the notes: plain fields, written straight into the session */
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-campo]').forEach((c) => { const s = this.est(), e = this.lista()[s.ex], [de, id] = c.dataset.campo.split('.'); if (document.activeElement !== c) c.value = de === 'ex' ? s.nota[e.id] ?? e.nota ?? '' : de === 'dia' ? s.notaDia || '' : de === 'data' ? s.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : this.num(s.pesoCorpo); if (c._liga) return; c._liga = true; c.addEventListener('input', () => { const t = this.est(), x = this.lista()[t.ex]; this.setState(de === 'ex' ? { nota: { ...t.nota, [x.id]: c.value } } : de === 'dia' ? { notaDia: c.value } : de === 'data' ? { data: c.value } : { pesoCorpo: parseFloat(c.value.replace(',', '.')) || t.pesoCorpo }); }); });
   }
+  /* When Taurifer lacks something, it asks for that one thing here, with the keys and the number the lifter already uses.
+     falta: what is missing (jeito, somado, peso, passo). manual: the lifter picks the load. velhas: old sets that cannot be used. */
+  completa(e, sei = {}, corpo) {
+    const r = sei[e.id] || {}, x = { ...e }; if (e.corpo > 1 && corpo && e.falta) x.corpo = corpo;
+    if (e.falta && r[e.falta] !== undefined) {
+      const v = r[e.falta]; x.falta = null; x.sabido = true;
+      if (v === null) { x.velhas = 'pulou'; x.forca = null; }
+      else if (e.falta === 'jeito') x.lado = v === 'um';
+      else if (e.falta === 'somado') { if (v === 'soma') Object.assign(x, { kg: e.kg / 2, forca: e.forca / 2, hist: e.hist.map((k) => k / 2) }); }
+      else if (e.falta === 'passo') x.passo = v;
+    }
+    if (e.manual && r.auto) { x.manual = false; x.faixaR = null; }
+    if ((x.manual || x.velhas)) x.reps = x.faixaR ? x.faixaR[0] : x.reps || 10;
+    return x;
+  }
+  sabe(id, campo, v, volta, i) {
+    const s = this.est(), { volta: _, ...antes } = s; this.toque(12);
+    this.passa({ sei: { ...s.sei, [id]: { ...(s.sei || {})[id], [campo]: v } }, kg: null, digita: null, volta: { txt: volta, antes: { ...antes, sei: { ...s.sei } } } }, i);
+  }
+  /* the question that stands where the prediction would be */
+  pergunta(e) {
+    const s = this.est(), n = this.num.bind(this), op = (L, f) => L.map(([rot, v], i) => ({ pontos: [], classe: 'chip toca so palavra', rot, aria: rot, escolher: () => f(v, i) })), diz = (v, i) => this.sabe(e.id, e.falta, v, 'Mudar resposta', i);
+    const q = {
+      jeito: { voz: 'Os dois lados juntos ou um de cada vez?', opcoes: op([['Juntos', 'dois'], ['Um de cada vez', 'um']], diz) },
+      somado: { voz: 'Os ' + n(e.kg) + ' kg da última vez eram em cada mão?', opcoes: op([['Em cada mão', 'cada'], ['Os dois somados', 'soma']], diz) },
+      passo: { voz: 'De quanto em quanto esta pilha sobe?', opcoes: op([['1 kg', 1], ['2,5 kg', 2.5], ['5 kg', 5], ['10 kg', 10]], diz) },
+      peso: { voz: 'Quanto você pesa hoje?', botao: ['É isso', () => { this._base.pesoCorpo = s.pesoCorpo; diz(s.pesoCorpo); }] }
+    }[e.falta];
+    return { ...q, base: e.falta === 'peso' ? 'Aqui o seu corpo faz parte da carga.' : 'Com isso eu consigo prever as suas séries.', pula: () => diz(null) };
+  }
+  /* The rest a lifter keeps choosing becomes the rest of the exercise. */
+  folga(e) { return (this.est().padrao || {})[e.id] ?? e.descanso; }
+  quer(s, e) { return this.folga(e) + (s.adj || 0); }
+  mexe(resto) { const s = this.est(); this.setState({ resto, total: Math.max(s.total, resto), ...(s.modo === 'descanso' ? { adj: (s.adj || 0) + resto - s.resto } : {}) }); }
+  aprendeuDescanso(s, e) { const q = Math.round(this.quer(s, e) / 5) * 5; return s.modo === 'descanso' && s.adj && Math.abs(((s.ritmo || {})[e.id] ?? -99) - q) < 3 ? q : null; }
+  fechaDescanso(s, e) { if (s.modo !== 'descanso') return {}; const q = Math.round(this.quer(s, e) / 5) * 5, novo = this.aprendeuDescanso(s, e); return { adj: 0, ritmo: { ...s.ritmo, [e.id]: s.adj ? q : null }, ...(novo && s.soHoje !== e.id ? { padrao: { ...s.padrao, [e.id]: novo } } : {}) }; }
+  /* Leaving without saving. Nothing is really gone until the lifter leaves the screen, so there is nothing to confirm. */
+  apaga() { const s = this.est(), dor = Object.keys(s.dor || {}).length; this.toque(20); this.passa({ modo: 'apagado', folha: null, conf: null, resto: null, kg: null, volta: null, motivo: dor ? 'Dor' : s.motivo || null, antesDe: { ...s, folha: null, min: null, motivo: null } }); }
   renderVals() {
     const s = this.est(), L = this.lista(), e = L[s.ex], f = s.feitos[e.id] || [], n = this.num.bind(this), W = this.props.largura || 390, k = f.length;
-    const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim', vale = s.modo === 'valendo';
+    const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim', vale = s.modo === 'valendo', apagado = s.modo === 'apagado', perdido = s.modo === 'perdido';
     const tempo = e.tipo === 'tempo', longo = e.tipo === 'longo', nua = this.semCarga(e), dist = e.tipo === 'distancia', U = this.por(e), porLado = e.lado ? ' de cada lado' : '';
     const j = s.aq[e.id] || 0, degraus = e.aquec || [], aquece = antes && !k && j < degraus.length, degrau = aquece ? degraus[j] : null, palpite = k === e.n - 1 ? s.prova[e.id] : null, convite = desc && e.teste && k === e.n - 1 && palpite === undefined, prova = conf && f[s.conf].palpite;
+    const falta = antes && !k && e.falta && !s.ontem && !s.hora ? e.falta : null, umDia = s.primeira ?? (this.props.inicio || this.props.treino || '').startsWith('primeir'), respondidas = umDia ? Object.values(s.feitos).flat().filter((x) => typeof x.sobra === 'number').length : 99, solto = e.manual || e.velhas; let motivos = null, chama = false;
     const digita = s.digita != null, dv = digita && s.digita ? parseFloat(s.digita.replace(',', '.')) : null, hora = s.hora && (antes || desc), falha = conf && s.falha, fadiga = antes && s.fadiga && !k; let elo = null, segunda2 = null, lenta = false, tocaNum = '', toca = () => {};
-    const soPips = nua || vale || !antes || palpite;
+    const soPips = nua || vale || !antes || palpite || e.lado || (solto && e.faixaR), fg = e.folga || 1;
     const pip = (cheios, vazios, alem, o = {}) => { const t = cheios + vazios, tam = (conf ? Math.max(6, Math.min(22, Math.floor((W - 36) / Math.max(o.base || 0, t)) - (Math.max(o.base || 0, t) > 14 ? 6 : 9))) : Math.max(8, Math.min(18, Math.floor((soPips ? W - 74 - (o.vao ? 14 : 0) : W - 194) / Math.max(o.base || 0, t)) - 6))) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, vao: '0px', d: '0s', f: 0, atraso: i * 28 + 'ms', classe: 'pip ' + (i < cheios ? o.leve ? 'leve' : 'sim' : i < t - alem ? 'nao' : 'alem') })); };
     const tx = (q) => this.tx(e, q), nq = (q) => this.med(e, q) + (dist ? ' m' : tempo && q * 5 < 60 ? ' s' : ''), reps = (x) => x + (x === 1 ? ' rep' : ' reps'), kg = (x) => n(x) + ' kg' + (e.ajuda ? ' de ajuda' : '');
     let numero = '', unidade = '', legenda = '', ajusta = false, menos = () => {}, mais = () => {}, menosTxt = '−', maisTxt = '+', menosRot = '', maisRot = '', sinal = '28px', ao = '';
@@ -1126,7 +1200,7 @@ class Component extends DCLogic {
       if (nua) { numero = longo ? String(p.reps) : this.med(e, p.reps); unidade = this.un(e, p.reps); legenda = longo ? ', perto de ' + n(e.km) + ' km' : porLado; }
       else {
         numero = n(p.kg); unidade = 'kg'; legenda = pl ? ', ' + pl : e.ajuda ? ' de ajuda' : e.cinto ? ' presos no cinto' : e.pilha ? ' na pilha' : e.halter ? ' em cada mão' : ''; ajusta = true;
-        const [de, ate] = e.pilha ? [5, 62.5] : e.halter ? [16, 30] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300];
+        const [de, ate] = e.pilha ? [5, 62.5] : e.halter ? [14, 32] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300];
         menos = () => this.setState({ kg: Math.max(de, p.kg - e.passo) }); mais = () => this.setState({ kg: Math.min(ate, p.kg + e.passo) }); menosRot = 'Menos ' + n(e.passo) + ' kg'; maisRot = 'Mais ' + n(e.passo) + ' kg';
       }
       if (aquece) {
@@ -1136,19 +1210,30 @@ class Component extends DCLogic {
         segundaTxt = 'Pular aquecimento'; segunda = () => this.aqueceu(true);
       } else if (longo) { voz = 'No seu ritmo, isso dá ' + n(e.km) + ' km.'; base = 'Previsão pelas suas últimas ' + e.hist.length + ' corridas.'; pips = pip(p.reps, 0, 0).map((x) => ({ ...x, classe: 'pip nao' })); pipsRot = p.reps + ' minutos'; }
       else if (palpite) { voz = 'Vá até a última com boa forma.'; base = 'Você disse ' + palpite + '. Pare na hora se algo doer.'; pips = pip(0, palpite, 0); pipsRot = 'Seu palpite: ' + palpite + ' reps'; }
-      else if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = 'Primeira vez aqui. Esta série mostra a sua carga.'; pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; tituloReps = String(p.reps); }
+      else if (p.lim == null && solto && e.faixaR) {
+        const [a, b] = e.faixaR; voz = 'Faça de ' + a + ' a ' + b + ' reps.'; pips = pip(a, b - a, 0); pipsRot = 'De ' + a + ' a ' + b + ' reps';
+        base = montando || (e.manual ? 'Aqui a carga é você que escolhe.' : e.velhas === 'esforco' ? 'Das outras vezes faltou saber quantas sobraram. Esta série resolve.' : 'Não consegui usar as séries antigas. Esta série resolve.');
+      }
+      else if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = montando || (e.velhas === 'pulou' ? 'Sem previsão por enquanto. Esta série já ajuda.' : e.partida === 'plano' ? 'É a carga do seu treino. Esta série mostra se é a sua.' : e.partida === 'peso' ? 'Estimei pelo seu peso. Esta série mostra a sua carga.' : 'Primeira vez aqui. Esta série mostra a sua carga.'); pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; tituloReps = String(p.reps); }
       else {
         const mudou = s.kg != null && s.kg !== st.kg;
         voz = (mudou ? 'Com ' + kg(p.kg) + ', você' : 'Você') + ' deve aguentar ' + nq(p.lim) + '. Pare ' + (tempo ? 'nos ' + this.med(e, p.reps) : dist ? 'nos ' + this.med(e, p.reps) : 'na ' + p.reps) + '.';
         const perde = k ? this.limite(st.forca, e, k - 1, p.kg) - p.lim : 0;
         if (e.igual && !mudou) voz = 'Da última vez você fez ' + nq(p.reps) + ' aqui.';
-        base = montando || (e.igual && !mudou ? 'Hoje você escolheu repetir.' : mudou ? (dist ? 'A distância acompanha a carga.' : 'As reps acompanham a carga.') : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + tx(perde) + ' por série.' : 'Já contando o cansaço.');
-        pips = e.lado ? ladoB([...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 }), ...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 })]) : pip(p.reps, 1, 0); pipsRot = 'Faça ' + tx(p.reps) + ' de ' + tx(p.lim) + ' previstos'; if (!nua) tituloReps = this.med(e, p.reps);
+        base = montando || (e.igual && !mudou ? 'Hoje você escolheu repetir.' : mudou ? (dist ? 'A distância acompanha a carga.' : 'As reps acompanham a carga.') : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : respondidas === 1 && k === 1 ? 'Bolinha cheia é rep para fazer. Vazia é a que sobra.' : k === 0 && e.folga ? 'Semana de recuperação: menos séries e mais folga.' : k === 0 && e.plano ? 'É o halter mais leve daqui. O plano pedia de ' + e.plano[0] + ' a ' + e.plano[1] + ' reps.' : e.lado && !tempo ? 'Faça um lado inteiro, depois o outro.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + tx(perde) + ' por série.' : 'Já contando o cansaço.');
+        pips = e.lado ? ladoB([...pip(p.reps, fg, 0, { base: 2 * p.lim, vao: 1 }), ...pip(p.reps, fg, 0, { base: 2 * p.lim, vao: 1 })]) : pip(p.reps, fg, 0); pipsRot = 'Faça ' + tx(p.reps) + ' de ' + tx(p.lim) + ' previstos'; if (!nua && !e.lado) tituloReps = this.med(e, p.reps);
       }
       if (tempo || longo) pips = pips.map((x) => ({ ...x, classe: 'pip nao' }));   /* here the screen fills them, so before it starts they are all empty */
-      if (!palpite && !montando) elo = ['Por quê?', () => this.setState({ folha: 'porque' })];
+      if (!palpite && !montando) elo = e.manual ? ['Quero previsão', () => this.sabe(e.id, 'auto', true, 'Voltar a escolher a carga')] : p.lim == null && !aquece ? null : ['Por quê?', () => this.setState({ folha: 'porque' })];
+      if (k && s.passou && !segundaTxt && !palpite) { segundaTxt = 'Descansar mais'; segunda = () => this.passa({ modo: 'descanso', resto: 60, total: 60, acabou: null, passou: 0 }); { base = 'Você está descansando há ' + s.passou + (s.passou === 1 ? ' minuto.' : ' minutos.'); elo = null; } }
       if (!nua) { tocaNum = 'Digitar a carga'; toca = () => this.passa({ digita: '' }); }
       principalTxt = aquece || !(tempo || longo) ? 'Feito' : 'Começar'; principal = () => aquece ? this.aqueceu() : tempo || longo ? this.comecar() : this.registrar();
+    }
+    if (falta) {
+      const q = this.pergunta(e); voz = q.voz; base = q.base; elo = null; pips = []; tituloReps = ''; opcoes = q.opcoes || null; segundaTxt = 'Agora não'; segunda = q.pula; ajusta = false; tocaNum = '';
+      if (falta === 'peso') {
+        const w = dv > 0 && dv < 400 ? dv : s.pesoCorpo, poe = (v) => this.setState({ pesoCorpo: v }); sobre = 'Seu peso'; numero = n(w); legenda = ' hoje'; ajusta = true; menos = () => poe(Math.max(30, s.pesoCorpo - 1)); mais = () => poe(Math.min(250, s.pesoCorpo + 1)); menosRot = 'Menos 1 kg'; maisRot = 'Mais 1 kg'; tocaNum = 'Digitar o seu peso'; toca = () => this.passa({ digita: '' }); [principalTxt, principal] = q.botao;
+      } else ao = ' leve';
     }
     if (vale) {
       const t = this.tempoDe(), v = Math.floor(t), alvo = p.reps * (longo ? 60 : 5), lim = p.lim * (longo ? 60 : 5), passo = longo ? 60 : 5, quieto = this.props.parado, q = longo ? p.reps : p.lim;
@@ -1168,7 +1253,7 @@ class Component extends DCLogic {
       else if (prova) {
         const g = x.palpite, d = q - g; pips = pip(Math.min(q, g), Math.max(0, g - q), 0, { base: Math.max(q, g) }).concat(pip(0, Math.max(0, d), 0, { base: Math.max(q, g) }).map((y) => ({ ...y, classe: 'pip mais' }))); pipsRot = q + ' reps, palpite de ' + g;
         voz = d === 0 ? 'Bem no seu palpite.' : reps(Math.abs(d)) + (d > 0 ? ' a mais que o seu palpite.' : ' a menos que o seu palpite.'); base = d === 0 ? 'Você conhece bem o seu limite aqui.' : 'Depois de três testes aqui, passo a corrigir as suas respostas.';
-      } else { voz = 'Quant' + (tempo || dist ? 'os ' : 'as ') + (tempo ? 'segundos' : dist ? 'metros' : 'reps') + ' sobraram?'; pips = pip(Math.floor(q + 0.01), 0, 0); if (q % 1 > 0.05) pips.push({ ...pips[0], classe: 'pip nao medido', f: (q % 1).toFixed(2) }); pipsRot = tx(q) + ' feitos'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei');
+      } else { voz = 'Quant' + (tempo || dist ? 'os ' : 'as ') + (tempo ? 'segundos' : dist ? 'metros' : 'reps') + ' sobraram?'; pips = pip(Math.floor(q + 0.01), 0, 0); if (q % 1 > 0.05) pips.push({ ...pips[0], classe: 'pip nao medido', f: (q % 1).toFixed(2) }); pipsRot = tx(q) + ' feitos'; if (respondidas < 2) base = 'Se ainda desse para fazer 2, toque 2.'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei');
         const leve = !nua && !e.ajuda && x.kg < 0.75 * st.kg0; if (leve || typeof x.sobra === 'number') segunda2 = ['Foi aquecimento', () => { const y = f.slice(); y.splice(s.conf, 1); this.muda2(this.plano(), e.id, 'Contar como série', { feitos: { ...s.feitos, [e.id]: y }, modo: 'antes', resto: s.resto }); }]; }
       tocaNum = longo ? 'Digitar a distância' : 'Digitar ' + (tempo ? 'os segundos' : dist ? 'os metros' : 'as reps'); toca = () => this.passa({ digita: '' });
       if (longo || prova) { principalTxt = 'É isso'; principal = () => this.responde(longo ? 1 : 0); } else opcoes = [0, 1, 2, 3, 4, 5].map((v) => ({ pontos: Array.from({ length: v }, (_, i) => i), classe: 'chip toca', rot: v * U + (v === 5 ? '+' : ''), aria: v === 5 ? v * U + ' ou mais' : String(v * U), escolher: () => this.responde(v) }));
@@ -1178,13 +1263,14 @@ class Component extends DCLogic {
     if (desc) {
       const i = k - 1, x = f[i], ant = this.prever(e, f.slice(0, i), i, x.kg), sabe = typeof x.sobra === 'number', dif = sabe && ant.lim != null ? Math.round(x.reps + x.sobra - ant.lim) : 0;
       numero = this.rel(s.resto); unidade = ''; legenda = s.pausa ? 'parado, toque para seguir' : 'de descanso'; if (s.pausa) ao = ' leve'; tocaNum = s.pausa ? 'Continuar o descanso' : 'Parar o descanso'; toca = () => { this.toque(10); this.setState({ pausa: !s.pausa }); }; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '16px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
-      menos = () => this.setState({ resto: Math.max(1, s.resto - 30) }); mais = () => this.setState({ resto: s.resto + 30, total: Math.max(s.total, s.resto + 30) });
+      menos = () => this.mexe(Math.max(1, s.resto - 30)); mais = () => this.mexe(s.resto + 30);
       const carga = kg(p.kg), monte = pl ? ' Monte ' + pl + '.' : '', sobe = this.peso(e, p.kg) > this.peso(e, x.kg);
       if (convite) {
         voz = 'Quantas você faz indo até o limite?'; base = 'Com um palpite, a última série vira um teste.'; const a = Math.max(1, p.lim - 2);
         opcoes = [0, 1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: String(a + v), aria: a + v + ' reps', escolher: () => { this.toque(10); this.passa({ prova: { ...s.prova, [e.id]: a + v } }, v); } })); segundaTxt = 'Fazer série normal'; segunda = () => this.passa({ prova: { ...s.prova, [e.id]: null } });
       } else if (palpite) { voz = 'Seu palpite: ' + palpite + '.'; base = 'Descanse bem. Depois, vá até o limite com ' + carga + '.'; pips = pip(0, palpite, 0); pipsRot = 'Seu palpite: ' + palpite + ' reps'; }
       else if (!sabe) { voz = 'A\u00a0próxima segue o plano.'; base = nua ? tx(p.reps) + porLado + '.' : carga + ' para ' + tx(p.reps) + '.'; }
+      else if (e.manual) { voz = tx(x.reps) + ', ' + (x.sobra ? tx(x.sobra).replace(/ reps?$/, '') + ' sobrando.' : 'nenhuma sobrando.'); base = 'A\u00a0próxima carga é você que escolhe.'; }
       else if (ant.lim == null) { voz = st.motivo === 'sobe' ? 'Dá para mais. A\u00a0próxima é com ' + carga + '.' : st.motivo === 'desce' ? 'Pesou. A\u00a0próxima é com ' + carga + '.' : 'Boa carga. A\u00a0próxima é igual.'; base = 'O Taurifer já tem a sua primeira previsão aqui.'; }
       else {
         voz = dif === 0 ? 'Como previsto.' : tx(Math.abs(dif)).replace(/ s$/, ' segundos').replace(/ m$/, ' metros') + (dif > 0 ? ' além' : ' abaixo') + ' do previsto.';
@@ -1195,24 +1281,28 @@ class Component extends DCLogic {
       if (quantas && s.parc) {
         const diz = (v) => { this.toque(10); const y = f.slice(); y[i] = { ...x, parc: v }; this.passa({ feitos: { ...s.feitos, [e.id]: y }, parc: false }, v ? v - 1 : null); };
         voz = 'Quantas parciais?'; base = 'Elas ficam no histórico e não mudam a previsão.'; opcoes = [1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: v + (v === 5 ? '+' : ''), aria: v + ' parciais', escolher: () => diz(v) })); segundaTxt = 'Nenhuma'; segunda = () => diz(0);
-      } else if (!convite) { principalTxt = tempo ? 'Começar série ' + (k + 1) : palpite ? 'Já fiz o teste' : 'Já fiz a série ' + (k + 1); principal = () => tempo ? this.comecar() : this.registrar(); botaoClasse = 'contorno'; if (palpite) { segundaTxt = 'Mudar palpite'; segunda = () => { const q = { ...s.prova }; delete q[e.id]; this._base.prova = {}; this.passa({ prova: q }); }; } else { segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i }); } }
+      } else if (!convite) { principalTxt = tempo ? 'Começar série ' + (k + 1) : palpite ? 'Já fiz o teste' : 'Já fiz a série ' + (k + 1); principal = () => tempo ? this.comecar() : this.registrar(); botaoClasse = 'contorno'; if (palpite) { segundaTxt = 'Mudar palpite'; segunda = () => { const q = { ...s.prova }; delete q[e.id]; this._base.prova = {}; this.passa({ prova: q }); }; } else if (s.pausa) { segundaTxt = 'Recomeçar o descanso'; segunda = () => { this.toque(12); this.passa({ resto: this.folga(e), total: this.folga(e), adj: 0, pausa: false }); }; } else { segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i }); } }
+      const novo = !convite && !palpite && s.soHoje !== e.id ? this.aprendeuDescanso(s, e) : null; if (novo) { base = 'Aqui o descanso agora é de ' + this.rel(novo) + '.'; elo = null; segundaTxt = 'Só desta vez'; segunda = () => { this.toque(8); this.setState({ soHoje: e.id }); }; }
+      if (umDia && respondidas === 2 && !s.viuMenu && !s.parc && !novo) { base = 'Aparelho ocupado, dor ou pouco tempo? Toque em\u00a0··· lá em cima.'; elo = null; chama = true; }
     }
     if (fecho) {
       const q = this.proxima(e, f), d = q.dif; sobre = 'Na próxima vez';
       if (longo) { numero = n(q.km); unidade = 'km'; legenda = ' em ' + q.reps + ' minutos'; voz = 'Um pouco mais longe.'; base = 'No mesmo tempo, ' + Math.round(d * 1000) + ' metros a mais.'; }
       else if (nua) { numero = this.med(e, q.reps); unidade = this.un(e, q.reps); legenda = porLado; voz = d > 0 ? (tempo ? d * 5 + ' segundos a mais.' : d === 1 ? 'Uma rep a mais.' : d + ' reps a mais.') : d < 0 ? 'Um passo atrás para voltar a subir.' : 'Repita e firme esse número.'; base = d > 0 ? 'Suas séries de hoje mostram força para isso.' : d < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.'; }
       else { numero = n(q.kg); unidade = 'kg'; legenda = e.ajuda ? ' de ajuda, para ' + tx(q.reps) : (dist ? ' por ' : ' para ') + tx(q.reps); voz = d > 0 ? (e.ajuda ? 'Hora de tirar ' + n(d) + ' kg de ajuda.' : 'Hora de subir ' + n(d) + ' kg.') : d < 0 ? 'Um passo atrás para voltar a subir.' : e.ajuda ? 'Mais uma vez com essa ajuda.' : 'Mais uma vez nessa carga.'; base = d > 0 ? 'Suas séries de hoje mostram força para isso.' : d < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.'; }
+      if (e.manual) { sobre = 'Hoje'; numero = n(f[k - 1].kg); legenda = ' × ' + f.map((x) => x.reps).join(', '); voz = 'A próxima carga é você que escolhe.'; base = 'Posso passar a prever.'; elo = ['Quero previsão', () => this.sabe(e.id, 'auto', true, 'Voltar a escolher a carga')]; }
       const pts = e.hist.concat(longo ? [f[0].km, q.km] : nua ? [Math.floor(f[0].reps), q.reps] : [f[0].kg, q.kg]), alt = pts.map((v) => e.ajuda ? -v : v), a = Math.min(...alt), z = Math.max(...alt) - a || 1, ult = pts.length - 1, rot = (v) => nua && !longo ? this.med(e, v) : n(v);   /* less help is progress, so its line rises too */
       const P = alt.map((v, i) => [22 + i * (296 / ult), alt.every((w) => w === a) ? 70 : 104 - (v - a) / z * 84]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
       linhaD = 'M' + poli; futuroD = 'M' + P[ult - 1].map((x) => x.toFixed(1)).join(' ') + 'L' + P[ult].map((x) => x.toFixed(1)).join(' ');
       caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--chao)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? rot(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
-      const u = f[k - 1], prox = L[this.seguinte(L, s, e.id)]; lenta = !e.tipo && u && !u.palpite && u.lenta === undefined && s.resto > 0; if (u && u.sobra === 0 && !e.tipo && !u.palpite && u.parc === undefined) elo = ['Fiz parciais', () => this.passa({ parc: true })];
-      principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: L.indexOf(prox), modo: 'antes', kg: null, conf: null, resto: null, volta: null } : { modo: 'fim', resto: null });
+      if (e.manual) { caminho.pop(); futuroD = 'M0 0'; }
+      const u = f[k - 1], prox = L[this.seguinte(L, s, e.id)]; lenta = !e.tipo && !e.manual && u && !u.palpite && u.lenta === undefined && s.resto > 0; if (u && u.sobra === 0 && !e.tipo && !u.palpite && u.parc === undefined) elo = ['Fiz parciais', () => this.passa({ parc: true })];
+      principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: L.indexOf(prox), modo: 'antes', kg: null, conf: null, resto: null, volta: null, acabou: null, passou: 0, adj: 0 } : { modo: 'fim', resto: null });
       segundaTxt = longo ? 'Corrigir distância' : 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: k - 1 });
       if (s.parc) { const diz = (v) => { this.toque(10); const y = f.slice(); y[k - 1] = { ...u, parc: v }; this.passa({ feitos: { ...s.feitos, [e.id]: y }, parc: false }, v ? v - 1 : null); }; elo = null; lenta = false; voz = 'Quantas parciais?'; base = 'Elas ficam no histórico e não mudam a previsão.'; opcoes = [1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: v + (v === 5 ? '+' : ''), aria: v + ' parciais', escolher: () => diz(v) })); segundaTxt = 'Nenhuma'; segunda = () => diz(0); }
     }
     if (fim) {
-      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]), d = q.dif, km = x.tipo === 'longo', nu = this.semCarga(x), mais = km ? n(d) + ' km' : this.tx(x, d || 1).replace(/ s$/, ' segundos'); return { cid: this._id + x.id, x, kg: q.kg, cor: d > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: km ? n(q.km) + ' km' : nu ? this.tx(x, q.reps) : n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : d === 0 ? 'mantém' : nu ? (d > 0 ? mais + ' a mais' : this.tx(x, -d) + ' a menos') : x.ajuda ? n(Math.abs(d)) + ' kg de ajuda a ' + (d > 0 ? 'menos' : 'mais') : (d > 0 ? 'sobe ' : 'desce ') + n(Math.abs(d)) + ' kg' }; });
+      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]), d = q.dif, km = x.tipo === 'longo', nu = this.semCarga(x), mais = km ? n(d) + ' km' : this.tx(x, d || 1).replace(/ s$/, ' segundos'); return { cid: this._id + x.id, x, kg: q.kg, cor: !x.manual && (d > 0 || !x.hist.length) ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: km ? n(q.km) + ' km' : nu ? this.tx(x, q.reps) : n(q.kg) + ' kg', porque: x.manual ? 'você escolhe a carga' : !x.hist.length ? 'carga encontrada hoje' : d === 0 ? 'mantém' : nu ? (d > 0 ? mais + ' a mais' : this.tx(x, -d) + ' a menos') : x.ajuda ? n(Math.abs(d)) + ' kg de ajuda a ' + (d > 0 ? 'menos' : 'mais') : (d > 0 ? 'sobe ' : 'desce ') + n(Math.abs(d)) + ' kg' }; });
       if (L.some((x) => (s.feitos[x.id] || []).length < x.n)) { segundaTxt = 'Voltar ao treino'; segunda = () => { const i = this.seguinte(L, { ...s, ex: -1 }); this.passa({ modo: 'antes', ex: i, volta: null }); }; }
       principalTxt = 'Finalizar'; principal = () => { this.passa({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
     }
@@ -1221,15 +1311,32 @@ class Component extends DCLogic {
       principalTxt = 'Fazer só o essencial'; botaoClasse = 'contorno'; principal = () => this.muda2(this.plano().map((p) => c.some((x) => x.id === p.id) ? { ...p, fora: 'fadiga' } : p), e.id, 'Voltar ao treino inteiro', { fadiga: false }); segundaTxt = 'Treinar tudo'; segunda = () => this.passa({ fadiga: false });
     }
     if (hora) {
-      numero = '64'; unidade = 'minutos'; legenda = ' desde a última série'; ajusta = false; tocaNum = ''; pips = []; tituloReps = ''; elo = null; opcoes = null; voz = 'Terminou por hoje?'; base = 'As séries que você fez já estão salvas.'; botaoClasse = 'cheio';
-      principalTxt = 'Encerrar o treino'; principal = () => this.passa({ modo: 'fim', hora: false, resto: null }); segundaTxt = 'Continuar treinando'; segunda = () => this.passa({ hora: false, modo: 'antes', resto: null });
+      const m = s.hora, longe = m >= 60, T = L.reduce((x, y) => x + (s.feitos[y.id] || []).length, 0); numero = String(m); unidade = 'minutos'; legenda = ' desde a última série'; ajusta = false; tocaNum = ''; pips = []; tituloReps = ''; elo = null; opcoes = null; botaoClasse = 'cheio';
+      const acaba = ['Encerrar o treino', () => this.passa({ modo: 'fim', hora: false, resto: null })], segue = [longe ? 'Continuar treinando' : 'Continuar', () => this.passa({ hora: false, modo: 'antes', resto: null })];
+      voz = longe ? 'Terminou por hoje?' : 'Você parou aqui.'; base = longe ? 'As séries que você fez já estão salvas.' : (T === 1 ? 'A série que você fez está salva.' : 'As ' + T + ' séries que você fez estão salvas.'); [principalTxt, principal] = longe ? acaba : segue; [segundaTxt, segunda] = longe ? segue : acaba;
     }
-    if (s.volta && !conf && !vale && !hora && !s.parc && !fadiga) { if (aquece) segunda2 = ['Desfazer', () => this.desfaz()]; else { segundaTxt = s.volta.txt; segunda = () => this.desfaz(); } lenta = false; }
+    if (s.ontem && antes) {
+      const T = L.reduce((x, y) => x + (s.feitos[y.id] || []).length, 0); numero = String(T); unidade = T === 1 ? 'série' : 'séries'; legenda = T === 1 ? ' feita ontem' : ' feitas ontem'; ajusta = false; tocaNum = ''; pips = []; tituloReps = ''; elo = null; opcoes = null;
+      voz = 'O treino de ontem ficou aberto.'; base = 'Ele fica com a data de ontem e já conta para a próxima vez.'; principalTxt = 'Encerrar o de ontem'; principal = () => this.passa({ modo: 'fim', resto: null }); segundaTxt = 'Continuar hoje'; segunda = () => this.passa({ ontem: false });
+    }
+    if (conf && s.aba) {
+      const outra = { kg: f[0].kg, reps: 7, sobra: 1 }; opcoes = null; segunda2 = null; ajusta = false; tocaNum = ''; pips = []; voz = 'Este treino avançou em outra aba.'; base = 'Lá a série 1 já está feita. Esta pode entrar como a 2.'; principalTxt = 'Registrar como série 2'; principal = () => { this.toque(12); this.passa({ aba: false, feitos: { ...s.feitos, [e.id]: [outra, f[0]] }, conf: 1, resto: this.folga(e), total: this.folga(e) }); }; segundaTxt = 'Ficar só com a outra'; segunda = () => this.passa({ aba: false, feitos: { ...s.feitos, [e.id]: [outra] }, conf: null, modo: 'antes' });
+    }
+    if (perdido) {
+      const [a, b, c] = { ilegivel: ['Não consegui abrir este treino.', 'Os dados continuam neste celular. Nada foi apagado.', 1], semMemoria: ['O celular não abriu o treino.', 'Deixe esta tela aberta e tente de novo.', 0], planoAntigo: ['Este treino é do seu plano anterior.', 'Ele não cabe no plano de agora, mas continua guardado aqui.', 2] }[s.perda], copia = () => this.avisa('Dados copiados.');
+      voz = a; base = b; principalTxt = c === 2 ? 'Copiar os dados' : 'Tentar de novo'; principal = c === 2 ? copia : () => { this.toque(12); this.passa({ modo: 'antes', perda: null }); }; if (c) { segundaTxt = 'Descartar'; segunda = () => this.apaga(); } if (c === 1) segunda2 = ['Copiar os dados', copia];
+    }
+    if (apagado) {
+      const T = L.reduce((x, y) => x + (s.feitos[y.id] || []).length, 0); numero = T ? String(T) : ''; ao = ' leve'; unidade = T ? T === 1 ? 'série' : 'séries' : ''; legenda = T ? T === 1 ? ' apagada' : ' apagadas' : ''; voz = 'O que aconteceu?'; base = 'Só se quiser dizer. ' + (T === 1 ? 'A série some' : 'O treino some') + ' de vez quando você sair daqui.';
+      motivos = ['Sem tempo', 'Dor', 'Equipamento', 'Sem recuperação', 'Agenda mudou', 'Outro'].map((m) => ({ rot: m, sim: String(s.motivo === m), classe: 'motivo toca' + (s.motivo === m ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ motivo: s.motivo === m ? null : m }); } }));
+      principalTxt = 'Voltar para Hoje'; principal = () => { this.passa({ ...this.comeco(), ...this.zera() }); this.avisa('Aqui volta para Hoje. O protótipo recomeçou.'); }; segundaTxt = 'Trazer de volta'; segunda = () => { this.toque(12); this.passa({ ...s.antesDe, antesDe: null, motivo: null }); };
+    }
+    if (s.volta && !conf && !vale && !hora && !s.parc && !fadiga && !falta && !apagado && !perdido && !s.ontem) { if (aquece) segunda2 = ['Desfazer', () => this.desfaz()]; else { segundaTxt = s.volta.txt; segunda = () => this.desfaz(); } lenta = false; }
     if (digita) { opcoes = null; voz = ''; base = ''; elo = null; segundaTxt = ''; segunda2 = null; ajusta = false; tituloReps = ''; if (!conf) pips = []; tocaNum = ''; numero = s.digita || numero; ao = s.digita ? '' : ' leve'; botaoClasse = 'cheio'; principalTxt = 'Pronto'; principal = () => { this.toque(10); this.digitou(dv); }; }
     if (lenta) segundaTxt = ''; if (s.volta?.diz && base && !digita) base = s.volta.diz;
     /* the row of sets */
-    const escreve = (t, teste) => nua ? tx(t.reps) : n(t.kg) + ' × ' + (teste ? 'máx' : dist ? tx(t.reps) : t.reps), falada = (t) => (nua ? '' : kg(t.kg) + ', ') + tx(t.reps);
-    const series = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k && !aquece, t = d || this.prever(e, f, i, aquece ? null : agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: escreve(t, !d && i === e.n - 1 && s.prova[e.id]), feita: !!d && !(falha && i === s.conf), agora: agora && (antes || desc || vale) || falha && i === s.conf, aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + falada(t), t, i }; });
+    const vaga = (i) => solto && e.faixaR && st.forca == null && !f[i] || e.manual && !f[i], escreve = (t, teste) => nua ? tx(t.reps) : n(t.kg) + ' × ' + (teste ? 'máx' : dist ? tx(t.reps) : t.reps), falada = (t) => (nua ? '' : kg(t.kg) + ', ') + tx(t.reps);
+    const series = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k && !aquece, t = d || this.prever(e, f, i, aquece ? null : agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: vaga(i) && e.faixaR ? n(t.kg) + ' × ' + e.faixaR.join('–') : falta ? n(e.kg) + ' kg' : escreve(t, !d && i === e.n - 1 && s.prova[e.id]), feita: !!d && !((falha || s.aba) && i === s.conf), agora: agora && (antes || desc || vale) || (falha || s.aba) && i === s.conf, aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + falada(t), t, i }; });
     const passos = degraus.map((x, i) => ({ txt: n(i === j && aquece ? p.kg : x.kg) + ' × ' + x.reps, leve: true, feita: i < j, agora: aquece && i === j, aria: 'Aquecimento ' + (i + 1) }));
     const itens = aquece ? passos.concat(series) : series, onde = aquece ? j : Math.min(conf ? s.conf : k, e.n - 1), fila = this.trilho(itens, onde, W - 32), trilha = fila.map((x) => ({ ...x, kk: x.aria })), g = fila[onde];
     const forca = st.forca == null ? '' : n(Math.round(st.forca)), hoje = k ? 'Suas séries de hoje mostram' : 'Suas últimas ' + e.hist.length + ' sessões mostram';
@@ -1237,36 +1344,36 @@ class Component extends DCLogic {
       : longo ? ['Suas últimas ' + e.hist.length + ' corridas mostram o seu ritmo.', 'Em ' + p.reps + ' minutos, isso dá cerca de ' + n(e.km) + ' km.']
       : p.lim == null ? ['Ainda não há séries suas neste exercício.', 'Comece por esta carga. O que você fizer já define a próxima.']
       : nua ? [hoje + ' que você aguenta cerca de ' + tx(this.limite(st.forca, e, 0, 0)).replace(/ s$/, ' segundos') + porLado + ' na primeira série.', ...(k ? ['Na série ' + (k + 1) + ', já contando o cansaço, isso dá ' + tx(p.lim).replace(/ s$/, ' segundos') + '.'] : []), 'Parar ' + (tempo ? 'nos ' : 'na ') + this.med(e, p.reps) + ' deixa ' + tx(1).replace(/ s$/, ' segundos') + ' sobrando: esforço suficiente para evoluir e chegar bem na próxima série.']
-      : [e.corpo ? hoje + ' o quanto você levanta do próprio corpo.' : dist ? hoje + ' até onde você leva essa carga.' : hoje + ' uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + kg(p.kg) + ', isso dá ' + tx(p.lim).replace(/ m$/, ' metros') + (k ? ', já contando o cansaço' : '') + '.', 'Parar ' + (dist ? 'nos ' : 'na ') + this.med(e, p.reps) + ' deixa ' + tx(1).replace(/ m$/, ' metros') + ' sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
-    const ultimo = j ? degraus[Math.min(j, degraus.length) - 1]?.kg : null, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, palco = antes || desc || conf || vale;
+      : [e.corpo ? hoje + ' o quanto você levanta do próprio corpo.' : dist ? hoje + ' até onde você leva essa carga.' : hoje + ' uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + kg(p.kg) + ', isso dá ' + tx(p.lim).replace(/ m$/, ' metros') + (k ? ', já contando o cansaço' : '') + '.', 'Parar ' + (dist ? 'nos ' : 'na ') + this.med(e, p.reps) + ' deixa ' + tx(fg).replace(/ m$/, ' metros') + ' sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
+    const ultimo = j ? degraus[Math.min(j, degraus.length) - 1]?.kg : null, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, palco = antes || desc || conf || vale || perdido || (apagado && !!e.barra);
     if (!this._id) this._id = 'c' + Math.random().toString(36).slice(2, 9);
-    const corpo = !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
-    this._quadro = { fig: fim ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, conferindo: conf, e: palco ? e : null, corpo, feitas: k, alvo: p.reps * 5, kg: kgPalco, base: k ? f[0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : null };
+    const vulto = { id: 'repouso', fig: 'flexao', corpo2d: true, kg: 0 }, corpo = perdido ? 'descansa' : !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
+    this._quadro = { fig: fim || apagado || perdido ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, conferindo: conf, e: palco ? perdido ? vulto : e : null, corpo, pesa: falta === 'peso', feitas: k, alvo: p.reps * 5, kg: apagado && e.barra ? e.barra : falta === 'peso' ? 0 : kgPalco, base: k ? f[0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : null };
     clearTimeout(this._p); this._p = setTimeout(() => this.pinta(), 0);
     const nada = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, link2: null, campos: false }, F = { ...nada, ...(s.folha ? this.folhas(s, L, e) : {}) }, ult = e.ultima, foi = ult && (nua ? '' : n(ult.kg) + ' kg × ') + ult.reps.join(', ');
     if (s.folha === 'porque' && ult && !k && !aquece) { F.texto2 = 'Da última vez: ' + foi + '.'; F.link = e.igual ? ['Usar a previsão', () => { const g = { ...s.igual }; delete g[e.id]; this._base.igual = {}; this.passa({ igual: g, kg: null, folha: null }); }] : ['Fazer igual à última vez', () => this.passa({ igual: { ...s.igual, [e.id]: true }, kg: null, folha: null })]; }
-    if (s.folha === 'figura') { F.dados = [['Hoje', e.n + (e.n === 1 ? ' série' : ' séries') + (p.lim == null || longo ? '' : ', deixando ' + tx(1))], ...(ult ? [['Última vez', foi]] : []), ...(e.hist.length ? [['Recorde', nua ? tx(Math.max(...e.hist)) : n(e.ajuda ? Math.min(...e.hist) : Math.max(...e.hist)) + ' kg' + (e.ajuda ? ' de ajuda' : '') + (ult ? ' × ' + ult.reps[0] : '')]] : []), ...(s.nota[e.id] ?? e.nota ? [['Nota', s.nota[e.id] ?? e.nota]] : [])].map(([a, b]) => ({ a, b })); F.link = ['Escrever uma nota', () => this.abre('notas')]; }
+    if (s.folha === 'figura') { F.dados = [['Hoje', e.n + (e.n === 1 ? ' série' : ' séries') + (p.lim == null || longo ? '' : ', deixando ' + tx(fg))], ...(ult ? [['Última vez', foi]] : []), ...(e.hist.length ? [['Recorde', nua ? tx(Math.max(...e.hist)) : n(e.ajuda ? Math.min(...e.hist) : Math.max(...e.hist)) + ' kg' + (e.ajuda ? ' de ajuda' : '') + (ult ? ' × ' + ult.reps[0] : '')]] : []), ...(s.nota[e.id] ?? e.nota ? [['Nota', s.nota[e.id] ?? e.nota]] : [])].map(([a, b]) => ({ a, b })); F.link = ['Escrever uma nota', () => this.abre('notas')]; }
     if (s.folha === 'series') F.link = ['Mais uma série', () => this.maisUma()];
     this._quadro.fotos = F.linhas.filter((r) => r.foto).map((r) => ({ cid: r.foto, e: r.e }));
     const total = k, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' })), numSerie = Math.min(conf ? s.conf : k, e.n - 1) + 1;
     const rolagem = !digita && desc && !hora || (antes && s.resto != null), fSeries = s.folha === 'series' ? (degraus.length && !k ? passos.map((x) => ({ num: '', txt: x.txt, nota: 'aquecimento', classe: 'fila leve', pips: [], abrir: () => {}, parada: true })) : []).concat(series.map((x) => { const q = f[x.i]; return { num: String(x.i + 1), txt: x.txt, nota: q ? q.parc ? '+' + q.parc + (q.parc === 1 ? ' parcial' : ' parciais') : typeof q.sobra === 'number' ? '' : 'sem resposta' : x.i === k ? 'agora' : '', classe: 'fila' + (q ? '' : ' futura'), pips: q ? Array.from({ length: Math.floor(q.reps) + (typeof q.sobra === 'number' ? q.sobra : 0) }, (_, i) => ({ classe: 'pip ' + (i < Math.floor(q.reps) ? 'sim' : 'nao') })) : [], abrir: () => q && this.passa({ modo: 'conferir', conf: x.i, folha: null, kg: null }), parada: !q, aria: x.aria + (q ? '. Corrigir' : '') }; })) : [];
     const marca = (v) => { const y = f.slice(); y[k - 1] = { ...y[k - 1], lenta: v }; return { ...s.feitos, [e.id]: y }; };
     const v = {
-      lugar: fim ? L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => i < s.ex && !s.plano ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
-      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [e.id, s.modo, k, j, s.lado, palpite ?? '', s.conf, digita, !!s.parc, hora, fadiga, falha, e.n, !!s.volta].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
-      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.cinto ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      lugar: apagado ? 'Nada foi para o histórico' : perdido ? 'Guardado neste celular' : fim ? (s.ontem ? 'Ontem, ' : '') + L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => apagado || perdido ? { w: '0%' } : i < s.ex && !s.plano ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [e.id, s.modo, k, j, s.lado, palpite ?? '', s.conf, digita, !!s.parc, hora, fadiga, falha, e.n, !!s.volta, falta, !!s.ontem, !!s.aba, s.perda, !!s.acabou, !!e.manual].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
+      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim && !apagado && !perdido, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.cinto ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
       mostra: () => { const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
       linha: linhaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
-      nome: fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
+      nome: apagado ? 'Treino apagado' : perdido ? 'Treino em andamento' : fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim && !apagado && !perdido, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
       troca: 'troca' + (this._seq || 0) % 2, temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
       temReps: antes && !!tituloReps, reps: tituloReps, repsUn: dist ? ' m' : ' reps', temPips: pips.length > 0 && (!conf || digita), pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Últimas sessões, hoje e a próxima' : '', temLista: fim, lista,
       temVoz: !!voz, voz, base, temBase: !!base, temElo: !!elo, eloTxt: elo ? elo[0] : '', elo: elo ? elo[1] : null, temToca: !!tocaNum, tocaNum, toca,
-      temSegunda2: !!segunda2, segunda2Txt: segunda2 ? segunda2[0] : '', segunda2: segunda2 ? segunda2[1] : null, temLinks: !!segundaTxt || !!segunda2, temLenta: lenta, lentaSim: () => { this.toque(8); this.setState({ feitos: marca(true) }); }, lentaNao: () => { this.toque(8); this.setState({ feitos: marca(false) }); },
+      temSegunda2: !!segunda2, segunda2Txt: segunda2 ? segunda2[0] : '', segunda2: segunda2 ? segunda2[1] : null, temLinks: !!segundaTxt || !!segunda2, pipsClasse: 'pips' + (conf && base ? ' sobe' : ''), temMotivos: !!motivos, motivos: motivos || [], maisClasse: 'toca menu' + (chama ? ' chama' : ''), temLenta: lenta, lentaSim: () => { this.toque(8); this.setState({ feitos: marca(true) }); }, lentaNao: () => { this.toque(8); this.setState({ feitos: marca(false) }); },
       temTeclado: digita, teclas: '123456789'.split('').concat([!conf || longo ? ',' : '', '0', 'apaga']).map((c) => ({ rot: c === 'apaga' ? '' : c, aria: c === 'apaga' ? 'Apagar' : c === ',' ? 'Vírgula' : c, apaga: c === 'apaga', classe: 'tecla toca' + (c ? '' : ' vazia'), bate: () => c && this.tecla(c) })), falar: () => this.avisa('Diga, por exemplo: 100 quilos, 8 reps.'),
       resta: fim ? L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1') : '', temResta: fim && L.some((x) => (s.feitos[x.id] || []).length < x.n), pipsNoChao: conf && !digita, pipsGap: (pips.length > 14 ? 6 : 9) + 'px', tudo: vale,
       pergunta: !!opcoes, opcoes: opcoes || [], temBotao: !opcoes, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
-      temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => { this.sai(); this.setState({ folha: null, min: null, joga: false }); }, folhaId: (s.folha || '') + '.' + (s.vez || 0), temTexto: !!F.texto, texto: F.texto, temTexto2: !!F.texto2, texto2: F.texto2 || '', temLinhas: F.linhas.length > 0, linhas: F.linhas.map((r) => ({ ...r, temGrupo: r.classe === 'grupo', temVai: r.classe !== 'grupo', temFoto: !!r.foto, temSub: !!r.sub, temPips: r.pips.length > 0, pegaClasse: 'pega' + (r.pega ? ' tem' : ''), abrirRot: r.nome + (r.sub ? ', ' + r.sub : '') })), temChips: F.chips.length > 0, chipsF: F.chips, unidadeF: F.unidade || '', temCampos: F.campos, temPesoCorpo: true, pesoRot: L.some((x) => x.corpo > 1) ? 'Seu peso hoje, que entra na carga de ' + L.filter((x) => x.corpo > 1).map((x) => this.curto(x).toLowerCase()).join(' e ') : 'Seu peso hoje, se quiser', temLinkF: !!F.link, linkF: F.link ? F.link[0] : '', vaiLinkF: F.link ? F.link[1] : null, temLinkF2: !!F.link2, linkF2: F.link2 ? F.link2[0] : '', vaiLinkF2: F.link2 ? F.link2[1] : null, temBotaoF: !!F.botao, botaoF: F.botao ? F.botao[0] : '', vaiBotaoF: F.botao ? F.botao[1] : null, temDados: !!F.dados, dados: F.dados || [], folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : F.titulo, folhaItens: s.folha === 'porque' ? porque : [],
-      abrirMais: () => this.setState({ folha: 'mais' }), voltar: () => this.avisa('Volta para Hoje. A sessão continua guardada.'), temAviso: !!s.aviso, aviso: s.aviso || ''
+      temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => { this.sai(); this.setState({ folha: null, min: null, motivo: null }); }, folhaId: (s.folha || '') + '.' + (s.vez || 0), temTexto: !!F.texto, texto: F.texto, temTexto2: !!F.texto2, texto2: F.texto2 || '', temLinhas: F.linhas.length > 0, linhas: F.linhas.map((r) => ({ ...r, temGrupo: r.classe === 'grupo', temVai: r.classe !== 'grupo', temFoto: !!r.foto, temSub: !!r.sub, temPips: r.pips.length > 0, pegaClasse: 'pega' + (r.pega ? ' tem' : ''), abrirRot: r.nome + (r.sub ? ', ' + r.sub : '') })), temChips: F.chips.length > 0, chipsF: F.chips, unidadeF: F.unidade || '', temCampos: F.campos, temPesoCorpo: true, pesoRot: L.some((x) => x.corpo > 1) ? 'Seu peso hoje, que entra na carga de ' + L.filter((x) => x.corpo > 1).map((x) => this.curto(x).toLowerCase()).join(' e ') : 'Seu peso hoje, se quiser', temLinkF: !!F.link, linkF: F.link ? F.link[0] : '', vaiLinkF: F.link ? F.link[1] : null, temLinkF2: !!F.link2, linkF2: F.link2 ? F.link2[0] : '', vaiLinkF2: F.link2 ? F.link2[1] : null, temBotaoF: !!F.botao, botaoF: F.botao ? F.botao[0] : '', vaiBotaoF: F.botao ? F.botao[1] : null, temDados: !!F.dados, dados: F.dados || [], folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : F.titulo, folhaItens: s.folha === 'porque' ? porque : [],
+      abrirMais: () => { if (apagado || perdido) return; this.setState({ folha: 'mais', viuMenu: true }); }, temMais: !apagado && !perdido, voltar: apagado ? principal : () => this.avisa('Volta para Hoje. A sessão continua guardada.'), temAviso: !!s.aviso, aviso: s.aviso || ''
     };
     return { v };
   }
@@ -1274,8 +1381,8 @@ class Component extends DCLogic {
 const q = new URLSearchParams(location.search), props = { largura: Math.min(innerWidth, 430), altura: Math.min(innerHeight, 900) };
 for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
 for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
-if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","mais","ocupado","depois","trocado","dor","pouco","poucoEscolhe","poucoFeito","maisUma","treinoHoje","arrasta","notas","encerrar","encerrarSem","encerrado","parciais","parciaisQuantas","parciaisFeitas","teclado","tecladoReps","pausado","umaHora","naoSalvou","igual","fadiga","exercicio","leveDemais","palavras","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
-if (['base', 'corpo', 'longo'].includes(q.get('treino'))) props.treino = q.get('treino');
+if (["antes","semanaLeve","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","mais","ocupado","depois","trocado","dor","pouco","poucoEscolhe","poucoFeito","maisUma","treinoHoje","arrasta","notas","encerrar","encerrado","parciais","parciaisQuantas","parciaisFeitas","teclado","tecladoReps","pausado","umaHora","faltaPeso","faltaJeito","faltaSomado","faltaPasso","faltaRespondida","manual","manualDescanso","manualFecho","velhas","faixa","planejada","primeira","primeiraPergunta","primeiraPrevisao","primeiroMenu","recomecar","descansoLongo","descansoNovo","apagado","apagadoDor","voltou","ontem","outraAba","ilegivel","semMemoria","planoAntigo","naoSalvou","igual","fadiga","exercicio","leveDemais","palavras","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+if (['base', 'corpo', 'longo', 'perguntas', 'primeira'].includes(q.get('treino'))) props.treino = q.get('treino');
 const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;
 const le = (c, e) => c.trim().split('.').reduce((o, k) => o?.[k], e);
 const preenche = (t, e) => { const so = t.match(/^\{\{([^}]*)\}\}$/); return so ? le(so[1], e) : t.replace(/\{\{([^}]*)\}\}/g, (_, c) => le(c, e) ?? ''); };

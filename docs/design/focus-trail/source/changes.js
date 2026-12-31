@@ -48,11 +48,12 @@ class QuandoMuda {
   tecla(t) { const d = this.est().digita ?? ''; this.toque(6); this._salto = Date.now() + 90; this.setState({ digita: t === 'apaga' ? d.slice(0, -1) : t === ',' ? d.includes(',') ? d : (d || '0') + ',' : (d + t).replace(/^0(\d)/, '$1').slice(0, d.includes(',') ? 6 : 3) }); }
   digitou(v) {
     const s = this.est(), e = this.lista()[s.ex]; if (!(v > 0)) { this.passa({ digita: null }); return; }
+    if (e.falta === 'peso' && s.modo === 'antes') { this.passa({ digita: null, pesoCorpo: Math.max(30, Math.min(250, v)) }); return; }
     if (s.modo === 'conferir') { this.passa({ digita: null, feitos: this.muda(e.tipo === 'longo' ? { km: v } : { reps: Math.max(1, v / this.por(e)) }) }); return; }
     const [de, ate] = this.faixa(e), kg = Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
     if (Math.abs(kg - v) > 0.01) this.avisa('O mais perto que dá para montar é ' + this.num(kg) + ' kg.');
   }
-  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [16, 30] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
+  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [14, 32] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
   /* one sheet becomes the next: it keeps its place at the bottom and changes height */
   abre(folha, m = {}) {
     const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), h = raiz?.querySelector(':scope > .folha')?.offsetHeight, quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
@@ -86,7 +87,7 @@ class QuandoMuda {
       return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.curto(x.e).toLowerCase()).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
         linhas: c.L.filter((x) => x.k < x.e.n).map((x) => { const i = x.i; return linha(this.curto(x.e), () => {}, { classe: 'opcao plano' + (c.r[i] || x.k ? '' : ' some'), pips: Array.from({ length: x.e.n }, (_, j) => ({ classe: 'pip ' + (j < x.k ? 'sim' : 'nao') + (j >= x.k + c.r[i] ? ' corta' : '') })) }); }),
         chips: [1, 2, 3, 4, 5, 6].map((v) => ({ rot: String(v * passo), aria: v * passo + ' minutos', classe: 'chip toca so' + (s.min === v * passo ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ min: v * passo }); } })), unidade: 'minutos',
-        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar')] };
+        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar', { motivo: 'Sem tempo' })] };
     }
     if (s.folha === 'treino') {
       const P = this.plano(), atual = e.id;
@@ -96,12 +97,11 @@ class QuandoMuda {
     if (s.folha === 'notas') return { ...vazio, titulo: 'Notas', campos: true, botao: ['Pronto', fecha] };
     if (s.folha === 'encerrar') {
       const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
-      if (s.joga) return { ...vazio, titulo: 'Apagar o treino de hoje?', texto: (T === 1 ? 'A série que você fez some' : 'As ' + T + ' séries que você fez somem') + ' do histórico. Isso não tem volta.', botao: ['Continuar treinando', () => this.setState({ folha: null, joga: false })], link: ['Apagar tudo', () => { this.passa({ ...this.zera() }); this.avisa('Treino apagado. O protótipo recomeçou.'); }] };
-      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? ' e já contam para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.abre('encerrar', { joga: true })] : null };
+      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? (T === 1 ? ' e já conta' : ' e já contam') + ' para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.apaga()] : null };
     }
     return vazio;
   }
-  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, joga: false, hora: false, fadiga: false }; }
+  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, hora: false, fadiga: false, sei: {}, adj: 0, ritmo: {}, padrao: {}, soHoje: null, motivo: null, antesDe: null, acabou: null, passou: 0, viuMenu: false, ontem: false, aba: false, perda: null, pausa: false }; }
   /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
   arrasta() {
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-pega]').forEach((g) => {
