@@ -89,7 +89,7 @@ class QuandoMuda {
   folhas(s, L, e) {
     const n = this.num.bind(this), fecha = () => this.setState({ folha: null, min: null }), vazio = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, campos: false }, k = (s.feitos[e.id] || []).length;
     const linha = (nome, abrir, o = {}) => ({ nome, abrir, sub: '', classe: 'opcao', foto: '', pips: [], pega: '', pegaRot: '', ...o });
-    const carga = (x) => { const p = this.prever(x, s.feitos[x.id] || [], (s.feitos[x.id] || []).length); return this.semCarga(x) ? this.tx(x, p.reps) : n(p.kg) + ' kg' + (x.ajuda ? ' de ajuda' : '') + (x.tipo ? ' por ' : ' × ') + (x.tipo ? this.tx(x, p.reps) : p.reps); };
+    const carga = (x) => { const p = this.prever(x, s.feitos[x.id] || [], (s.feitos[x.id] || []).length); return this.semCarga(x) ? this.tx(x, p.reps) : n(p.kg) + ' kg' + (x.ajuda ? ' de ajuda' : '') + (p.reps == null ? x.faixaR ? ' × ' + x.faixaR.join('–') : '' : x.tipo ? ' por ' + this.tx(x, p.reps) : ' × ' + p.reps); };
     const foto = (x) => this._id + '-' + x.id, prox = L[this.seguinte(L, s, e.id)], F = this.fichas(), iguais = s.folha === 'trocar' || s.folha === 'dor' ? this.parecidos(e, 3) : [];
     const trocas = iguais.map((x) => linha(x.nome, () => this.troca(x.id), { classe: 'opcao comFoto', foto: foto(x), e: x, sub: x.hist.length ? carga(x) : 'primeira vez, comece com ' + (this.semCarga(x) ? this.tx(x, x.reps) : n(x.kg) + ' kg') }));
     const separa = (nome) => linha(nome, () => {}, { classe: 'grupo' });

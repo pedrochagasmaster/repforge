@@ -34,8 +34,8 @@
 .foco .recadoDia svg{flex:none;color:var(--suave)}
 /* the four sections live under the sheet; inside a workout they go away */
 .foco .papel.comDoca{margin-bottom:72px}
-.foco .doca{position:absolute;z-index:3;left:8px;right:8px;bottom:0;height:68px;display:flex;transition:transform .5s var(--mola),visibility 0s}
-.foco .doca.fora{transform:translateY(72px);visibility:hidden;transition:transform .32s cubic-bezier(.4,0,.9,.6),visibility 0s .32s}
+.foco .doca{position:absolute;z-index:3;left:14px;right:14px;bottom:10px;height:64px;padding:0 6px;border-radius:32px;background:var(--branco);box-shadow:var(--ar);display:flex;transition:transform .5s var(--mola),visibility 0s}
+.foco .doca.fora{transform:translateY(90px);visibility:hidden;transition:transform .32s cubic-bezier(.4,0,.9,.6),visibility 0s .32s}
 .foco .aba{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding-bottom:8px!important;font-size:12.5px!important;font-weight:500!important;color:var(--suave)!important}
 .foco .aba.aqui{position:static;color:var(--tinta)!important;font-weight:600!important}.foco .aba.aqui::after{display:none}
 .foco .ic{width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
@@ -80,7 +80,7 @@
 .foco .cartaoC .assina{position:absolute;left:0;right:0;bottom:6.5cqw;display:flex;align-items:center;justify-content:center;gap:2cqw;font-size:4.6cqw;font-weight:500;color:var(--t)}.foco .cartaoC .marca{width:6.6cqw;height:5cqw;margin:0;background:var(--t)}
 .foco .numeros .nomeC,.foco .resumo .nomeC{font-size:10.5cqw;font-weight:600;letter-spacing:-.025em;line-height:1.12}
 .foco .quatro{position:absolute;left:8cqw;right:8cqw;top:46%;transform:translateY(-32%);display:grid;grid-template-columns:1fr 1fr;gap:10cqw 4cqw;text-align:center}.foco .cartaoC .nC{font-size:15cqw;font-weight:600;line-height:1.05;letter-spacing:-.035em;white-space:nowrap}.foco .cartaoC .rC{font-size:5.2cqw;color:var(--s);line-height:1.35}
-.foco .todosC{position:absolute;left:8cqw;right:8cqw;top:38cqw;margin:0;padding:0;list-style:none}.foco .todosC li{display:flex;align-items:baseline;gap:3cqw;padding:2.5cqw 0;font-size:5.5cqw;line-height:1.25}.foco .todosC li span{flex:1 1 0;min-width:0;color:var(--s)}.foco .todosC b{font-weight:600;white-space:nowrap}
+.foco .todosC{position:absolute;left:8cqw;right:8cqw;top:38cqw;margin:0;padding:0;list-style:none}.foco .todosC li{display:flex;align-items:baseline;gap:3cqw;padding:2.5cqw 0;font-size:5.5cqw;line-height:1.25}.foco .todosC li>span{flex:1 1 0;min-width:0;color:var(--s)}.foco .todosC b{font-weight:600;white-space:nowrap}
 .foco .sobeC{position:absolute;left:5%;width:90%;bottom:24cqw;overflow:visible}.foco .evolucao .seloC{color:var(--t);font-weight:500}.foco .evolucao .numC{font-size:25cqw;line-height:1.22;color:var(--l)}
 .foco .chipC{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:86cqw;box-sizing:border-box;display:flex;align-items:center;gap:4cqw;padding:3cqw 7cqw 3cqw 3cqw;border-radius:9cqw;background:#FFF;color:#1B1A17;--l:#B23F0B;--s:#6A645B}.foco .chipC .arte{position:static;border-radius:6.5cqw;background:#F1E8DD}.foco .chipC .seloC{font-size:4.8cqw}.foco .cartaoC .chipC .nC{font-size:8.6cqw;letter-spacing:-.03em}.foco .cartaoC .chipC .rC{font-size:4.5cqw;line-height:1.25;text-wrap:balance}
 .foco .fioC{position:absolute;left:6cqw;right:6cqw;top:50%;transform:translateY(-50%);text-align:center}.foco .fioC .sobeC,.foco .fioC .quatro,.foco .fioC .assina{position:static;transform:none;width:100%}.foco .fioC .nC{font-size:9.4cqw}.foco .fioC .quatro{margin-top:5cqw}.foco .fioC .assina{margin-top:7cqw}.foco .f-limpo .fioC,.foco .f-foto .dentro{filter:drop-shadow(0 .6cqw 2cqw rgba(0,0,0,.38))}
@@ -103,3 +103,55 @@
 .foco .cartaz .links{flex-wrap:nowrap}
 @container foco (max-width:375px){.foco .comFoto.plano .retrato{width:50px;height:50px}.foco .comFoto.plano .nomeL{font-size:17px}.foco .comFoto.plano .vai{padding-right:2px}.foco .tonsC{gap:4px}.foco .tomC{width:42px}.foco .formaC button{padding:0 10px;font-size:14.5px}.foco .cartaz .links .segunda{font-size:15px!important;padding:0 7px!important}}
 @container foco (max-width:340px){.foco .comFoto.plano .retrato{width:48px;height:48px}.foco .comFoto.plano .nomeL{font-size:16.5px}.foco .comFoto.plano .vai{padding-left:6px;padding-right:2px}.foco .comFoto.plano .pip{width:9px;height:9px}.foco .comFoto.plano .subL{white-space:nowrap}.foco .recadoDia{font-size:15px!important}.foco .fechaC,.foco .ajustaC{width:72px}.foco .ajustaC{font-size:15px!important}.foco .qualC,.foco .topoC h1{font-size:16px!important}.foco .qualC{padding:0 4px!important}.foco .cartaz .links .segunda{font-size:15px!important;padding:0 6px!important}.foco .cartaz .principal{font-size:17px!important}.foco .tomC span{width:28px;height:28px}.foco .tomC{width:36px}.foco .formaC button{padding:0 8px;font-size:14px}.foco .tonsC{gap:4px}.foco .duplo{font-size:16px!important}}
+/* ---- Hoje ---- the page of the day. It reads from the top and it scrolls; one sheet floats under it with the button and the sections */
+.foco .pagina{align-items:stretch;padding:6px 0 26px;text-align:left;animation:none}
+.foco .miolo.hj{--pe:142px;margin-top:0;margin-bottom:calc(0px - var(--pe));padding-bottom:var(--pe);--fim:linear-gradient(#000 0,#000 calc(100% - var(--pe) - 22px),transparent calc(100% - var(--pe) + 22px))}.foco .miolo.hj.soAbas{--pe:82px}
+.foco .barraH{position:absolute;z-index:4;left:0;right:0;top:0;height:50px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;background:var(--chao);opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .22s,transform .4s var(--mola)}
+.foco[data-rolou] .barraH{opacity:1;transform:none}.foco .barraH::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;background:linear-gradient(var(--chao),transparent)}
+.foco .capa{display:flex;align-items:center;gap:4px;padding:12px 14px 0 20px}.foco .capaT{flex:1 1 0;min-width:0}
+.foco .capa h1{margin:0;font-size:38px;font-weight:600;line-height:1.05;letter-spacing:-.035em}.foco .capa p{margin:3px 0 0;font-size:16px;line-height:1.35;color:var(--suave)}
+.foco .engre{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--suave)!important}
+.foco .capa .anel{width:60px;height:60px}.foco .capa .anel svg{left:2px;top:2px}.foco .capa .marca{width:30px;height:22px}
+.foco .programa{display:block;width:100%;box-sizing:border-box;padding:20px 20px 10px!important;text-align:left}
+.foco .progL{display:flex;align-items:center;font-size:16px;line-height:1.35}.foco .progL .n{flex:1 1 0;min-width:0;font-weight:600}.foco .progL .p{color:var(--suave)}.foco .progL svg{flex:none;margin:0 -4px 0 3px;color:var(--suave)}
+.foco .mapa{display:flex;justify-content:space-between;margin-top:11px}.foco .semanaH{display:flex;gap:4px}
+.foco .pontoH{position:relative;box-sizing:border-box;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--vago)}
+.foco .folga .pontoH{transform:scale(.72)}.foco .pontoH.ja{animation:enche1 .6s var(--mola) .45s backwards}@keyframes enche1{from{transform:scale(.3)}}
+.foco .pontoH.sim{background:var(--tinta);box-shadow:none}.foco .pontoH.hoje{box-shadow:0 0 0 2.25px var(--laranja);background:conic-gradient(var(--laranja) calc(var(--f)*360deg),transparent 0)}
+.foco .aviso1{display:flex;align-items:flex-start;margin:12px 8px 0;border-radius:28px;background:var(--branco)}.foco .aviso1T{flex:1 1 0;min-width:0;display:flex;flex-direction:column;padding:14px 0 15px 18px!important;text-align:left}.foco .aviso1 .n{font-size:17px;font-weight:600;line-height:1.3}.foco .aviso1 .p{margin-top:2px;font-size:15.5px;line-height:1.35;color:var(--suave)}.foco .fechaR{flex:none;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--suave)!important}
+.foco .diaH{display:flex;align-items:center;gap:10px;min-height:44px;margin:16px 14px 0 20px}.foco .diaH h2{flex:1 1 0;min-width:0;margin:0;font-size:28px;font-weight:600;line-height:1.12;letter-spacing:-.025em;text-wrap:balance}
+.foco .trocar{flex:none;height:44px;padding:0 18px!important;border-radius:22px;background:var(--branco)!important;font-size:16px!important;font-weight:600!important}
+.foco .diaP,.foco .diaV{margin:4px 20px 0;font-size:16.5px;line-height:1.42;color:var(--suave);text-wrap:pretty}.foco .diaV{text-wrap:balance;margin-top:6px;color:var(--tinta);font-weight:500}
+.foco .voltaH{align-self:flex-start;min-height:44px;margin:2px 0 -6px 8px!important;padding:0 12px!important;font-size:16px!important;font-weight:500!important;color:var(--link)!important}
+.foco .selado{flex:none;width:36px;height:36px;border-radius:50%;background:var(--tinta);color:var(--chao);display:flex;align-items:center;justify-content:center}
+.foco .lista.planoH{margin:14px 8px 0;padding:6px;border-radius:34px}
+.foco .linhaH{position:relative;width:100%;display:flex;align-items:center;gap:13px;min-height:86px;padding:6px 12px 6px 6px!important;border-radius:28px;text-align:left}
+.foco .linhaH:active{background:var(--toque)}.foco .linhaH .retrato{width:76px;height:76px;border-radius:22px;background:var(--chao)}
+.foco .quemH{flex:1 1 0;min-width:0;display:flex;flex-direction:column}.foco .quantoH{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.foco .nomeH{font-size:17px;font-weight:600;line-height:1.22;letter-spacing:-.008em;text-wrap:balance}
+.foco .pesoH{display:flex;align-items:baseline;font-size:28px;font-weight:600;line-height:1;letter-spacing:-.035em;white-space:pre}.foco .pesoH .unH{font-size:15px;font-weight:500;letter-spacing:0;color:var(--suave)}
+.foco .vaiH{align-self:center;margin-right:2px;color:var(--laranja)}.foco .vaiH.desce{transform:rotate(180deg)}.foco .vaiH.menos{color:var(--suave)}
+.foco .subH{margin-top:3px;font-size:15px;line-height:1.33;color:var(--suave)}.foco .subH .m,.foco .subH.m{color:var(--link);font-weight:500}
+.foco .repsH{display:flex;gap:5px;margin-top:6px;font-size:15.5px;font-weight:500;line-height:1.3;white-space:nowrap}.foco .repsH .pip{width:13px;height:13px;margin-top:3px;animation:none}
+.foco .peH{display:flex;gap:6px;padding:6px 2px 2px}.foco .peH button,.foco .fimH button{flex:1 1 0;height:46px;border-radius:23px;background:var(--toque);font-size:16px;font-weight:500}
+/* one workout inside the page while it runs */
+.foco .vivo{margin:16px 8px 0;padding:18px 14px 14px;border-radius:34px;background:var(--branco)}.foco .vivo>:not(.voltaV){margin-left:6px!important}.foco .vivo p{margin:0}
+.foco .vivoT{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:600;color:var(--link)}.foco .vivoT .min{margin-left:auto;padding-right:4px;font-weight:400;color:var(--suave)}
+.foco .brasa{width:10px;height:10px;border-radius:50%;background:var(--laranja);animation:brasa 2.4s ease-in-out infinite}@keyframes brasa{50%{opacity:.35}}
+.foco .vivo h2{margin:5px 0 0;font-size:28px;font-weight:600;line-height:1.12;letter-spacing:-.025em}
+.foco .conjunto{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:13px}.foco .grupoS{display:flex;gap:5px}.foco .conjunto .pip{width:14px;height:14px;animation:none}
+.foco .vivoR{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 4px}
+.foco .relogioV{font-size:46px;font-weight:600;line-height:1;letter-spacing:-.04em;white-space:nowrap}.foco .relogioV .unH{font-size:17px;letter-spacing:0;font-weight:500;color:var(--suave)}
+.foco .vozV{font-size:17px;font-weight:600;line-height:1.35}.foco .vozV.so{margin-top:16px!important;font-size:21px}.foco .baseV{font-size:15.5px;line-height:1.35;color:var(--suave)}.foco .voltaV{display:block;border-radius:29px;width:100%;height:58px;margin-top:16px!important;font-size:19px;font-weight:600}
+.foco .mais30{flex:none;width:56px;height:56px;border-radius:50%;background:var(--toque)!important;font-size:17px!important;font-weight:600!important}
+/* after it */
+.foco .trioH{display:flex;margin:20px 20px 2px}.foco .trioH>div{flex:1 1 0;display:flex;flex-direction:column}.foco .trioH>div:nth-child(2){flex-grow:1.35}.foco .trioH .a{font-size:28px;font-weight:600;line-height:1.1;letter-spacing:-.035em;white-space:nowrap}.foco .trioH .b{margin-top:2px;font-size:15.5px;color:var(--suave)}.foco .trioH .ouro .a{color:var(--link)}
+.foco .titH{margin:26px 20px -4px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.foco .setaH{flex:none;color:var(--suave)}.foco .setaH svg{display:block}
+.foco .fimH{display:flex;gap:6px;margin:12px 8px 0}.foco .fimH button{background:var(--branco)}
+.foco .vazioH{display:flex;flex-direction:column;align-items:center;padding:30px 24px 0;text-align:center;--e:.92}.foco .vazioH h2{margin:18px 0 0;font-size:28px;font-weight:600;letter-spacing:-.025em}.foco .vazioH p{margin:6px 0 0;max-width:310px;font-size:17px;line-height:1.42;color:var(--suave);text-wrap:balance}
+.foco .linhaH.pronta .nomeH,.foco .linhaH.pronta .pesoH,.foco .linhaH.some .nomeH,.foco .linhaH.some .pesoH{color:var(--suave)}.foco .linhaH.some .retrato{opacity:.45}.foco .linhaH.aqui .retrato{box-shadow:0 0 0 2.25px var(--branco),0 0 0 4.5px var(--laranja)}
+/* what floats: one button, and under it the four sections. The list passes behind them and fades */
+.foco .papel.doca1{margin:0 14px 82px;padding:0}.foco .papel.doca1::before{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:30px}.foco .papel.doca1 .acao{margin-top:0}.foco .semBotao .acao{display:none}
+.foco .linhaH.aqui::after{display:none}
+@container foco (max-width:350px){.foco .capa h1{font-size:34px}.foco .semanaH{gap:3px}.foco .pontoH{width:7px;height:7px;box-shadow:inset 0 0 0 1.25px var(--vago)}.foco .pontoH.hoje{box-shadow:0 0 0 2px var(--laranja)}.foco .diaH h2,.foco .vivo h2{font-size:25px}.foco .trocar{padding:0 14px!important}.foco .linhaH{gap:10px;padding-right:9px!important}.foco .linhaH .retrato,.foco .linhaH .retrato canvas{width:60px!important;height:60px!important}.foco .linhaH .retrato{border-radius:20px}.foco .nomeH{font-size:16px}.foco .pesoH{font-size:24px}.foco .repsH,.foco .subH{font-size:14.5px}.foco .trioH .a{font-size:24px}.foco .conjunto{gap:8px 12px}.foco .conjunto .pip{width:12px;height:12px}.foco .relogioV{font-size:42px}}

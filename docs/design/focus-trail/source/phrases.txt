@@ -591,6 +591,34 @@ Por que {a} segundos | Why {a} seconds
 Série {a} prevista, {b}, de {c} a {d} reps | Set {a} planned, {b}, {c} to {d} reps
 
 # Hoje
+Hipertrofia, 4 dias | Hypertrophy, 4 days
+Semana {a} de {b}, {c} de {d} treinos. Ver a semana | Week {a} of {b}, {c} of {d} workouts. See the week
+Trocar dia | Change day
+Menos tempo | Less time
+Antes {a} | Last {a}
+× {a} e {b} leves | × {a} and {b} lighter
+{a} e {b} leves | {a} and {b} lighter
+Link copiado. | Link copied.
+{a} por {b} m | {a} for {b} m
+{a} de ajuda × {b} | {a} of assistance × {b}
+Treino atualizado. | Program updated.
+{a} no total | {a} in total
+Agora | Now
+Pulado hoje | Skipped today
+Feito hoje, em {a} minutos | Done today, in {a} minutes
+Feito hoje, em {a} minuto | Done today, in {a} minute
+Em andamento | In progress
+{a} de descanso. | {a} of rest.
+Seu primeiro treino. Eu sugiro as cargas. O que você fizer acerta as próximas. | Your first workout. I suggest the loads. What you do sets the next ones.
+Semana de recuperação. Menos séries, e mais reps sobrando em cada uma. | Recovery week. Fewer sets, and more reps left in each one.
+Três melhoraram e um não avançou. | Three improved and one did not move.
+Comece escolhendo um treino. A partir dele eu planejo cada sessão e cada carga. | Start by choosing a program. From there I plan each session and each load.
+A semana {a} é de recuperação. | Week {a} is for recovery.
+Próximo treino | Next workout
+Dispensar | Dismiss
+Perfil | Profile
+Revisão da semana | Week review
+Mais 30 segundos | 30 more seconds
 Quinta, 12 de março | Thursday, March 12
 Ontem, 12 de março | Yesterday, March 12
 12 de março | March 12
@@ -667,15 +695,10 @@ sábado | Saturday
 domingo | Sunday
 {a}, treino feito | {a}, workout done
 Treinar este hoje | Train this one today
-Treinar outro dia | Train another day
 Mudar a ordem | Change the order
 Seu perfil | Your profile
 O que eu já sei sobre você | What I already know about you
-Seu perfil, O que eu já sei sobre você | Your profile, What I already know about you
-Seu treino | Your program
-Seu treino, {a} | Your program, {a}
 Ajustes | Settings
-O que você quer mudar? | What do you want to change?
 conheço bem | I know it well
 aprendendo | learning
 Conheço bem {a} dos {b} exercícios de hoje. | I know {a} of today's {b} exercises well.

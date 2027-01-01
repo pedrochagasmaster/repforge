@@ -16,6 +16,11 @@ const Hoje = (() => {
     return { d, nua, txt: !d ? '' : nua ? c.tx(e, Math.abs(d)) + (d > 0 ? ' a mais' : ' a menos') : e.ajuda ? c.num(Math.abs(d)) + ' kg de ajuda a ' + (d > 0 ? 'menos' : 'mais') : (d > 0 ? 'sobe ' : 'desce ') + c.num(Math.abs(d)) + ' kg' };
   };
   const carga = (c, e) => { const p = c.prever(e, [], 0); return e.tipo === 'longo' ? e.alvo + ' min' : c.semCarga(e) ? c.tx(e, p.reps) : c.num(p.kg) + ' kg'; };
+  const alvo = (c, e) => {
+    if (e.tipo === 'longo') return { num: String(e.alvo), un: ' min', reps: '' };
+    const P = Array.from({ length: e.n }, (_, i) => c.prever(e, [], i)), nua = c.semCarga(e), m = (q) => c.tx(e, q).split(' '), [a, b = ''] = nua ? m(P[0].reps) : [c.num(P[0].kg), 'kg'], r = P.map((p) => p.reps == null ? (e.faixaR || []).join('–') : e.tipo ? c.med(e, p.reps) : String(p.reps)), un = e.tipo ? ' ' + (m(2)[1] || '') : '';
+    return { num: a, un: b ? ' ' + b : '', reps: !r[0] ? series(e.n) : e.meta ? e.meta + ' no total' : e.pesada ? '× ' + P[0].reps + ' e ' + (e.n - 1) + ' leves' : nua ? series(e.n) : e.n < 5 && new Set(r).size > 1 ? '× ' + r.join(', ') + un : e.n + ' × ' + r[0] + un };
+  };
   const series = (n) => n + (n === 1 ? ' série' : ' séries');
   const perto = (m) => m > 12 ? Math.round(m / 5) * 5 : m;
   /* a past set list in few characters: 102,5 kg × 8, 7, 6 */
@@ -24,6 +29,12 @@ const Hoje = (() => {
     f.forEach((x) => { const g = G[G.length - 1]; if (g && g.kg === x.kg) g.r.push(r(x)); else G.push({ kg: x.kg, r: [r(x)] }); });
     const fim = { tempo: ' s', distancia: ' m' }[e.tipo] || (c.semCarga(e) ? ' reps' : '');
     return G.map((g) => (c.semCarga(e) ? '' : c.num(g.kg) + ' kg × ') + g.r.join(', ')).join(' e ') + fim + un;
+  };
+  /* last time in one short line: the heavy set when the others were lighter, a range when there were many, the load alone when that is all there is */
+  const antes = (c, e) => {
+    const u = e.ultima; if (!u) { const h = e.hist[e.hist.length - 1]; return h == null ? '' : e.tipo === 'longo' ? c.num(h) + ' km' : c.semCarga(e) ? c.tx(e, h) : c.num(h) + ' kg' + (e.ajuda ? ' de ajuda' : ''); }
+    const r = e.pesada ? u.reps.slice(0, 1) : u.reps, a = Math.min(...r), b = Math.max(...r);
+    return r.length > 4 && !c.semCarga(e) ? c.num(u.kg) + ' kg × ' + (a === b ? a : a + '–' + b) : feito(c, e, r.map((x) => ({ kg: u.kg, reps: x, km: u.km })));
   };
   /* how the sets of today stand against the last time and against the best: one word for each exercise */
   const comparado = (c, e, f) => {
@@ -34,5 +45,5 @@ const Hoje = (() => {
     const so = (x) => x.reduce((t, y) => t + y, 0), a = so(f.slice(0, u.reps.length).map((x) => Math.floor(x.reps))), b = so(u.reps.slice(0, f.length)), dk = s * (f[0].kg - u.kg);
     return dk > 0 || !dk && a > b ? { k: 'melhor', t: 'Melhorou', d: dk || a - b, un: dk ? 'kg' : 'rep' } : dk < 0 || a < b ? { k: 'pior', t: 'Abaixo' } : { k: 'igual', t: 'Manteve' };
   };
-  return { junta, maiu, muda, carga, series, perto, feito, comparado };
+  return { junta, maiu, muda, carga, alvo, series, perto, feito, antes, comparado };
 })();

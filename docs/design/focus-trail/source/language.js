@@ -5,7 +5,7 @@ const Idioma = (() => {
   FRASES.forEach(([pt, en]) => { if (!/\{\w\}/.test(pt)) { exato.set(pt, en); return; } const nomes = [], re = esc(pt).replace(/\{(\w)\}/g, (_, n) => { nomes.push(n); return '((?:(?![.?!] [A-ZÀ-Ú0-9]).)+?)'; }); moldes.push([new RegExp('^' + re + '$'), nomes, en, pt.replace(/\{\w\}/g, '').length]); });
   moldes.sort((a, b) => b[3] - a[3]);   /* the most specific sentence wins */
   const numeros = (t) => t.replace(/(\d)\.(\d{3})(?!\d)/g, '$1\u0001$2').replace(/(\d),(\d)/g, '$1.$2').replace(/\u0001/g, ',').replace(/máx/g, 'max');
-  const neutro = (t) => !/[A-Za-zÀ-ú]/.test(t.replace(/\b(kg|lb|km|min|reps?|máx|s|m)\b/g, ''));   /* numbers and units read the same */
+  const neutro = (t) => !/[A-Za-zÀ-ÖØ-öø-ú]/.test(t.replace(/\b(kg|lb|km|min|reps?|máx|s|m)\b/g, ''));   /* numbers and units read the same */
   const lista = (t) => t.replace(/ e ([^,]*)$/, ' and $1');
   const um = (t) => {
     if (exato.has(t)) return exato.get(t); if (neutro(t)) return numeros(t);
@@ -16,7 +16,7 @@ const Idioma = (() => {
   const solto = (t) => { falta.add(t); return numeros(t); }, parte = (t) => um(t) ?? (t.includes(', ') ? t.split(', ').map((x) => um(x) ?? solto(x)).join(', ') : solto(t));
   const en = (t) => {
     if (t === ',') return '.'; const c = t.replace(/\u00a0/g, ' '), s = c.trim(); if (!s) return t; if (visto.has(t)) return visto.get(t);
-    let r = um(s); if (r == null) { const P = s.split(/(?<=[.?!])\s+(?=[A-ZÀ-Ú0-9])/); if (P.length > 1) r = P.map((x) => um(x) ?? (falta.add(x), numeros(x))).join(' '); } if (r == null) { falta.add(s); r = numeros(s); }
+    let r = um(s); if (r == null) { const P = s.split(/(?<=[.?!])\s+(?=[A-ZÀ-Ú0-9])/); if (P.length > 1) r = P.map(parte).join(' '); } if (r == null) r = parte(s);
     r = c.match(/^\s*/)[0] + r.replace(/(\d) (?=(?:lb|kg|km|reps?|m|s|min)\b)/g, '$1\u00a0') + c.match(/\s*$/)[0];   /* a number stays with its unit */ if (visto.size > 4000) visto.clear(); visto.set(t, r); return r;
   };
   const lb = (t) => t.replace(/\bkg\b/g, 'lb').replace(/\b100 quilos\b/, '225 libras');

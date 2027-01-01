@@ -14,7 +14,7 @@ class Camera {
   longe(tela, z, u, refaz, q = this._quadro) {
     const e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W, u), [x, y] = m.q, lado = m.carga ? this.aoLado(e, q.kg, m, refaz, q) : 0; if (lado === null) return false; tela.style.setProperty('--corte', Math.round(Math.min(1, z * 5, (1 - z) * 12) * 30) + 'px');
     return Figura.mostra(tela, r, u, { W: L, H: A, larg: q.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 30, margem: 0.01, pe: 12, chaoFixo: true, menor: 1500, junto: m.carga?.junto, atras: lado ? (c, k, tx, ty) => lado(c, k, tx, ty, z) : null, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.somaFig(e, q.kg) : [], cinto: { placas: [], giro: 0 }, kg: this.quilos(q.kg), refaz,
-      lente: (k, tx, ty, d) => { const F = m.k * d, kz = k * Math.pow(F / k, z), w = Math.abs(F - k) < 1e-6 ? z : (kz - k) / (F - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; } });
+      lente: this.marco(tela, (k, tx, ty, d) => { const F = m.k * d, kz = k * Math.pow(F / k, z), w = Math.abs(F - k) < 1e-6 ? z : (kz - k) / (F - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; }) });
   }
   temLente(e) { return e && !e.corpo2d && !!(Catalogo.receita(e.linha)?.pecas); }
   lente(perto, refaz, parado) {
@@ -26,7 +26,7 @@ class Camera {
     const k = this._lente; if (k.fase === 'perto') { if (!k.troca) poe(0, 1); return true; }
     if (k.fase === 'parada') { if (k.kg !== s.kg || !parado) { k.fase = 'perto'; poe(0, 1); return true; } poe(1, 0); this.longe(tela, 0, Catalogo.pose(s.e.linha), refaz); return false; }   /* without motion: one picture or the other */
     if ((k.kg !== s.kg || !s.chega && !k.pediu) && k.entra == null) k.entra = k.h; k.kg = s.kg;                 /* touched the load: that is what you want to see */
-    poe(1, 0); this.roda(refaz); return false;
+    if (k.de && !k.h) this.parada(tela, this.chaveUm(s.e, s.kg, s.W), () => this.longe(tela, 0, k.de, refaz)); poe(1, 0); this.roda(refaz); return false;
   }
   roda(refaz) {
     if (this._rodando) return; this._rodando = true;
@@ -36,7 +36,7 @@ class Camera {
       k.h += Math.min(90, tt - (antes || tt)); antes = tt;                                                       /* its own clock: a slow phone takes longer, it never skips */
       const agora = k.h, r = Catalogo.receita(s.e.linha), R = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = R[0] + R[1] + R[2] + R[3], h = (agora - k.t0) / 1000, reps = k.pediu ? 2 : 1;
       if (k.entra == null && h > T * (reps - 1) + R[0] + R[1]) k.entra = agora;
-      const sai = k.sai == null ? 0 : 1 - suave((agora - k.sai) / 620), entra = k.entra == null ? 0 : suave((agora - k.entra) / 980), z = Math.max(sai, entra), u = h > 0 && h < T * reps ? Boneco.momento(r, h) : 0;
+      const sai = k.sai == null ? 0 : 1 - suave((agora - k.sai) / 620), entra = k.entra == null ? 0 : suave((agora - k.entra) / 980), z = Math.max(sai, entra), u = h > 0 && h < T * reps ? Boneco.momento(r, h) : k.de ? k.de * (1 - suave(agora / 760)) : 0;
       if (!this.longe(tela, z, u, refaz)) k.h = 0;
       if (entra >= 1) {
         k.fase = 'perto'; k.pediu = false; k.troca = true; this.pinta(); perto.style.opacity = 1; const junta = this.mira(s.e, r, Boneco.pose(r, 0), s.W).junta, some = (ms) => { tela.style.opacity = 0; tela.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in' }); };
