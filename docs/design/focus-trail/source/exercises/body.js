@@ -387,14 +387,14 @@ const Boneco = (() => {
     /* a T-bar lever for a chest on a pad: two arms from an axle behind the feet, joined ahead of the hands, where the plates go */
     garfo(J, r) {
       const q = cubo(r), { c: [f, h] } = q, x = r.braco.x, [by, bz] = q.V9[8], gira = (() => { const g = noArco(r, J, J.L.gr), a = Math.atan2(g[2] - h, dot(g, J.F) - f) - Math.atan2(bz - h, by - f), c = Math.cos(a), s = Math.sin(a); return (X, y, z) => J.W(X, f + (y - f) * c - (z - h) * s, h + (y - f) * s + (z - h) * c); })();
-      const Y = by + 190, Z = bz - 10, d = uni(menos(gira(0, Y, Z), J.W(0, f, h))), m = gira(0, Y, Z), em = (k) => mais(m, d, k);
+      const Y = by + 190, Z = bz - 10, d = uni(menos(gira(0, Y, Z), J.W(0, f, h))), m = gira(0, Y, Z), em = (k) => mais(m, d, k); J.disco = em(392);
       return [cano(J.W(-x - 50, f, h), J.W(x + 50, f, h), 24), ...[1, -1].flatMap((l) => [cano(J.W(l * x, f, h), gira(l * x, Y, Z), 24), ...this.pilar(J, l * (x + 50), f, h)]), cano(gira(-x, Y, Z), gira(x, Y, Z), 24), cano(m, em(330), 24), cano(em(306), em(330), 36), cano(em(330), em(560), 25, 1), disco(em(362), d, 185, 60),
         ...comMao(J, r).flatMap((k) => { const X = dot(k.gr, J.XR), g = k.gr; const H = mais(g, J.XR, k.l * (x - Math.abs(X))), A = J.W(k.l * x, f, h), v = uni(menos(gira(k.l * x, Y, Z), A)), pe = mais(A, v, dot(menos(H, A), v)), haste = cano(H, pe, 20); return Math.abs(dot(k.eixo, J.XR)) > 0.6 ? [haste, cano(mais(g, J.XR, k.l * (x - Math.abs(X))), mais(g, J.XR, -k.l * 68), 17, 1)] : [haste, cano(mais(H, k.eixo, -74), mais(H, k.eixo, 74), 16), cano(mais(g, k.eixo, 74), mais(mais(g, k.eixo, 74), J.XR, k.l * (x - Math.abs(X))), 16), cano(mais(g, k.eixo, -74), mais(mais(g, k.eixo, -74), J.XR, k.l * (x - Math.abs(X))), 16), cano(mais(g, k.eixo, -74), mais(g, k.eixo, 74), 17, 1)]; })];
     },
     landmine(J, r) {
       /* the plate leans on the collar; the sleeve goes on for 415 mm. `mina`: how the hands hold it. Default: by the end of the sleeve */
       const p = J.W(...r.pivo), M = meioMaos(J, r), duas = r.mina === 'T', w = Math.abs(dot(menos(J.L.gr, J.R.gr), J.XR)) / 2;
-      const g = M, v = uni(menos(g, p)), c = r.mina === 'T' ? 60 : -372, em = (k) => mais(g, v, k), R = r.minaR || 185, z = Math.max(perto(g), perto(J.meio) + 6) - 9;
+      const g = M, v = uni(menos(g, p)), c = r.mina === 'T' ? 60 : -372, em = (k) => mais(g, v, k), R = r.minaR || 185, z = Math.max(perto(g), perto(J.meio) + 6) - 9; J.disco = em(c + 62);
       const fim = c + 415, pega = (e) => cano(mais(J[e].gr, J[e].eixo, -70), mais(J[e].gr, J[e].eixo, 70), 17, 1, z + 1);
       return [cano(p, em(c), 15, 1, z - 2), cano(em(c - 24), em(c), 35, 0, z - 1), cano(em(c), em(fim), 25, 1, z - 1), disco(em(c + 32), v, R, 60, z), bloco(mais(p, U, -26), v3(J.XR, 95), v3(J.F, 95), [0, 0, 14], 'ferro', ATRAS), cano(mais(p, J.XR, -48), mais(p, J.XR, 48), 26, 0, ATRAS + 1),
         ...(duas ? [cano(mais(g, J.XR, -w - 70), mais(g, J.XR, w + 70), 17, 1, z), ...(Math.abs(dot(J.L.eixo, J.XR)) < 0.6 ? ['L', 'R'].map(pega) : [])] : [])];
@@ -412,7 +412,7 @@ const Boneco = (() => {
     /* two handles of a loaded lever: the arms of a shrug or squat machine, one along each side */
     manche(J, r) {
       const { c: [fy, h] } = cubo(r), o = J.W(0, 0, 0), s = Math.sign(fy);
-      return comMao(J, r).flatMap((q) => { const g = noArco(r, J, q.gr), x = dot(menos(g, o), J.XR) + q.l * 88, k = mais(g, J.X, q.l * 88), A = J.W(x, fy, h), v = uni(menos(A, k)), f = v3(J.F, s); return [cano(mais(g, f, -70), mais(g, f, 74), 17, 1), cano(mais(g, f, 70), mais(k, f, 70), 16), cano(mais(k, v, -40), A, 25), cano(mais(k, v, 270), mais(mais(k, v, 270), J.X, q.l * 130), 25, 1), disco(mais(mais(k, v, 270), J.X, q.l * 62), J.X, 200, 60), eixo3(A, J.XR, 44, FERRO, 30), ...this.pilar(J, x + q.l * 44, fy, h)]; });
+      return comMao(J, r).flatMap((q) => { const g = noArco(r, J, q.gr), x = dot(menos(g, o), J.XR) + q.l * 88, k = mais(g, J.X, q.l * 88), A = J.W(x, fy, h), v = uni(menos(A, k)), f = v3(J.F, s), di = mais(mais(k, v, 270), J.X, q.l * 62); if (!J.disco || olha(...di)[0] > olha(...J.disco)[0]) J.disco = di; return [cano(mais(g, f, -70), mais(g, f, 74), 17, 1), cano(mais(g, f, 70), mais(k, f, 70), 16), cano(mais(k, v, -40), A, 25), cano(mais(k, v, 270), mais(mais(k, v, 270), J.X, q.l * 130), 25, 1), disco(di, J.X, 200, 60), eixo3(A, J.XR, 44, FERRO, 30), ...this.pilar(J, x + q.l * 44, fy, h)]; });
     },
     /* a spring gripper: two short handles that close */
     alicate(J, r) { return comMao(J, r).flatMap((q) => { const g = q.gr, o = J.k.abre ?? 0, e = mais(g, q.an, 78), z = perto(g) - 4, c = q.eixo; return [cano(mais(mais(g, c, -46), q.an, -6), mais(e, c, -4), 13, 0, z), cano(mais(mais(g, c, 26 + 44 * o), q.an, -6), mais(e, c, 4), 13, 0, z), eixo3(e, J.X, 20, ACO, 8)]; }); },
@@ -499,5 +499,7 @@ almofadaPeito(J, r) { const q = (x, h, n) => mais(mais(mais(J.O, J.S2, h), J.N2,
   /* what stands on the floor and is meant to travel there; all else has to stay put */
   const CORRE = new Set(['assentoGira', 'pedal', 'disquinhos', 'tiraCostas', 'kettle', 'cintoMaquina']);
   const pisa = (r, u) => { const J = pose(r, u); return [...(r.movel || []), ...(r.pecas || []).filter((n) => EQ[n]).map((n) => [n])].filter(([n]) => !CORRE.has(n)).map(([n, a, q]) => { PTS = []; (SALA[n] ? SALA : EQ)[n](q ? { ...J, ...q } : J, r, a ?? { placas: [], kg: 22, cinto: { placas: [] } }); const L = PTS.filter((p) => p[2] < 60); PTS = null; return [n, L]; }); };
-  return { noArco, desenha, pose, pisa, ocupa, biqueira, momento, olha, perto, OSSO };
+  /* where the plates drawn on a lever are, for a camera that goes to them */
+  const anilhasEm = (r, u) => { const J = pose(r, u); pecas(J, r, { placas: [20] }); return J.disco; };
+  return { noArco, anilhasEm, desenha, pose, pisa, ocupa, biqueira, momento, olha, perto, OSSO };
 })();

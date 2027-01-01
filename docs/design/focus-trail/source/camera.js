@@ -1,21 +1,22 @@
-/* An option, not the current screen: the figure leaves the header circle and shares the stage with the load. Methods of the prototype's
+/* One scene, two distances: an exercise opens on the person, and the camera comes in to the load. Methods of the prototype's
    component; draw.js takes the camera in its option `lente`. */
 class Camera {
   /* One scene, two distances. An exercise opens on the person doing it; while the bar goes up the camera comes in, and stops on
      the plates you have to load. Same bar, same plates, same angle: the two pictures meet at the same millimetre. */
-  mira(e, r, J, W) {
-    const [k, ox, oy] = this.largo(e, W), soma = (a, b) => a.map((x, i) => x + b[i]), barra = ['barra', 'smith', 'trap'].some((n) => r.pecas.includes(n));
-    if (e.barra != null && barra && J.barra) return { p: soma(J.barra, [r.curta || r.ondulada ? 330 : 655, 0, 0]), k, em: [ox, oy], junta: true };
-    if (e.halter) { const q = [J.L.gr, J.R.gr].sort((a, b) => Cena.olha(...b)[0] - Cena.olha(...a)[0])[0]; return { p: q, k: 0.6, em: [ox, oy - 62] }; }
-    const t = (r.movel || []).find(([n]) => n === 'torre'); if (t) { const [x, f, h] = t[1]; return { p: J.W(x, f + (f < 0 ? -95 : 95), 620), k: 0.485, em: [ox, oy - 120] }; }
-    return { p: soma(J.P, [0, 0, 120]), k: 0.42, em: [ox, oy - 110] };
+  mira(e, r, J, W, u = 0) {
+    const [k, ox, oy] = this.largo(e, W), soma = (a, b) => a.map((x, i) => x + b[i]), tem = (...L) => L.some((n) => r.pecas.includes(n));
+    if (e.halter) { const q = [J.L.gr, J.R.gr].sort((a, b) => Cena.olha(...b)[0] - Cena.olha(...a)[0])[0]; return { q: Cena.olha(...q), k: 0.6, em: [ox, oy - 62] }; }
+    if (e.barra != null && J.barra && tem('barra', 'smith', 'trap', 'log')) return { q: Cena.olha(...soma(J.barra, [r.curta || r.ondulada ? 330 : 655, 0, 0])), k, em: [ox, oy], junta: !tem('log') };
+    const d = e.barra != null && tem('landmine', 'garfo', 'manche') && Boneco.anilhasEm(r, u); if (d) return { q: Cena.olha(...d), k, em: [ox + 14 * k, oy + 2 * k] };
+    if (tem('placa')) return { q: Cena.olha(...J.L.gr), k, em: [ox, oy] };
+    const v = this.encosta(e, r); return { q: v.onde[0], k, em: [ox, oy], junta: true, carga: v };
   }
   longe(tela, z, u, refaz) {
-    const q = this._quadro, e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W), [x, y] = Cena.olha(...m.p);
-    return Figura.mostra(tela, r, u, { W: L, H: A, larg: q.W - 30, margem: 0.01, pe: 12, chaoFixo: true, menor: 1500, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.somaFig(e, q.kg) : [], cinto: { placas: [], giro: 0 }, kg: this.quilos(q.kg), refaz,
-      lente: (k, tx, ty, d) => { const K = m.k * d, kz = k * Math.pow(K / k, z), w = Math.abs(K - k) < 1e-6 ? z : (kz - k) / (K - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; } });
+    const q = this._quadro, e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W, u), [x, y] = m.q, lado = m.carga ? this.aoLado(e, q.kg, m, refaz) : 0; if (lado === null) return false; tela.style.setProperty('--corte', Math.round(Math.min(1, z * 5, (1 - z) * 12) * 30) + 'px');
+    return Figura.mostra(tela, r, u, { W: L, H: A, larg: q.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 30, margem: 0.01, pe: 12, chaoFixo: true, menor: 1500, junto: m.carga?.junto, atras: lado ? (c, k, tx, ty) => lado(c, k, tx, ty, z) : null, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.somaFig(e, q.kg) : [], cinto: { placas: [], giro: 0 }, kg: this.quilos(q.kg), refaz,
+      lente: (k, tx, ty, d) => { const F = m.k * d, kz = k * Math.pow(F / k, z), w = Math.abs(F - k) < 1e-6 ? z : (kz - k) / (F - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; } });
   }
-  temLente(e) { return this.props.figura === 'camera' && e && !e.corpo2d && !!(Catalogo.receita(e.linha)?.pecas); }
+  temLente(e) { return e && !e.corpo2d && !!(Catalogo.receita(e.linha)?.pecas); }
   lente(perto, refaz, parado) {
     const s = this._quadro, tela = document.querySelector('[data-longe="' + s.cid + '"]'); if (!tela) return true;
     const fixa = this.props.camera, poe = (a, b) => { tela.style.opacity = a; perto.style.opacity = b; };
@@ -23,6 +24,7 @@ class Camera {
     if (fixa !== '' && fixa != null) { const z = +fixa; poe(z < 1 ? 1 : 0, z < 1 ? 0 : 1); if (z < 1) this.longe(tela, z, Catalogo.pose(s.e.linha), refaz); return z >= 1; }
     const c = this._lente; if (!c || c.ex !== s.e.id) this._lente = { ex: s.e.id, kg: s.kg, fase: !parado && s.chega ? 'longe' : 'perto', h: 0, t0: 420, entra: null, sai: null };
     const k = this._lente; if (k.fase === 'perto') { if (!k.troca) poe(0, 1); return true; }
+    if (k.fase === 'parada') { if (k.kg !== s.kg || !parado) { k.fase = 'perto'; poe(0, 1); return true; } poe(1, 0); this.longe(tela, 0, Catalogo.pose(s.e.linha), refaz); return false; }   /* without motion: one picture or the other */
     if ((k.kg !== s.kg || !s.chega && !k.pediu) && k.entra == null) k.entra = k.h; k.kg = s.kg;                 /* touched the load: that is what you want to see */
     poe(1, 0); this.roda(refaz); return false;
   }
@@ -46,7 +48,8 @@ class Camera {
   }
   /* a touch on the load steps back and shows two reps; another touch comes back at once */
   afasta() {
-    const s = this._quadro, k = this._lente; if (!k || this.props.parado || !this.temLente(s.e)) return;
+    const s = this._quadro, k = this._lente; if (!k || !this.temLente(s.e)) return;
+    if (this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches) { k.fase = k.fase === 'parada' ? 'perto' : 'parada'; k.kg = s.kg; this.pinta(); return; }
     if (k.fase !== 'perto') { if (k.entra == null) k.entra = k.h; return; }
     const perto = document.querySelector('[data-cena="' + s.cid + '"]'), tela = document.querySelector('[data-longe="' + s.cid + '"]'); if (!perto || !tela) return;
     Object.assign(k, { fase: 'longe', troca: false, pediu: true, h: 0, t0: 760, entra: null, sai: 120, kg: s.kg });

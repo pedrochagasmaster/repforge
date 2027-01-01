@@ -22,7 +22,8 @@ const Cena = (() => {
 
   /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
   class Barra {
-    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    haste() { return this.torre ? 'torre' : this.w ? 'w' : 'reta'; }                                     /* a machine has an arm for the plates, not a bar */
     nome(p) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? '-laranja' : '-preta'); }
     maos(kg) { return maos(this.lb ? kg * 0.4536 : kg); }
     pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
@@ -61,7 +62,7 @@ const Cena = (() => {
         if (de < MANGA - 40) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(ex - 60, ey - 60, 160, 160); }
         c.restore();
       };
-      c.peca(this.w ? 'w' : 'reta', 0, 0); tira(0);
+      c.peca(this.haste(), 0, 0); tira(0);
       T.forEach((p, i) => {
         const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; c.peca(this.nome(p), x, y);
         const q = T[i + 1]; if (q) this.sombra(c, f, this.R[p.kg], q.x - f, this.R[q.kg]);
@@ -125,7 +126,7 @@ const Cena = (() => {
   const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
   /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
   const mostra = (tela, cena, MAPA, URLS, k, ox, oy, L, A, refaz) => {
-    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => cena.nome(p)))] : cena.tipo === 'pilha' ? ['pino', ...cena.nomes] : cena.P.map((_, i) => i).filter((i) => i >= cena.de && [cena.c.x, cena.q].some((x) => Math.abs(i - x / PASSO) < 2.6)).map((i) => cena.nome(i));
+    const usa = cena.tipo === 'barra' ? [cena.haste(), 'manga', ...new Set(cena.tem.map((p) => cena.nome(p)))] : cena.tipo === 'pilha' ? ['pino', ...cena.nomes] : cena.P.map((_, i) => i).filter((i) => i >= cena.de && [cena.c.x, cena.q].some((x) => Math.abs(i - x / PASSO) < 2.6)).map((i) => cena.nome(i));
     if (cena.tipo === 'rack') cena.P.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
     if (cena.tipo === 'barra') Object.keys(cena.E).forEach((kg) => [false, true].forEach((nova) => { const n = cena.nome({ kg, nova }); carrega(URLS[n], n); }));   // ready before a change needs them
     if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;

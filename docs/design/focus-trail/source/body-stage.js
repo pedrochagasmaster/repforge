@@ -9,7 +9,7 @@ class CorpoNoPalco {
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
   corpo(t, refaz, parado) {
-    const s = this._quadro, e = s.e, W = s.W * 1.32, agora = performance.now(), alvo = e.id + '.' + (s.corpo === 'descansa' ? 'descansa' : 'faz');
+    const s = this._quadro, e = s.e, W = s.W * this.palcoVezes(), agora = performance.now(), alvo = e.id + '.' + (s.corpo === 'descansa' ? 'descansa' : 'faz');
     let c = this._corpo; const novo = !c || c.ex !== e.id;
     if (novo) c = this._corpo = { ex: e.id, pose: alvo, t0: s.corpo === 'faz' && !s.feitas && e.tipo !== 'tempo' && e.tipo !== 'longo' ? agora + 700 : null, giro: 0, vg: 0, kg: s.kg, sombra: s.pesa ? 1 : 0 };
     if (parado) c.sombra = s.pesa ? 1 : 0;
@@ -19,7 +19,7 @@ class CorpoNoPalco {
       const r = Catalogo.receita(q.e.linha), alto = (r.movel || []).filter(([n]) => n === 'fixa' || n === 'argolas'), dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
       if (d >= T) k.t0 = null;
       const corre = q.e.tipo === 'longo', u = corre ? (!parado && conta ? Boneco.momento(r, h) : Catalogo.pose(q.e.linha)) : d >= 0 && d < T ? Boneco.momento(r, d) : 0;
-      return this.boneco(tela, q.e, { W, H: 300, larg: s.W - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, sombra: k.sombra, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+      return this.boneco(tela, q.e, { W, H: 300, larg: s.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, sombra: k.sombra, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
     };
     const roda = () => {
       if (parado || this._roda) return; this._roda = true; let antes = 0;

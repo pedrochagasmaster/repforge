@@ -23,7 +23,7 @@ const carga = (x) => {
   if (/^(pull-up|dip) belt/i.test(a)) return 'k';
   if (/landmine|t-bar/i.test(x.name)) return 'p';
   if (/goblet/i.test(x.name)) return M.includes('Weight') && /roman/i.test(x.name) ? 'f' : 'u';   /* drawn with a dumbbell */
-  if (/^weighted/i.test(x.name) && /^(dumbbell|kettlebell)/i.test(a)) return 'f';                    /* drawn with a plate */
+  if (/^(single leg )?weighted/i.test(x.name) && /^(dumbbell|kettlebell|barbell)/i.test(a)) return 'f';                    /* drawn with a plate */
   if (/^smith/i.test(a)) return 's';
   if (/^ez bar/i.test(a)) return 'w';
   if (/^(barbell|axle|buffalo|cambered|safety|swiss|marrs|strongman log|(open )?trap bar)/i.test(a)) return 'a';

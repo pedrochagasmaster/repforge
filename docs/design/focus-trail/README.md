@@ -75,7 +75,7 @@ see is the load, and loads are few objects.
 | Load | Movements | On the stage |
 | --- | --- | --- |
 | Plates on a bar | 251 | One sleeve, with its plates |
-| Plates on a machine | 164 | The same sleeve |
+| Plates on a machine | 164 | The machine's arm, with its plates |
 | Plates on one end (T-bar, landmine) | 27 | The same sleeve |
 | Weight stack, machines and cables | 277 | The stack and its pin |
 | Dumbbells | 200 | The rack |
@@ -96,6 +96,27 @@ where hands go, and the pictures are in `parts/`.
 - Plates that were not on the bar at the start of the exercise are orange.
 - A stack shows the pin and the numbers on its plates. Real stacks differ, so the numbers are an example.
 - Dumbbells stay on their rack, sized by weight, and the view walks along it.
+
+## One scene, two distances
+
+![The squat far, closer and close, and dumbbells in the hands; a machine and the way to its stack; a leg press far and close](render/22-figure-camera.webp)
+
+The figure used to sit in a circle beside the name. It was small, cut the bar and looked like a profile photo. The circle is
+gone, and the header keeps only the name.
+
+- **An exercise opens on the person doing one rep.** While the weight goes up, the camera comes in and stops on the load. Both
+  pictures use the same plates, angle and projection, so they meet exactly.
+- **The load is always in the scene.** The stack, or the arm with its plates, stands beside the machine, and the camera goes
+  to it. Plate-loaded machines now show a machine arm up close, not a barbell.
+- **Dumbbells dissolve** from the hands to the rack, because the rack is another place.
+- **Nobody waits for it.** Changing the load or pressing a button brings the camera in at once. A tap on the load steps back and
+  shows two reps, and another tap returns. A tap on the name opens the large figure and the history.
+- **With no load the figure is the load,** so it stays and the camera does not move.
+- With reduced motion the screen opens on the load, and a tap switches the two pictures without movement.
+- On a phone 690 px tall or less the stage is half the size, and a third of it at 600 px or less. It used to be hidden there.
+
+`camera=0` to `camera=1` with `parado=1` holds the camera at one distance. All 731 exercises that have both pictures were
+checked at 390 px: the near picture lands on the load, nothing is cut and the person is never too small.
 
 ## The load behaves like a load
 
@@ -125,8 +146,8 @@ can be the current one.
 
 - **"Ver todos" opens the catalog over the workout,** on "Parecidos": the same main muscle, closest gesture first. Search
   always looks at everything. One tap swaps, and "Voltar para Agachamento" undoes it.
-- **The catalog says what to put on the stage.** 437 exercises show a sleeve with plates, 277 a weight stack and 199 the
-  dumbbell rack. In the other 432 the figure takes the stage: 241 have no load, and the rest use a load that only makes
+- **The catalog says what to put on the stage.** 435 exercises show a sleeve or an arm with plates, 277 a weight stack and 199 the
+  dumbbell rack. In the other 434 the figure takes the stage: 241 have no load, and the rest use a load that only makes
   sense in the hands or on the body, such as a kettlebell, a band, a belt or a weighted hold.
 - **A first time never looks empty.** The load starts from the app's own beginner estimate, or from a light default where
   the app has none. The first set says "Faça 10 e sinta quantas sobram.", and the first answer already becomes a prediction.
@@ -346,25 +367,6 @@ the other way.
   sheet says which plates to swap, and the swap happens on the bar. The lighter sets follow the heavy set that was done, not the
   one that was planned. When the heavy one goes up, the lighter ones go with it.
 
-## An open idea: one scene, two distances
-
-![The camera on the squat, far, closer and close; then the figure standing on the progress line, and on the sheet](render/22-figure-camera.webp)
-
-The circle beside the name is the weakest part of the header. It shrinks the figure, cuts the bar and looks like a
-profile photo. Three replacements are drawn; none has replaced it yet.
-
-- **The camera (recommended).** An exercise opens on the person doing one rep. While the bar goes up, the camera comes
-  in and stops on the plates to load. Both pictures use the same bar, plates and angle, so they meet exactly. Changing the
-  load brings the camera in at once. A tap on the load steps back and shows two reps. The header keeps only the name.
-- **On the progress line.** The figure stands free in the header. It is always visible, but still small, and a wide bar
-  takes room from the name.
-- **On the sheet.** The figure stands on the white sheet. It is larger, but competes with the plates.
-
-Dumbbells and stacks dissolve from the hand or the machine to the rack or the stack, because those are two objects.
-Try it with `figura=camera`; `camera=0` to `camera=1` holds the camera at one distance with `parado=1`. Not done:
-with reduced motion the screen opens on the load, but a tap still moves the camera, and the camera was run on a few
-exercises only, not all 1,345.
-
 ## Rest outside this screen
 
 ![The strip over the library, the rest ending there, a question waiting, the lock screen, automatic rest off](render/20-rest-elsewhere.webp)
@@ -453,7 +455,7 @@ rest says what "···" is for and lights the button. There are no balloons and 
 | Repeat the last sets | "Por quê?", then "Fazer igual à última vez" |
 | Trim after fatigue | Offered before the first set; "Estou com pouco tempo" at any time |
 | Setup note, "in place of" | Under the exercise name, before the first set |
-| History, record, exercise note | The small figure in the header |
+| History, record, exercise note | Tap the exercise name |
 | Exercise list, reorder, hidden today | "Treino de hoje" |
 | Workout notes, bodyweight, date | "Notas, peso e data" |
 | Finish, finish early, idle for an hour | "Encerrar o treino", or offered after an hour |
@@ -503,7 +505,7 @@ Not checked: a real phone and a screen reader. The save failure, the second tab,
 notification are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
 first loads on the catalog's exercises, which the app would compute for each person.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the
+`source/` holds the scene, the camera, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the
 strip, the two languages and the two units, the exercise library
 with its mannequin and its two painters, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
 its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
