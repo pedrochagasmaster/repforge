@@ -155,8 +155,10 @@ further than the guide. Adopting them needs the owner's approval and an update t
 
 The owner rated the first figures 6 out of 10, a good sketch. This version replaces the flat silhouette with a mannequin that
 has volume, anatomy and real depth. It is still drawn by code, in the browser, with no 3D library and no picture of a person.
+A later review rated it 8.5 and showed jagged edges, parts that ended in the air and a machine that did not look like one. Each
+figure was then looked at large and in motion, and each fault was corrected in every figure that had it.
 
-![The 1,058 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
+![The 1,059 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
 
 **The body**
 
@@ -179,12 +181,15 @@ has volume, anatomy and real depth. It is still drawn by code, in the browser, w
 
 - **Everything has depth.** Body, bar, bench and machine are painted into one depth buffer, so a hand goes around the bar and a
   plate hangs behind the post without anyone deciding an order. A clean gap separates what passes in front of what.
+- **The phone's graphics chip draws it,** through WebGL2, at the full sharpness of the screen, so edges stay smooth. Where that is
+  missing, `painter.js` draws the same picture without it.
 - **A soft shadow marks the contact with the floor.** There is no other shadow, so the figure still sits well on a flat screen.
 - **Free weights travel as they do in the gym,** out and then in, with the forearm upright under the dumbbell. No joint jumps.
 - **What the hands hold stays out of the body.** A bar rests on the skin instead of sinking into it, a dumbbell passes beside
   the thigh, and a cable goes around the leg. In 219 figures the hands move a few centimeters for that.
 - **Machines are built like machines.** A pad sits on a lever, the lever turns on an axis, and the axis stands on a post. The
-  pad follows the arc that this gives, and the platform of a leg press slides on its rails.
+  pad follows the arc that this gives, and the platform of a leg press slides on its rails. The bar of a Smith machine only goes
+  up and down, and the body adapts to it.
 - **Everything is held by something.** Each cable has two ends, each piece reaches the floor or the body, and each closed hand
   has something in it. A free hand is open.
 
@@ -192,7 +197,7 @@ has volume, anatomy and real depth. It is still drawn by code, in the browser, w
 "Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 70
 characters.
 
-- **124 gestures draw the catalog.** They give 1,058 distinct figures. 495 exercises share theirs with another, usually
+- **124 gestures draw the catalog.** They give 1,059 distinct figures. 493 exercises share theirs with another, usually
   because they differ in the pause, the tempo, the grip or the brand of machine, which a figure does not show.
 - **Furniture is drawn by code and fits the body.** Benches, racks, pulleys and machines are placed from where the hips,
   hands and feet are. A new kind of machine is a short function, not a 3D model.
@@ -202,10 +207,10 @@ characters.
 - `source/exercises/clear.mjs` measures how far a weight goes into the skin during the rep and writes into the table how much
   the hands must move away. It also runs only when the table is built, which takes about one minute.
 
-**On a slow phone** the moving figure uses fewer points and keeps its pace, and the still one is always complete. In a browser
-slowed down four times, the first screen of the library takes 2.1 seconds, a scroll step 23 to 28 milliseconds, and a moving
-figure about 25 to 30 milliseconds per frame for the drawing alone. No real phone has been measured. The mannequin, the
-muscles and the painter add about 167 KB of source before compression.
+**On a slow phone** the moving figure uses fewer points, and the still one is always complete. In a browser slowed down four
+times, on a computer with no graphics chip, the first screen of the library takes about 2.7 seconds, and a moving figure takes
+about 40 milliseconds per frame without WebGL. No real phone has been measured, so the speed on a real graphics chip is not
+known. The mannequin, the muscles and the two painters are 199 KB of source, about 92 KB compressed.
 
 ![The library: everything, a search, an open exercise, and the dark theme](render/17-exercise-browser.webp)
 
@@ -213,21 +218,25 @@ The page is also a proposal for the exercise library: search in either language,
 and a grid that draws only what is on the screen. Tapping an exercise opens its figure in motion. Tapping the figure
 pauses it.
 
-`node source/exercises/check.mjs` draws every figure at several moments of the rep, in about two minutes. All of them pass. It
-fails when:
+**"Parecidos" lists exercises that could replace this one.** It compares the kind of movement first, such as knee extension or
+horizontal press, then whether it works one joint or several, the muscles and the load. The best-known exercises come first, and
+near copies of the same exercise do not fill the list.
+
+`node source/exercises/check.mjs` draws every figure at several moments of the rep. All of them pass. Run it in
+four parts side by side, `check.mjs 0/4` to `3/4`, and it takes about 45 seconds. It fails when:
 
 - a hand or a foot misses its contact, or a joint jumps;
 - the skin goes more than 20 mm through the floor, or more than 50 mm into a bench or a pad, which would give that much;
 - a weight, a bar or a cable goes more than 20 mm into the body;
 - a cable ends in the air, a piece floats, or a closed hand holds nothing (`source/exercises/hold.mjs`);
-- furniture moves by itself, the working muscle never shows, or a picture is missing;
+- furniture or a fixed part moves by itself, the working muscle never shows, or a picture is missing;
 - the body is not in the posture that the name says.
 
 Five figures still go 16 to 18 mm into the floor, inside that tolerance.
 
 **What is only approximate**
 
-- Log, axle, safety, cambered, Buffalo, Marrs and Swiss bars are drawn as a straight bar.
+- Axle, safety, cambered, Buffalo, Marrs and Swiss bars are drawn as a straight bar.
 - Pin and plate versions of a machine have the same drawing, and machines are generic, not a brand's.
 - Muscles are placed by hand from anatomy references. Nobody with training in anatomy has checked them yet.
 - In deep crunches and planks the abdomen faces away from the camera, so little of it shows. The camera angle is the same for
@@ -424,6 +433,6 @@ are drawn, not produced by real ones. Several numbers are examples: the lifter's
 first loads on the catalog's exercises, which the app would compute for each person.
 
 `source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the exercise library
-with its mannequin and painter, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
+with its mannequin and its two painters, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
 its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
 module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
