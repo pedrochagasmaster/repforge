@@ -9,15 +9,15 @@ const Figura = (() => {
   /* colours from the two the page gives: the skin and the working muscle */
   const hex = Pintor.hex, cor = (v) => '#' + v.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
   const tinta = (h, esc) => { const c = hex(h); return [cor([c[0] * 0.82, c[1] * 0.765, c[2] * 0.7]), cor(c), cor(c.map((v) => v + (255 - v) * (esc ? 0.2 : 0.36)))]; }, fogo = (h) => { const c = hex(h); return [cor([c[0] * 0.8, c[1] * 0.66, c[2] * 0.6]), cor(c), cor([c[0] + (255 - c[0]) * 0.55, c[1] + (255 - c[1]) * 0.26, c[2] + (255 - c[2]) * 0.24])]; };
-  const paleta = (o) => { const P = Pintor, e = o.tom === 'escuro', k = (e ? 'e' : 'c') + hex(o.cor) + hex(o.laranja), m = P.material; const pele = m('pele' + k, () => P.fosco(...tinta(o.cor, e))), M = [null, pele, pele, pele];
+  const paleta = (o) => { const P = Pintor, e = o.tom === 'escuro', g = e && !!o.ergue, k = (e ? 'e' : 'c') + hex(o.cor) + hex(o.laranja), m = P.material; const pele = m('pele' + k, () => P.fosco(...tinta(o.cor, e))), M = [null, pele, pele, pele];
     const D = { 4: () => m('aco' + e, () => P.metal(e ? 0.96 : 1)),
-      5: () => m('ferro' + e, () => e ? P.preto('#26221E', '#8B8378', 0.42, 0.4) : P.preto('#1A1714', '#6E675E', 0.42, 0.4)),
-      6: () => m('couro' + e, () => e ? P.preto('#2B2622', '#7F766B', 0.26, 0.6) : P.preto('#211D1A', '#5F5850', 0.26, 0.6)),
+      5: () => m('ferro' + e + g, () => g ? P.preto('#57504A', '#C4BAAD', 0.42, 0.4) : e ? P.preto('#26221E', '#8B8378', 0.42, 0.4) : P.preto('#1A1714', '#6E675E', 0.42, 0.4)),
+      6: () => m('couro' + e + g, () => g ? P.preto('#5E564E', '#BBB0A3', 0.26, 0.6) : e ? P.preto('#2B2622', '#7F766B', 0.26, 0.6) : P.preto('#211D1A', '#5F5850', 0.26, 0.6)),
       7: () => m('bloco' + e, () => e ? P.fosco('#5C5347', '#7D7061', '#A39584') : P.fosco('#A89B89', '#C6BAA9', '#DDD3C5')),
       8: () => m('corda' + e, () => e ? P.fosco('#6F6454', '#9B8F7E', '#C0B5A5') : P.fosco('#5B5145', '#857A6B', '#AFA494')),
       9: () => m('faixa' + e, () => e ? P.fosco('#4E4740', '#6E655B', '#979084') : P.fosco('#241F1B', '#443C35', '#857A6E')),
       10: () => m('fio' + e, () => e ? P.fosco('#6A6358', '#8D8579', '#B9B1A5') : P.fosco('#24201C', '#3A3631', '#6A645C')),
-      11: () => m('borracha' + e, () => e ? P.preto('#1F1B18', '#7A7268', 0.3, 0.5) : P.preto('#161310', '#5A534B', 0.3, 0.5)),
+      11: () => m('borracha' + e + g, () => g ? P.preto('#524B44', '#B3A99D', 0.3, 0.5) : e ? P.preto('#1F1B18', '#7A7268', 0.3, 0.5) : P.preto('#161310', '#5A534B', 0.3, 0.5)),
       12: () => m('bola' + e, () => e ? P.fosco('#5E5446', '#8B7D6B', '#B7A996') : P.fosco('#9F907B', '#C4B6A1', '#E4DACB')),
       13: () => m('madeira' + e, () => P.fosco('#8A6B48', '#B8946A', '#DABF9B')),
       15: () => m('pano' + e, () => e ? P.fosco('#2C2723', '#453E37', '#7A7065') : P.fosco('#1F1B18', '#37312C', '#6A6158')),
