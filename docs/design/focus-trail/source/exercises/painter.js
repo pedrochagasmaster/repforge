@@ -73,7 +73,7 @@ const Pintor = (() => {
 
   /* ---- simple solids */
   const mais = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], uni = (a) => { const t = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / t, a[1] / t, a[2] / t]; }, cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const lados = (r) => Math.max(10, Math.min(56, Math.round(4 * Math.sqrt(r * K) + 6)));
+  const lados = (r) => Math.max(10, Math.min(112, Math.round(5.2 * Math.sqrt(r * K) + 2)));
   const base = (v) => { const h = Math.abs(v[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], a = uni(cruz(h, v)); return [a, cruz(v, a)]; };
   /* solids of one kind share their triangles */
   const FORMAS = new Map(), forma = (k, faz, une) => { let f = FORMAS.get(k); if (!f) { const T = Uint32Array.from(faz()); FORMAS.set(k, f = { T, viz: typeof Placa === 'undefined' ? null : vizinhos(T, T.length, une) }); } return f; };
@@ -86,7 +86,7 @@ const Pintor = (() => {
     malha(P, N, tp.T, m, null, tp.T.length, tp.viz);
   };
   const cilindro = (a, b, r, m, q = Math.min(4, r * 0.3)) => { const v = mais(b, a, -1), t = Math.hypot(...v); if (t < 1e-3) return; q = Math.min(q, t / 2); torno(a, v, [[0, 0], [0, r - q], [q * 0.3, r - q * 0.3], [q, r], [t - q, r], [t - q * 0.3, r - q * 0.3], [t, r - q], [t, 0]], m); };
-  const esfera = (p, r, m) => { const L = []; for (let i = 0; i <= 14; i++) { const t = i / 14 * Math.PI; L.push([-Math.cos(t) * r, Math.sin(t) * r]); } torno(p, [0, 0, 1], L, m); };
+  const esfera = (p, r, m) => { const L = [], n = Math.max(14, lados(r) >> 1); for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; L.push([-Math.cos(t) * r, Math.sin(t) * r]); } torno(p, [0, 0, 1], L, m); };
   /* a round tube along a path */
   const tubo = (L, r, m, fechado = 0) => {
     const n = lados(r), P = [], N = [], q = L.length; let h = null; for (let i = 0; i < q; i++) { const p = L[i], a = L[fechado ? (i + q - 1) % q : Math.max(0, i - 1)], b = L[fechado ? (i + 1) % q : Math.min(q - 1, i + 1)], v = uni(mais(b, a, -1)); if (!h) h = base(v)[0]; h = uni(mais(h, v, -dot(h, v))); const w = cruz(v, h); for (let j = 0; j < n; j++) { const t = j / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), d = [h[0] * c + w[0] * s, h[1] * c + w[1] * s, h[2] * c + w[2] * s]; P.push(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r); N.push(...d); } }
@@ -120,7 +120,7 @@ const Pintor = (() => {
   const fecha = (o) => {
     if (GPU) { if (ni) GR.push({ v0: 0, m: 0, n: ni, i0: 0 }); return Placa.pinta({ w: W, h: H, K, PV, nv, IX, ni, grupos: GR, linhas: LN, LB: (n) => LBUF.length < n ? LBUF = new Float32Array(n * 2) : LBUF, fotos: FT, punhos: PU, raio: RR }, o); }
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W - 1, x1); y1 = Math.min(H - 1, y1); if (x1 < x0) return OUT;
-    const R = o.folga, Ri = Math.min(11, Math.ceil(R + 0.5)), D0 = 16, D1 = 55, corpo = o.corpo;
+    const R = o.folga, Ri = Math.min(11, Math.ceil(R + 0.5)), D0 = 16, D1 = 70, corpo = o.corpo;
     /* where something nearer ends, what is behind steps back by a hair. The hair is thinner where they almost touch */
     if (R > 0) {
       let nq = 0; for (let y = Math.max(1, y0); y <= Math.min(H - 2, y1); y++) for (let i = y * W + Math.max(1, RA[y]), f = y * W + Math.min(W - 2, RB[y]); i <= f; i++) { const m = MA[i]; if (!m) continue; const z = Z[i] - D0, a = i - 1, b = i + 1, d = i - W, e = i + W; if (Z[a] >= z && Z[b] >= z && Z[d] >= z && Z[e] >= z) continue; if (m <= corpo || Z[a] < z && MA[a] && MA[a] <= corpo || Z[b] < z && MA[b] && MA[b] <= corpo || Z[d] < z && MA[d] && MA[d] <= corpo || Z[e] < z && MA[e] && MA[e] <= corpo) if (nq < NC.length) NC[nq++] = i; }
@@ -130,7 +130,9 @@ const Pintor = (() => {
         let n2 = 0; for (let q = 0; q < nq; q++) { const i = NC[q], f = MK[i] === 4; if (!f) NC[n2++] = i; } MK.fill(0, Math.max(0, y0) * W, (Math.min(H - 1, y1) + 1) * W); nq = n2; }
       const DX = [], DY = [], DD = []; for (let dy = -Ri; dy <= Ri; dy++) for (let dx = -Ri; dx <= Ri; dx++) { const d = Math.hypot(dx, dy); if (d < R + 0.5) { DX.push(dx); DY.push(dy); DD.push(d); } } const nd = DX.length;
       for (let q = 0; q < nq; q++) { const i = NC[q], z = Z[i], m = MA[i], c = m <= corpo, m2 = m === 2, x = i % W, y = (i - x) / W, dentro = x >= Ri && x < W - Ri && y >= Ri && y < H - Ri; if (dentro && !(x + y & 1) && R > 2.5) continue;
-        for (let s = 0; s < nd; s++) { const xx = x + DX[s], yy = y + DY[s]; if (!dentro && (xx < 0 || xx >= W || yy < 0 || yy >= H)) continue; const j = yy * W + xx, df = z - Z[j]; if (df < D0) continue; const mj = MA[j]; if (!mj) { if (c && FUNDO) { const v = R + 0.5 - DD[s], k = v >= 1 ? 255 : v * 255; if (k > ER[j]) ER[j] = k; } continue; } if (!(c || mj <= corpo) || m2 && (mj === 2 || df < 60) || mj === 2 && df < 40 || (m2 || mj === 2) && df < 150 && noPunho(x, y)) continue; const v = (df > D1 ? R : R * (0.35 + 0.65 * (df - D0) / (D1 - D0))) + 0.5 - DD[s]; if (v <= 0) continue; const k = v >= 1 ? 255 : v * 255; if (k > ER[j]) ER[j] = k; } }
+        /* where what lies behind is hardly wider than the hair, the hair thins out to nothing */
+        let ax = 0, ay = 0, some = 1; for (let s = 0; s < 4; s++) { const dx = [-1, 1, 0, 0][s], dy = [0, 0, -1, 1][s], j = i + dx + dy * W; if (MA[j] && Z[j] < z - D0) { ax += dx; ay += dy; } } if (ax || ay) { const l = Math.hypot(ax, ay); let n = 0; for (; n < 6; n++) { const e = (0.7 + 0.3 * n) * R / l, xx = Math.round(x + ax * e), yy = Math.round(y + ay * e); if (xx < 0 || xx >= W || yy < 0 || yy >= H || !MA[yy * W + xx]) break; } some = passo(1, 4.4, n); if (some < 0.05) continue; }
+        for (let s = 0; s < nd; s++) { const xx = x + DX[s], yy = y + DY[s]; if (!dentro && (xx < 0 || xx >= W || yy < 0 || yy >= H)) continue; const j = yy * W + xx, df = z - Z[j]; if (df < D0) continue; const mj = MA[j]; if (!mj) { if (c && FUNDO) { const v = R + 0.5 - DD[s], k = v >= 1 ? 255 : v * 255; if (k > ER[j]) ER[j] = k; } continue; } if (!(c || mj <= corpo) || m2 && (mj === 2 || df < 60) || mj === 2 && df < 40 || (m2 || mj === 2) && df < 150 && noPunho(x, y)) continue; const v = some * (df > D1 ? R : R * (df - D0) / (D1 - D0)) + 0.5 - DD[s]; if (v <= 0) continue; const k = v >= 1 ? 255 : v * 255; if (k > ER[j]) ER[j] = k; } }
     }
     const M = o.mats, veste = o.veste, PANO = M[15], tex = o.tex, sul = o.sulcos, TW = o.tw, L = o.laranja, nit = K / 8, forca = o.fundo * K * 127, alt = sul && forca > 0.02;
     /* the height of the skin under every pixel */

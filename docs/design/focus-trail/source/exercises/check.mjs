@@ -61,6 +61,7 @@ figuras.forEach(([familia, escolhas, musculos], i) => {
     { const [d, q, u] = pula(r); if (d > 42) falha('something leaps', i, `${q}, ${Math.round(d)} mm at ${u.toFixed(2)}`); }
     if (!r.pecas?.includes('pinca')) { const d = Math.max(...(r.ciclo ? [0, 0.3, 0.6] : [0, 0.5, 1]).map((u) => Folga.mao(r, u))); if (d > 18) falha('a hand goes into what it holds', i, Math.round(d) + ' mm'); }   /* a plate pinched between the fingers does go in */
     { const D = (r.ciclo ? [0, 0.3, 0.6] : [0, 0.4, 1]).map((u) => Folga.apoio(r, u)), d = Math.max(...D.map((x) => x[0])), e = Math.max(...D.map((x) => x[1])); if (d > 45) falha('the body goes into a cushion', i, Math.round(d) + ' mm'); if (e > 16) falha('the body goes into something hard', i, Math.round(e) + ' mm'); }
+    if (familia !== 'nada') { const d = Math.max(...(r.ciclo ? [0, 0.25, 0.5, 0.75] : [0, 0.25, 0.5, 0.75, 1]).map((u) => Folga.atravessa(r, u))); if (d > 30) falha('a cable, a band or a bar runs through the body', i, Math.round(d) + ' mm'); }   /* the lines of a swimmer are the water */
     { const [d, onde] = (r.ciclo ? [0, 0.3, 0.6] : [0, 0.25, 0.5, 0.75, 1]).map((u) => passa(r, u)).sort((a, b) => b[0] - a[0])[0]; if (d > 8) falha('a weight goes through the furniture', i, `${onde} ${Math.round(d)} mm`); }
     const placas = r.ondulada || r.curta ? [5] : [20, 10], W = 84, H = 84; const tela = Object.assign(quadro(), { isConnected: true }); let laranja = 0; baixo = 0; pedidas.clear(); usadas.clear();
     for (const u of r.ciclo ? [0, 0.25, 0.5, 0.75] : [0, 0.5, 1]) {

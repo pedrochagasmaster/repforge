@@ -70,6 +70,24 @@ export const folga = ({ Boneco, Pintor, Corpo3D }) => {
       for (const [a, w, L, R] of S) { if (!m.aberta && R < 60) continue; const d = men(q, a); let h; if (Array.isArray(w[0])) h = Math.min(...w.map((e, k) => L[k] - Math.abs(dot(d, e)))); else { const t = dot(d, w), t0 = Math.min(L[0][0], L[L.length - 1][0]), t1 = Math.max(L[0][0], L[L.length - 1][0]); h = t <= t0 || t >= t1 ? 0 : Math.min(raio(L, t) - Math.sqrt(Math.max(0, dot(d, d) - t * t)), t - t0, t1 - t); } if (h > pior) pior = h; } } }
     return pior;
   };
+  /* how deep the middle of a cable, a strap, a band or a thin bar runs inside the body, away from the hands that hold it: every 15 mm of it against the nearest skin */
+  const atravessa = (r, u) => {
+    const S = [], antes = {}, monta = Corpo3D.monta, T = 110; let pele, J; const nada = () => {}, fino = (a, b, R) => { if (R < 21) S.push([a, b, R]); }, linha = (L, R) => { for (let k = 1; k < L.length; k++) fino(L[k - 1], L[k], R); };
+    const troca = { malha: nada, punhos: nada, raio: nada, rola: nada, esfera: nada, torno: nada, caixa: nada, cilindro: fino, tubo: linha, cinta: (L, h, al, e) => linha(L, e) };
+    for (const k in troca) { antes[k] = Pintor[k]; Pintor[k] = troca[k]; } Corpo3D.monta = (...a) => pele ||= monta(...a);
+    try { J = Boneco.desenha({ ...r, musculos: [], raio: 0 }, u, { kg: 22, placas: [] }); } finally { Object.assign(Pintor, antes); Corpo3D.monta = monta; }
+    const { P, N } = pele, casa = new Map(), chave = (x, y, z) => (x + 500) * 1e6 + (y + 500) * 1e3 + z + 500; let pior = 0;
+    for (let k = 0; k < P.length; k += 3) { const q = chave(Math.floor(P[k] / T), Math.floor(P[k + 1] / T), Math.floor(P[k + 2] / T)); (casa.get(q) || casa.set(q, []).get(q)).push(k); }
+    for (const [a, b, R] of S) {
+      const v = men(b, a), n = Math.max(1, Math.round(tam(v) / 15));
+      for (let j = 0; j <= n; j++) {
+        const x = a.map((w, k) => w + v[k] * j / n); if ([J.L, J.R].some((e) => tam(men(x, e.gr)) < 120)) continue; const c = x.map((w) => Math.floor(w / T)); let perto = T * T, qual = -1;
+        for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) for (let dz = -1; dz < 2; dz++) for (const k of casa.get(chave(c[0] + dx, c[1] + dy, c[2] + dz)) || []) { const d = (P[k] - x[0]) ** 2 + (P[k + 1] - x[1]) ** 2 + (P[k + 2] - x[2]) ** 2; if (d < perto) { perto = d; qual = k; } }
+        if (qual >= 0) pior = Math.max(pior, -((x[0] - P[qual]) * N[qual] + (x[1] - P[qual + 1]) * N[qual + 1] + (x[2] - P[qual + 2]) * N[qual + 2]));
+      }
+    }
+    return pior;
+  };
   /* the way out is the one the skin gives, or straight out, ahead or up; the shortest that works wins. Never inward, never down */
   const SAIDAS = [(x, f, z) => { const d = Math.hypot(x, f); return z > 0.8 || d < 0.3 ? [0, 0, 1] : [Math.max(0, x) * Math.min(1.5, 1 / d), f * Math.min(1.5, 1 / d), 0]; }, () => [1, 0.15, 0], () => [0, 1, 0], () => [0, 0.3, 1], () => [0, -1, 0]];
   const passos = (r, n) => Array.from({ length: n + 1 }, (_, i) => i / n * (r.ciclo ? 0.9999 : 1)), maximo = (r, n = 16) => Math.max(...passos(r, n).map((u) => fundo(r, u)[0]));
@@ -87,5 +105,5 @@ export const folga = ({ Boneco, Pintor, Corpo3D }) => {
     });
     tenta.sort((a, b) => Math.max(0, a[0] - 9) * 6 + a[1] - Math.max(0, b[0] - 9) * 6 - b[1]); r.livre = tenta[0][2]; return tenta[0];
   };
-  return { segura, fundo, maximo, afasta, apoio, mao };
+  return { segura, fundo, maximo, afasta, apoio, mao, atravessa };
 };

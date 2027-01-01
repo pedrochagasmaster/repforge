@@ -4,11 +4,13 @@
    Returns the longest move within one of those small steps, in millimetres, what moved, and when. */
 const N = 14, LONGE = 70, PERTO = 20, ROLA = ['escalada', 'escada'];   /* the rungs and the steps of a climber come round again */
 const entre = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/* halfway along, by length: how many points a line has may change */
+const metade = (L) => { let t = 0; for (let k = 1; k < L.length; k++) t += entre(L[k - 1], L[k]); t /= 2; for (let k = 1; k < L.length; k++) { const d = entre(L[k - 1], L[k]); if (t <= d) return L[k].map((x, i) => L[k - 1][i] + (x - L[k - 1][i]) * (d ? t / d : 0)); t -= d; } return L[L.length - 1]; };
 const par = (a, b) => { let d = 0, v = 0; for (let k = 1; k < a.length; k++) { d = Math.max(d, entre(a[k], b[k])); v = Math.max(v, entre(a[k], b[a.length - k])); } return 'dmp'.includes(a[0]) ? d : Math.min(d, v); };
 
 export const salta = ({ Boneco, Pintor, Corpo3D }) => {
   const cena = (r, u) => {
-    const S = [], guarda = {}, monta = Corpo3D.monta, leve = { malha() {}, punhos() {}, raio() {}, rola() {}, cilindro(a, b) { S.push(['c', a, b]); }, tubo(L) { S.push(['t', L[0], L[L.length >> 1], L[L.length - 1]]); }, esfera(p) { S.push(['e', p]); }, torno(p, v) { const t = Math.hypot(...v); S.push(['d', p, p.map((x, k) => x + v[k] / t * 100)]); }, caixa(c) { S.push(['b', c]); } };
+    const S = [], guarda = {}, monta = Corpo3D.monta, leve = { malha() {}, punhos() {}, raio() {}, rola() {}, cilindro(a, b) { S.push(['c', a, b]); }, tubo(L) { S.push(['t', L[0], metade(L), L[L.length - 1]]); }, esfera(p) { S.push(['e', p]); }, torno(p, v) { const t = Math.hypot(...v); S.push(['d', p, p.map((x, k) => x + v[k] / t * 100)]); }, caixa(c) { S.push(['b', c]); } };
     for (const k in leve) { guarda[k] = Pintor[k]; Pintor[k] = leve[k]; }
     Corpo3D.monta = (...a) => { const q = monta(...a); q.maos.forEach((m) => S.push(['m', m.o, ...[m.x, m.y, m.z].map((v) => m.o.map((x, k) => x + v[k] * 90))])); for (let i = 0; i < q.P.length; i += 111) S.push(['p', [q.P[i], q.P[i + 1], q.P[i + 2]]]); return q; };
     try { Boneco.desenha({ ...r, musculos: [], raio: 0 }, u, { kg: 22, placas: [20] }); } finally { Object.assign(Pintor, guarda); Corpo3D.monta = monta; }
