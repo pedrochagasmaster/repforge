@@ -143,6 +143,14 @@ class QuandoMuda {
       g.addEventListener('pointerup', larga); g.addEventListener('pointercancel', larga);
       g.addEventListener('keydown', (ev) => { const d = { ArrowUp: -1, ArrowDown: 1 }[ev.key]; if (!d || !g.dataset.pega) return; ev.preventDefault(); const l = [...g.closest('.linhas').querySelectorAll('.ex')], a = l.findIndex((x) => x.contains(g)), v = l[a + d]?.querySelector('[data-pega]'); if (v?.dataset.pega) { move(a, a + d); v.focus(); } });
     });
+    /* a sheet has a handle: it follows the finger down and leaves, or goes back to its place */
+    document.querySelectorAll('[data-raiz="' + this._id + '"] .folha > .alca').forEach((a) => {
+      if (a._liga) return; a._liga = true; const f = a.parentNode; let y0 = 0, d = 0, t0 = 0, mao = false;
+      a.addEventListener('pointerdown', (ev) => { mao = true; d = 0; y0 = ev.clientY; t0 = performance.now(); try { a.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } f.style.transition = 'none'; });
+      a.addEventListener('pointermove', (ev) => { if (!mao) return; const z = f.getBoundingClientRect().width / f.offsetWidth || 1; d = (ev.clientY - y0) / z; f.style.translate = `0 ${d > 0 ? d : d / 6}px`; });
+      const larga = (ev) => { if (!mao) return; mao = false; if (ev.type === 'pointerup' && (d > 90 || d > 24 && d / (performance.now() - t0) > 0.45)) { this.toque(6); f.previousElementSibling.click(); return; } f.style.transition = 'translate .45s var(--mola)'; f.style.translate = ''; };
+      a.addEventListener('pointerup', larga); a.addEventListener('pointercancel', larga);
+    });
     /* the notes: plain fields, written straight into the session */
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-campo]').forEach((c) => { const s = this.est(), e = this.lista()[s.ex], [de, id] = c.dataset.campo.split('.'); if (document.activeElement !== c) c.value = de === 'ex' ? s.nota[e.id] ?? e.nota ?? '' : de === 'dia' ? s.notaDia || '' : de === 'data' ? s.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : this.num(s.pesoCorpo); if (c._liga) return; c._liga = true; c.addEventListener('input', () => { const t = this.est(), x = this.lista()[t.ex]; this.setState(de === 'ex' ? { nota: { ...t.nota, [x.id]: c.value } } : de === 'dia' ? { notaDia: c.value } : de === 'data' ? { data: c.value } : { pesoCorpo: parseFloat(c.value.replace(',', '.')) || t.pesoCorpo }); }); });
   }
