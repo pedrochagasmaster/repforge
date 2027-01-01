@@ -389,8 +389,8 @@ Pounds are another gym, not a conversion. The bar is 45 lb, plates go from 45 do
 add-on, and dumbbells go by 5 from 5 to 75. Each one has its own model, with its own size, thickness and engraving. The
 predictions use the same strength, rounded to what that gym can load.
 
-Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese, for
-approval. Exercise names come from the catalog. A test opens every situation in English and fails on any text that is not in
+Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese.
+The owner has approved the sentences in both languages. Exercise names come from the catalog. A test opens every situation in English and fails on any text that is not in
 the list.
 
 ## When Taurifer does not know yet
