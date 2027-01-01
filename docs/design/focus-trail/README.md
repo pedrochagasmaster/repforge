@@ -2,14 +2,15 @@
 
 **Date:** 2027-01-01\
 **Status:** Exploration for owner review, not an approved implementation specification. The app's screens are unchanged.\
-**Scope:** The Focus screen, from the first set of an exercise to the end of the session
+**Scope:** A whole workout: Today, the Focus screen, the summary and sharing
 
-Open [the prototype](prototype.html) from a static server at the repository root. Its workouts and calculations are
-examples. It has four workouts: the default, `?treino=corpo` for movements with no load, `?treino=longo` for a warm-up,
-eight sets and a test set, and `?treino=metas` for the two other progressions. `?idioma=en` and `?unidade=lb` change the
-language and the unit. `?exercicio=` with an English name from the catalog, such as
-`?exercicio=Goblet squat`, opens the workout on that exercise. [The exercises page](exercises.html) shows all 1,345
-exercises, with search and movement. Both load their pictures from `parts/`.
+Open [the prototype](prototype.html) from a static server at the repository root. Add `?inicio=hoje` to start on Today and
+go through a whole workout, up to the summary and the picture to share. Its workouts and calculations are examples. It has
+four workouts: the default, `?treino=corpo` for movements with no load, `?treino=longo` for a warm-up, eight sets and a test
+set, and `?treino=metas` for the two other progressions. `?idioma=en` and `?unidade=lb` change the language and the unit.
+`?exercicio=` with an English name from the catalog, such as `?exercicio=Goblet squat`, opens the workout on that exercise.
+[The exercises page](exercises.html) shows all 1,345 exercises, with search and movement. Both load their pictures from
+`parts/`.
 
 ## The essence
 
@@ -314,6 +315,76 @@ pictures, never a body sliding through the floor.
   than four sets, the header adds "série 5 de 8", and tapping the row opens the full list, where a finished set can be
   corrected.
 
+## Today
+
+![Today, the first workout, a workout in progress, done; an exercise, little time, the week, another day](render/23-today.webp)
+
+Today opens on the next exercise, with the person, the load and one button. The screen answers one question: what will I do now?
+
+- **The sheet says what is different today.** "Agachamento sobe 2,5 kg hoje. Rosca direta entra pela primeira vez." If nothing
+  changes, it says so. The table of targets and its tally are gone, because every row already has its load.
+- **"Começar" is the same scene.** The figure is the one the workout opens on, and the camera comes in from there.
+- **During a workout,** Today shows what is done, the rest still running and the next set. "Mais 30 segundos" works from here,
+  and "Voltar ao treino" goes back to the same second.
+- **Tap an exercise** to see its last time, its record and why that load. Swap, skip and note are on the same sheet, so nothing
+  depends on touching and holding. A skipped exercise stays in the list, and a tap brings it back.
+- **Tap the day** to see the week and the other workouts, each with its exercises, before choosing one.
+- **"···"** asks "O que você quer mudar?" It has another day, little time, the order, the profile, the program and the settings.
+- **The bull's ring** is how well Taurifer knows today's exercises. It opens a short list, and the full profile after it.
+
+What is not about today's workout waits in one line under the title: last week, or sessions to send to a trainer. Only one
+appears at a time, and each opens its own sheet. A trainer's update opens its sheet straight from the link.
+
+## The summary
+
+![A record, more reps, loads kept, a day below; part left for another day, the first workout, bodyweight, one result](render/24-summary.webp)
+
+The session ended twice before: Focus had its own ending, and then a summary followed. Now there is one. The best thing of the
+day is the number, over the exercise that earned it. Below it are the totals and what each exercise does next time.
+
+- **It says what happened, in this order:** a record, an improvement, or how many workouts the week has. A day below the last
+  one is not hidden and not dramatic: "Hoje pesou mais que o previsto. Já ajustei a próxima vez, para você voltar a subir."
+- **Each exercise has one line,** with today's sets, how they compare and the next load. Tap it to correct a set or see its
+  progress.
+- **"Voltar ao treino"** appears when something was left out. Nothing closes until "Concluir".
+- **What Taurifer learned** and **the reminder to save a copy** are one line each, only when they are due.
+
+"Concluir" returns to Today, which already shows the workout as done and what comes next.
+
+## Sharing
+
+![Highlight, progress, numbers, the whole workout; square, over a photo, the line, the sticker with no background](render/25-share.webp)
+
+The picture is ready when the sheet opens. Swipe for the other five. They are the app's six: highlight, progress, numbers,
+whole workout, sticker and line sticker. One tap changes the background, the photo or the shape. "Ajustar" moves and resizes
+the picture over the photo. The load on the card is the one that was on the bar. The sheet says what leaves the phone: "Só
+esta imagem sai do seu celular."
+
+### Where each function of Today and the summary went
+
+| In the app | Here |
+| --- | --- |
+| Prescription table, verdict tally, first time | The list with loads, and the sentence in the sheet |
+| Estimate explanation | "Por que essa carga", on the exercise |
+| Touch and hold, row menu | A tap on the exercise |
+| Choose another day, see the next one | The day's name, or "Fazer outro treino" when done |
+| Live card, resume, rest bar, "+30s" | The same screen during a workout |
+| Recovery week, no program | Their own sentence and, with no program, one button |
+| Last week's card | One line, then "Semana passada" |
+| Trainer: update, sessions to send, code and link | A line for the sessions to send, and a sheet for each |
+| Profile ring and first evidence | The ring around the bull, then a short list |
+| Record, records by lift, since week 1 | The number of the day, and each exercise's line |
+| Sets, load moved or reps, minutes, week | The three totals, and the bar at the top |
+| Every lift, outcome and next target | "Na próxima vez" |
+| First session, maintained, declined | One sentence for each |
+| Finding, first solid lift, test sets | "Aprendi algo sobre você hoje" |
+| Backup due | "Seu histórico fica só neste celular" |
+| See the session | A tap on the exercise, or "Ver a sessão" on Today |
+| Share: six cards, backgrounds, photo, editor, formats | The share sheet |
+
+Progress, History, Program, Settings, the full profile, the block review and the setup of a first program are not redrawn.
+Their buttons say so in the prototype.
+
 ## When something changes
 
 ![What changed, can't do it now, done first, swapped; pain, little time, one more set, today's workout](render/10-something-changed.webp)
@@ -323,7 +394,8 @@ one question, **"O que mudou?"**, and the lifter says what happened. Taurifer an
 
 - **"Não dá para fazer este agora."** The first answer is the next exercise, with this one right after it. Under it are
   three exercises that can replace it, first the ones the lifter knows, each with its figure and its load. "Pular hoje"
-  and "Ver todos", which opens the catalog, come last.
+  and "Ver todos", which opens the catalog, come last. When both exercises are loaded the same way and start from the same
+  load, the new one keeps the load the lifter already uses, as the app does today.
 - **"Algo está doendo."** It records the pain at once and suggests stopping this exercise. The lifter can swap it, go to the
   next one, end the workout or continue. "Não era nada" removes the record.
 - **"Estou com pouco tempo."** Tap how many minutes are left and the sets that do not fit shrink to a point.
@@ -389,9 +461,10 @@ Pounds are another gym, not a conversion. The bar is 45 lb, plates go from 45 do
 add-on, and dumbbells go by 5 from 5 to 75. Each one has its own model, with its own size, thickness and engraving. The
 predictions use the same strength, rounded to what that gym can load.
 
-Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese.
-The owner has approved the sentences in both languages. Exercise names come from the catalog. A test opens every situation in English and fails on any text that is not in
-the list.
+Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese. The
+owner has approved the sentences of the Focus screen in both languages. **Those of Today, the summary and sharing wait for
+approval:** they are the last four parts of that file, from "# Hoje" on. Exercise names come from the catalog. A test opens
+every situation in English and fails on any text that is not in the list.
 
 ## When Taurifer does not know yet
 
@@ -480,9 +553,7 @@ exercises.
 - Change the load and the reps follow: "Com 105 kg, você deve aguentar 7. Pare na 6."
 - Later sets account for the lifter's own fatigue: "Aqui você costuma perder 1 rep por série."
 - On a new exercise it says that it does not know yet, and what the first set will give it.
-- The session ends with what today changed in the next one.
-
-![End of session in light and dark, and a set that went as predicted](render/3-end.webp)
+- [The summary](#the-summary) says what today changed in the next workout.
 
 ## Nothing to learn or remember
 
@@ -500,13 +571,19 @@ exercises.
 
 ## Not covered yet
 
-Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
+Large text still needs drawing in this language, also on Today and the summary. An earlier study,
+[details.html](details.html), has a version of it. On Today, some variants of the trainer's update are not drawn: a shorter
+or longer block, a moved recovery week, an update during a workout, and a whole new program. The same goes for more than 120
+sessions to send, and nothing new to send. They would reuse the sheets drawn here. The notice that the profile now follows
+other exercises is missing too.
+
 Not checked: a real phone and a screen reader. The save failure, the second tab, the unreadable workout and the lock-screen
 notification are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
 first loads on the catalog's exercises, which the app would compute for each person.
 
-`source/` holds the scene, the camera, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the
-strip, the two languages and the two units, the exercise library
-with its mannequin and its two painters, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
-its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
-module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
+`source/` holds Today and the summary (`today.js`, `today-methods.js`, `today.css`), the card to share (`share-card.js`),
+the scene, the camera, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the strip,
+the two languages and the two units, the exercise library with its mannequin and its two painters, and the object models.
+The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds its table after the
+catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python module, NumPy, Pillow and
+a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

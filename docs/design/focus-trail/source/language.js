@@ -9,7 +9,8 @@ const Idioma = (() => {
   const lista = (t) => t.replace(/ e ([^,]*)$/, ' and $1');
   const um = (t) => {
     if (exato.has(t)) return exato.get(t); if (neutro(t)) return numeros(t);
-    for (const [re, nomes, en] of moldes) { const m = re.exec(t); if (!m) continue; const p = {}; nomes.forEach((n, i) => { p[n] = n === 'L' ? lista(m[i + 1].split(/, | e /).map((x) => um(x) ?? solto(x)).reduce((s, x, k, A) => s + (k ? k === A.length - 1 ? ' e ' : ', ' : '') + x, '')) : parte(m[i + 1]); }); return en.replace(/\{(\w)\}/g, (_, n) => p[n]); }
+    for (const [re, nomes, en, peso] of moldes) { const m = peso < 5 && t.includes(', ') ? null : re.exec(t); if (!m) continue;   /* “{a} de {b}” is for two numbers, not for a list */
+      const p = {}; nomes.forEach((n, i) => { p[n] = n === 'L' ? lista(m[i + 1].split(/, | e /).map((x) => um(x) ?? solto(x)).reduce((s, x, k, A) => s + (k ? k === A.length - 1 ? ' e ' : ', ' : '') + x, '')) : parte(m[i + 1]); }); return en.replace(/\{(\w)\}/g, (_, n) => p[n]); }
     return null;
   };
   const solto = (t) => { falta.add(t); return numeros(t); }, parte = (t) => um(t) ?? (t.includes(', ') ? t.split(', ').map((x) => um(x) ?? solto(x)).join(', ') : solto(t));
@@ -20,7 +21,7 @@ const Idioma = (() => {
   };
   const lb = (t) => t.replace(/\bkg\b/g, 'lb').replace(/\b100 quilos\b/, '225 libras');
   /* everything the template shows, and nothing it only uses: classes, sizes, colors, drawings */
-  const mudo = /^(?:.*[cC]lasse|.*[cC]id|.*[iI]d|cor|fundo|linha|futuro|foto|largura|altura|sinal|atraso|guia\w|vao|tam|tx|peso|pega|corta|sim|resto|pipsGap|pipsSeq|troca|kk|w|h|x|y|d|f)$/, medida = /^-?[\d.]+(?:px|ms|em|%|s)$|^(?:var\(|#)/;
+  const mudo = /^(?:.*[cC]lasse|.*[cC]id|.*[iI]d|cor|\w+Cor|ic|qr\w*|\w+Foto|aqui|vez|fundo|linha|futuro|foto|largura|altura|sinal|atraso|guia\w|vao|tam|tx|peso|pega|corta|sim|resto|pipsGap|pipsSeq|troca|kk|w|h|x|y|d|f)$/, medida = /^-?[\d.]+(?:px|ms|em|%|s)$|^(?:var\(|#)/;
   const tudo = (v, diz, k = '') => typeof v === 'string' ? mudo.test(k) || medida.test(v) ? v : diz(v) : Array.isArray(v) ? v.map((x) => tudo(x, diz, k)) : v && typeof v === 'object' && v.constructor === Object && !('cansaco' in v) ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, tudo(x, diz, n)])) : v;
   /* an English name without the words that only say where or with what */
   const curto = (t) => { let a = t.replace(/ with .*| \(.*| on .*/, ''), b; do { b = a; a = a.replace(/^(?:\d+° |Barbell |Dumbbell |EZ bar |Cable |Machine |Machine-assisted |Smith machine |Kettlebell |Standing |Seated |Lying |Kneeling |Bodyweight |Overhand grip |Underhand grip |Neutral grip |Weighted |Incline |Conventional |Bulgarian )(?=\S+)/i, (m) => a.slice(m.length).includes(' ') || /-|curl|press|squat|row|lunge|deadlift|plank/i.test(a.slice(m.length)) ? '' : m); } while (a !== b); return a.charAt(0).toUpperCase() + a.slice(1); };

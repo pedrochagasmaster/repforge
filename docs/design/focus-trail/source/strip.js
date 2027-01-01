@@ -39,7 +39,14 @@ class ForaDoFoco {
     a.onfinish = () => { if (rumo > 0) a.cancel(); fim(); };
   }
   saiFoco() { this.toque(8); this._indo = !this.quieto(); this.sai(); this.setState({ fora: true, folha: null }); }
-  voltaFoco() { const el = document.querySelector('[data-fora="' + this._id + '"]'), fim = () => this.setState({ fora: false }); this.toque(8); if (this.quieto()) fim(); else this.viaja(el, -1, fim); }
+  voltaFoco() { const el = document.querySelector('[data-fora="' + this._id + '"]'), fim = () => this.setState({ fora: false, hoje: false }), vai = () => this.viaja(el, -1, fim); this.toque(8); if (this.quieto()) fim(); else if (this.est().hoje) { this.setState({ hoje: false }); requestAnimationFrame(() => requestAnimationFrame(vai)); } else vai(); }   /* the strip opens into the workout, and not into Hoje */
+  quieto() { return !!this.props.parado || !!globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; }
+  /* what the strip says: the time if it is running, and the next thing to do */
+  faixaFora(s, L, e, p, k, o) {
+    const { numero, desc, antes, conf, fecho, fim, vale, tx, kg, nua, falta } = o, serie = 'Série ' + (k + 1), faz = (nua ? '' : kg(p.kg) + ' × ') + tx(p.reps).replace(nua ? /^$/ : / reps?$/, ''), j = fecho ? this.seguinte(L, s, e.id) : -1;
+    const [a, b] = desc ? [numero, serie + ': ' + faz] : antes && !falta && s.resto != null ? [this.rel(s.resto), 'Aquecimento'] : vale ? [numero, this.curto(e)] : conf ? ['Quantas sobraram?', 'Série ' + (s.conf + 1) + ' de ' + e.n] : fecho ? [j < 0 ? 'Último exercício feito' : this.curto(L[j]), j < 0 ? 'Falta finalizar o treino' : 'Próximo exercício'] : fim ? ['Sessão concluída', 'Falta finalizar'] : antes && k && s.acabou ? ['Hora da série ' + (k + 1), faz] : antes && !falta ? [serie + ' de ' + e.n, faz] : ['Treino em andamento', this.curto(e)];
+    return { ...(j >= 0 ? { e: L[j], kg: this.estado(L[j], s.feitos[L[j].id] || []).kg } : {}), grande: desc || vale || antes && s.resto != null && !falta, a, b, conta: s.resto != null && (desc || antes), anda: (Math.max(0, 1 - (s.resto || 0) / Math.max(1, s.total)) * 100).toFixed(2) + '%' };
+  }
   quieto() { return !!this.props.parado || !!globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; }
   /* what the strip says: the time if it is running, and the next thing to do */
   faixaFora(s, L, e, p, k, o) {

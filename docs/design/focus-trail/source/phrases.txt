@@ -309,7 +309,6 @@ Finalizar | Finish
 Sessão concluída | Workout complete
 Ontem, {a} exercícios, {b} séries | Yesterday, {a} exercises, {b} sets
 {a} exercícios, {b} séries | {a} exercises, {b} sets
-O que hoje mudou na próxima sessão | What today changed for next time
 sobe {a} | up {a}
 desce {a} | down {a}
 mantém | same
@@ -319,7 +318,6 @@ você escolhe a carga | you choose the load
 {a} de ajuda a menos | {a} less assistance
 {a} de ajuda a mais | {a} more assistance
 Ficou para outro dia: {L}. | Left for another day: {L}.
-Aqui abre o resumo. O protótipo recomeçou. | The summary opens here. The prototype started over.
 # sheets
 O que mudou? | What changed?
 Não dá para fazer este agora | I can't do this one now
@@ -462,7 +460,6 @@ Agenda mudou | Schedule changed
 Outro | Other
 Trazer de volta | Bring it back
 Motivo, se quiser dizer | Reason, if you want to say
-Aqui volta para Hoje. O protótipo recomeçou. | Today opens here. The prototype started over.
 Treino em andamento | Workout in progress
 Guardado neste celular | Saved on this phone
 Este treino é do seu plano anterior. | This workout is from your previous program.
@@ -592,3 +589,254 @@ Por que {a} × {b} | Why {a} × {b}
 Por que {a} minutos | Why {a} minutes
 Por que {a} segundos | Why {a} seconds
 Série {a} prevista, {b}, de {c} a {d} reps | Set {a} planned, {b}, {c} to {d} reps
+
+# Hoje
+Quinta, 12 de março | Thursday, March 12
+Ontem, 12 de março | Yesterday, March 12
+12 de março | March 12
+Semana {a} de {b} | Week {a} of {b}
+Semana {a} de {b}, treino {c} de {d} | Week {a} of {b}, workout {c} of {d}
+Semana {a} de {b}, {c} de {d} treinos | Week {a} of {b}, {c} of {d} workouts
+{a} de {b} treinos da semana | {a} of {b} workouts this week
+Abrir seu perfil | Open your profile
+Ver a semana | See the week
+Trocar o dia | Change the day
+Seções | Sections
+Progresso | Progress
+Histórico | History
+Treino | Program
+Peito e abdômen | Chest and abs
+Pernas e braços | Legs and arms
+Costas e bíceps | Back and biceps
+Corpo inteiro | Full body
+{a} exercícios, cerca de {b} minutos | {a} exercises, about {b} minutes
+{a} exercícios, cerca de {b} minutos. | {a} exercises, about {b} minutes.
+1 exercício, cerca de {b} minutos | 1 exercise, about {b} minutes
+{a} séries, | {a} sets,
+1 série, | 1 set,
+primeira vez | first time
+{a} sobe {b} hoje. | {a} goes up {b} today.
+{a} desce {b} hoje. | {a} goes down {b} today.
+{a} tem {b} a mais hoje. | {a} gets {b} more today.
+{a} e {b} sobem hoje. | {a} and {b} go up today.
+{a} exercícios sobem hoje. | {a} exercises go up today.
+{a} entra pela primeira vez. | {a} is new today.
+{a} exercícios entram pela primeira vez. | {a} exercises are new today.
+O resto repete a última vez. | The rest repeats last time.
+Hoje você firma as mesmas cargas. | Today you hold the same loads.
+Seu primeiro treino. | Your first workout.
+Eu sugiro as cargas. O que você fizer acerta as próximas. | I suggest the loads. What you do sets the next ones.
+Semana de recuperação. | Recovery week.
+Menos séries, e mais reps sobrando em cada uma. | Fewer sets, with more reps left in each.
+Nenhum treino ainda | No program yet
+Comece escolhendo um treino. | Start by choosing a program.
+A partir dele eu planejo cada sessão e cada carga. | From it I plan every session and every load.
+Configurar um treino | Set up a program
+Figura sentada | Seated figure
+Por que essa carga | Why this load
+Trocar por outro | Swap for another
+pulado hoje | skipped today
+feito | done
+{a} de {b} séries, {c} minutos | {a} of {b} sets, {c} minutes
+{a} de {b} séries, 1 minuto | {a} of {b} sets, 1 minute
+Falta só finalizar. | You only need to finish.
+Todas as séries estão feitas. | Every set is done.
+Treino feito | Workout done
+Nada mais para hoje. | Nothing else for today.
+O próximo é {a}, com {b} exercícios. | Next is {a}, with {b} exercises.
+Ver a sessão | See the session
+Fazer outro treino | Do another workout
+{a} séries, {b}, 1 recorde | {a} sets, {b}, 1 record
+{a} séries, {b}, {c} recordes | {a} sets, {b}, {c} records
+
+# A semana, o perfil e os avisos
+{a} de {b} treinos nesta semana. O último foi na terça. | {a} of {b} workouts this week. The last was on Tuesday.
+{a} de {b} treinos nesta semana. O último foi hoje. | {a} of {b} workouts this week. The last was today.
+{a}, feito na terça | {a}, done on Tuesday
+feito na terça | done on Tuesday
+feito hoje | done today
+{a}, feito hoje | {a}, done today
+{a}, hoje | {a}, today
+Revisar o bloco | Review the block
+segunda | Monday
+terça | Tuesday
+quarta | Wednesday
+quinta | Thursday
+sexta | Friday
+sábado | Saturday
+domingo | Sunday
+{a}, treino feito | {a}, workout done
+Treinar este hoje | Train this one today
+Treinar outro dia | Train another day
+Mudar a ordem | Change the order
+Seu perfil | Your profile
+O que eu já sei sobre você | What I already know about you
+Seu perfil, O que eu já sei sobre você | Your profile, What I already know about you
+Seu treino | Your program
+Seu treino, {a} | Your program, {a}
+Ajustes | Settings
+O que você quer mudar? | What do you want to change?
+conheço bem | I know it well
+aprendendo | learning
+Conheço bem {a} dos {b} exercícios de hoje. | I know {a} of today's {b} exercises well.
+Cada série salva me ensina. | Every set you save teaches me.
+Ver o perfil completo | See the full profile
+Semana passada: {a} de {b} treinos | Last week: {a} of {b} workouts
+Semana passada | Last week
+{a} de {b} treinos feitos. | {a} of {b} workouts done.
+Melhoraram | Improved
+Sem avanço | Stalled
+Dor relatada | Pain reported
+agachamento, supino e remada | squat, bench press and row
+desenvolvimento, há três sessões | overhead press, for three sessions
+puxada, trocada por remada | pulldown, swapped for row
+Revisar a semana | Review the week
+Rafael atualizou seu treino | Rafael updated your program
+3 mudanças. Você continua na semana {a} de {b}. | 3 changes. You stay in week {a} of {b}.
+Seu histórico e o treino anterior continuam guardados. | Your history and your previous program stay saved.
+Usar a atualização | Use the update
+Manter o atual | Keep the current one
+Ver tudo | See everything
+novo | new
+{a} para {b} séries | {a} to {b} sets
+de {a} para {b} séries | from {a} to {b} sets
+no lugar de cadeira flexora | instead of seated hamstring curl
+{a} treinos para enviar a Rafael | {a} workouts to send to Rafael
+{a} treinos desde 5 de março. | {a} workouts since March 5.
+Enviar para Rafael | Send to Rafael
+Vai | Goes
+Fica aqui | Stays here
+exercícios, cargas, reps, esforço e notas | exercises, loads, reps, effort and notes
+seu peso, suas respostas e o que veio antes deste treino | your bodyweight, your answers and what came before this program
+Uma cópia criptografada fica guardada por até 7 dias. Quem tiver o link pode abrir. | An encrypted copy is kept for up to 7 days. Anyone with the link can open it.
+Enviar | Send
+Pronto para Rafael | Ready for Rafael
+Mostre este código ou envie o link. Ele funciona por 7 dias, até 19 de março. | Show this code or send the link. It works for 7 days, until March 19.
+Código para ler com a câmera | Code to scan with the camera
+Enviar o link | Send the link
+Copiar o link | Copy the link
+Este link expirou. | This link has expired.
+Links de treino funcionam por 7 dias. Peça um novo a Rafael. | Program links work for 7 days. Ask Rafael for a new one.
+Não consegui abrir o treino de Rafael. | I couldn't open Rafael's program.
+Confira sua conexão. Nada mudou no seu treino. | Check your connection. Nothing changed in your program.
+Este treino precisa de um Taurifer mais novo. | This program needs a newer Taurifer.
+Atualize o aplicativo e abra o link de novo. | Update the app and open the link again.
+Atualizar | Update
+
+# Resumo do fim do treino
+1 treino feito | 1 workout done
+treino feito | workout done
+de {a} treinos nesta semana | of {a} workouts this week
+de {a} treinos | of {a} workouts
+{a} recordes | {a} records
+1 recorde | 1 record
+recorde | record
+recordes | records
+Melhorou | Improved
+Primeira vez | First time
+Nesta semana | This week
+{a} acima do seu melhor. | {a} above your best.
+{a} além do seu melhor. | {a} past your best.
+{a} de ajuda a menos que no seu melhor. | {a} less assistance than your best.
+{a} a mais que na última vez. | {a} more than last time.
+mais {a} desde a semana 1 | up {a} since week 1
+menos {a} de ajuda desde a semana 1 | {a} less assistance since week 1
+desde a semana 1 | since week 1
+1 exercício sobe na próxima vez. | 1 exercise goes up next time.
+{a} exercícios sobem na próxima vez. | {a} exercises go up next time.
+As cargas da próxima vez já estão prontas. | Next time's loads are ready.
+Você manteve suas cargas. | You held your loads.
+Já ajustei a próxima vez, para você voltar a subir. | I adjusted next time so you can go up again.
+Seu primeiro treino está feito. | Your first workout is done.
+Na próxima vez eu já sei por onde começar. | Next time I know where to start.
+no total | in total
+Recorde: {a} | Record: {a}
+Melhorou: {a} | Improved: {a}
+Manteve: {a} | Held: {a}
+Abaixo: {a} | Below: {a}
+sua carga | your load
+próximo treino, {a} exercícios | next workout, {a} exercises
+Concluir | Done
+Compartilhar | Share
+Aprendi algo sobre você hoje | I learned something about you
+O que aprendi hoje | What I learned today
+suas séries agora dizem a carga | your sets now set the load
+Nas próximas vezes eu parto do que você fez, e não de uma estimativa. | From now on I start from what you did, not from an estimate.
+Faltam {a} exercícios para conhecer bem. | {a} exercises left to know well.
+Entendi | Got it
+Ver seu perfil | See your profile
+Seu histórico fica só neste celular | Your history is only on this phone
+Salvar uma cópia? | Save a copy?
+Seu histórico de treino fica salvo só neste celular. Com uma cópia, você traz tudo de volta se trocar ou perder o aparelho. | Your training history is saved only on this phone. With a copy, you get everything back if you change or lose it.
+Salvar uma cópia | Save a copy
+Cópia salva. | Copy saved.
+Seu melhor até hoje. | Your best so far.
+Primeira vez. Da próxima eu já comparo com hoje. | First time. Next time I compare it with today.
+Suas séries de hoje mostram força para subir. | Today's sets show you're strong enough to go up.
+Hoje pesou mais que o previsto. Um passo atrás para voltar a subir. | Today was heavier than predicted. One step back to go up again.
+{a} acima do anterior | {a} above the last one
+Próxima | Next
+Corrigir uma série | Fix a set
+Ver a evolução | See progress
+{a} ainda não foi redesenhado. | {a} hasn't been redesigned yet.
+
+# Compartilhar
+Cartões | Cards
+Destaque | Highlight
+Evolução | Progress
+Números | Numbers
+Resumo | Summary
+Adesivo | Sticker
+Adesivo com linha | Sticker with line
+Fundo | Background
+Fundo claro | Light background
+Fundo escuro | Dark background
+Fundo laranja | Orange background
+Sua foto | Your photo
+Sem fundo | No background
+Formato | Format
+Story | Story
+Quadrado | Square
+Qual exercício? | Which exercise?
+O treino | The workout
+Só esta imagem sai do seu celular. | Only this image leaves your phone.
+Sua foto só monta a imagem. Ela não fica guardada. | Your photo only makes this image. It isn't kept.
+Salvar | Save
+Imagem salva. | Image saved.
+Aqui abre o menu de enviar do celular. | Your phone's share menu opens here.
+Não deu para abrir essa foto. Tente outra. | That photo couldn't be opened. Try another.
+Ajustar | Adjust
+Arraste para mover | Drag to move
+Tamanho | Size
+Clarear a foto | Lighten the photo
+Escurecer a foto | Darken the photo
+Trocar foto | Change photo
+treinos na semana | workouts this week
+{a} de {b} | {a} of {b}
+exercícios | exercises
+km em {a} minutos | km in {a} minutes
+{a}, conheço bem | {a}, I know it well
+{a}, aprendendo | {a}, learning
+{a}, primeira vez | {a}, first time
+{a}, agora | {a}, now
+{a}, suas séries agora dizem a carga | {a}, your sets now set the load
+{a}, no lugar de cadeira flexora | {a}, instead of seated hamstring curl
+Notas, peso e data, {a} | Notes, bodyweight and date, {a}
+costas e bíceps | back and biceps
+peito e abdômen | chest and abs
+pernas e braços | legs and arms
+corpo inteiro | full body
+{a} × {b} e {c} × {d} | {a} × {b} and {c} × {d}
+{a} e {b} × {c} | {a} and {b} × {c}
+{a} km em {b} min | {a} km in {b} min
+{a} a menos | {a} less
+{a} exercícios, cerca de {b} minutos. Dá para trocar depois de encerrar o treino de hoje. | {a} exercises, about {b} minutes. You can switch after ending today's workout.
+{a} para começar | {a} to start
+Ainda estou conhecendo você. Cada série salva me ensina. | I'm still getting to know you. Every set you save teaches me.
+Conheço bem todos os exercícios de hoje. | I know all of today's exercises well.
+Sessão | Session
+lb de ajuda × {b} | lb of assistance × {b}
+kg de ajuda × {b} | kg of assistance × {b}
+Fazer este agora | Do this one now
+Revisão do bloco | Block review
+Nenhum treino nesta semana ainda. | No workouts this week yet.

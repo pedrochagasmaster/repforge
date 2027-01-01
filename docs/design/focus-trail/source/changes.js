@@ -8,7 +8,7 @@ class QuandoMuda {
   /* the ones that can take its place: first those the lifter knows, then the closest in the catalog */
   parecidos(e, n) {
     const tem = new Set(this.plano().map((p) => this.ficha(p.id).linha)), L = (e.parecidos || []).map((id) => this.fichas()[id]).filter((x) => !tem.has(x.linha)); L.forEach((x) => tem.add(x.linha));
-    for (const i of Catalogo.parecidos(e.linha)) { if (L.length >= n) break; if (!tem.has(i)) L.push(this.daLinha(i)); } return L.slice(0, n);
+    for (const i of Catalogo.parecidos(e.linha)) { if (L.length >= n) break; if (!tem.has(i)) L.push(this.herda(this.daLinha(i), e)); } return L.slice(0, n);
   }
   /* the whole catalog, over the workout: a tap there is the swap itself, and the way back stays on the sheet as always */
   livro(el, linha) {
@@ -16,12 +16,16 @@ class QuandoMuda {
     const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); [...raiz.children].forEach((c) => { if (c !== el) c.inert = true; });
     let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = fim; };
     Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.curto(e).toLowerCase(), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
-      escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else this.troca(x.id); }); } });
+      escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else { this.herda(x, e); this.troca(x.id); } }); } });
     if (!quieto) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' }); cx.querySelector('.sai')?.focus({ preventScroll: true });
   }
   curto(e) { return this.ingles ? Idioma.curto(e.nome) : e.nome.replace(/ livre\b| \d+°/g, '').split(/ com | na (?:máquina|polia|barra)| no (?:Smith|landmine|GHD)| pegadas? | em pé| sentad[oa]| unilateral| ajoelhad[oa]/)[0]; }
   muda2(plano, id, volta, { diz, ...m } = {}) {
     const { volta: _, aviso: __, ...antes } = this.est(), L = plano.filter((p) => !p.fora); this.toque(12);
+    if (antes.hoje) {                                                                                       /* seen from Hoje, a change does not move you from where you are */
+      const eu = antes.comecou ? this.lista()[antes.exReal ?? antes.ex]?.id : null; antes.ex = antes.exReal ?? antes.ex; delete antes.exReal; antes.olha = null;
+      if (eu && L.some((p) => p.id === eu)) { id = eu; m = {}; } else if (!antes.comecou) { id = L[0]?.id; m = {}; } m.olha = null;
+    }
     if (m.modo && antes.modo === 'conferir' && !m.feitos) { const x = antes.feitos[this.lista()[antes.ex].id][antes.conf]; if (x.sobra == null) m.feitos = this.muda({ sobra: 'nao-sei' }); } if (m.modo) m = { lado: 0, t0: null, fixo: null, ...m };
     this.passa({ plano, ex: Math.max(0, L.findIndex((p) => p.id === id)), folha: null, ...(m.modo ? { kg: null, conf: null } : {}), digita: null, min: null, volta: { txt: volta, diz, antes: { ...antes, folha: null } }, ...m });
   }
@@ -94,7 +98,7 @@ class QuandoMuda {
       return { ...vazio, titulo: fim ? 'Sessão' : 'O que mudou?', linhas: [...(fim ? [] : [linha('Não dá para fazer este agora', () => this.abre('trocar')), linha('Algo está doendo', () => this.abre('dor', { dor: { ...s.dor, [e.id]: true } })), linha('Estou com pouco tempo', () => this.abre('tempo', { min: null })), linha('Quero mais uma série', () => this.maisUma())]),
         linha('Treino de hoje', () => this.abre('treino'), { classe: 'opcao quieta' + (fim ? '' : ' corte'), sub: feitos + ' de ' + L.length + ' exercícios feitos' }), linha('Notas, peso e data', () => this.abre('notas'), { classe: 'opcao quieta', sub: nota || '' }), ...(fim ? [] : [linha('Encerrar o treino', () => this.abre('encerrar'), { classe: 'opcao quieta' })])] };
     }
-    if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
+    if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] || s.hoje ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
       ...(e.noLugar ? [linha('Voltar para ' + this.curto(this.ficha(e.noLugar)), () => this.troca(e.noLugar), { classe: 'opcao comFoto', foto: foto(this.ficha(e.noLugar)), e: this.ficha(e.noLugar), sub: 'o exercício do seu treino' })] : []),
       ...(prox && !s.dor[e.id] ? [linha(this.curto(prox) + ' primeiro', () => this.depois(), { classe: 'opcao comFoto', foto: foto(prox), e: prox, sub: 'e ' + this.curto(e).toLowerCase() + ' logo depois' })] : []),
       ...(trocas.length ? [separa('Ou trocar por'), ...trocas] : [])], link: ['Pular hoje', () => this.pula(e.id, 'pulado')], link2: ['Ver todos', () => { this.toque(8); this.sai(); this.setState({ folha: null, livro: true }); }] };
@@ -105,19 +109,19 @@ class QuandoMuda {
       return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.curto(x.e).toLowerCase()).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
         linhas: c.L.filter((x) => x.k < x.e.n).map((x) => { const i = x.i; return linha(this.curto(x.e), () => {}, { classe: 'opcao plano' + (c.r[i] || x.k ? '' : ' some'), pips: Array.from({ length: x.e.n }, (_, j) => ({ classe: 'pip ' + (j < x.k ? 'sim' : 'nao') + (j >= x.k + c.r[i] ? ' corta' : '') })) }); }),
         chips: [1, 2, 3, 4, 5, 6].map((v) => ({ rot: String(v * passo), aria: v * passo + ' minutos', classe: 'chip toca so' + (s.min === v * passo ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ min: v * passo }); } })), unidade: 'minutos',
-        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar', { motivo: 'Sem tempo' })] };
+        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: s.hoje && !s.comecou ? null : ['Encerrar agora', () => this.abre('encerrar', { motivo: 'Sem tempo' })] };
     }
     if (s.folha === 'treino') {
-      const P = this.plano(), atual = e.id;
+      const P = this.plano(), parado = s.hoje && !s.comecou, atual = parado ? '' : e.id;
       return { ...vazio, titulo: 'Treino de hoje', linhas: P.map((p) => { const x = { ...this.ficha(p.id), n: p.n }, f = (s.feitos[p.id] || []).length, feito = f >= p.n, aqui = p.id === atual && s.modo !== 'fim', solto = !p.fora && !feito && !aqui;
-        return linha(x.nome, () => aqui ? fecha() : this.vaiPara(p.id), { classe: 'opcao comFoto ex' + (p.fora ? ' some' : '') + (aqui ? ' aqui' : ''), foto: foto(x), e: x, pega: solto ? p.id : '', pegaRot: 'Mover ' + x.nome, sub: p.fora ? 'fora de hoje, toque para voltar' : aqui ? 'agora, série ' + Math.min(f + 1, p.n) + ' de ' + p.n : feito ? (f === 1 ? '1 série feita' : f + ' séries feitas') : (f ? f + ' de ' : '') + p.n + (p.n === 1 ? ' série, ' : ' séries, ') + (x.hist.length || !x.reps ? carga(x) : n(x.kg) + ' kg × ' + x.reps) }); }), link: ['Encerrar o treino', () => this.abre('encerrar')] };
+        return linha(x.nome, () => aqui ? fecha() : parado && !p.fora ? this.abre('figura', { olha: p.id }) : this.vaiPara(p.id), { classe: 'opcao comFoto ex' + (p.fora ? ' some' : '') + (aqui ? ' aqui' : ''), foto: foto(x), e: x, pega: solto ? p.id : '', pegaRot: 'Mover ' + x.nome, sub: p.fora ? 'fora de hoje, toque para voltar' : aqui ? 'agora, série ' + Math.min(f + 1, p.n) + ' de ' + p.n : feito ? (f === 1 ? '1 série feita' : f + ' séries feitas') : (f ? f + ' de ' : '') + p.n + (p.n === 1 ? ' série, ' : ' séries, ') + (x.hist.length || !x.reps ? carga(x) : n(x.kg) + ' kg × ' + x.reps) }); }), link: parado ? null : ['Encerrar o treino', () => this.abre('encerrar')] };
     }
     if (s.folha === 'notas') return { ...vazio, titulo: 'Notas', campos: true, botao: ['Pronto', fecha] };
     if (s.folha === 'encerrar') {
       const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
-      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? (T === 1 ? ' e já conta' : ' e já contam') + ' para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.apaga()] : null };
+      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? (T === 1 ? ' e já conta' : ' e já contam') + ' para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => { this.toque(8); this.passa({ ...this.zera(), hoje: true, comecou: null }); }], link: T ? ['Encerrar sem salvar', () => this.apaga()] : null };
     }
-    return vazio;
+    return this.folhasHoje(s, L, e, { linha, foto, fecha, vazio }) || vazio;
   }
   zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, hora: false, fadiga: false, sei: {}, adj: 0, ritmo: {}, padrao: {}, soHoje: null, motivo: null, antesDe: null, acabou: null, passou: 0, viuMenu: false, livro: false, ontem: false, aba: false, perda: null, pausa: false }; }
   /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
@@ -141,5 +145,11 @@ class QuandoMuda {
     });
     /* the notes: plain fields, written straight into the session */
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-campo]').forEach((c) => { const s = this.est(), e = this.lista()[s.ex], [de, id] = c.dataset.campo.split('.'); if (document.activeElement !== c) c.value = de === 'ex' ? s.nota[e.id] ?? e.nota ?? '' : de === 'dia' ? s.notaDia || '' : de === 'data' ? s.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : this.num(s.pesoCorpo); if (c._liga) return; c._liga = true; c.addEventListener('input', () => { const t = this.est(), x = this.lista()[t.ex]; this.setState(de === 'ex' ? { nota: { ...t.nota, [x.id]: c.value } } : de === 'dia' ? { notaDia: c.value } : de === 'data' ? { data: c.value } : { pesoCorpo: parseFloat(c.value.replace(',', '.')) || t.pesoCorpo }); }); });
+  }
+  /* The app's own rule for a swap: between two exercises that start from the same share of body weight on the same equipment, the load
+     you already use is where the new one starts. Where the table only holds a floor or a guess, nothing is carried. */
+  herda(x, de) {
+    const A = Catalogo.linhas[x.linha], B = Catalogo.linhas[de.linha], kg = de.ultima?.kg ?? de.hist.at(-1), chao = { a: 20, s: 20, p: 10, h: 6, u: 8, m: 20, c: 10 }[A[4][0]];
+    if (kg && x.id === 'x' + x.linha && !x.hist.length && !x.tipo && !de.tipo && 'awsmphuc'.includes(A[4][0]) && A[4] === B[4] && A[5] === B[5] && A[5] !== chao) x.kg = kg; return x;
   }
 }

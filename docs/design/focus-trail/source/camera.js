@@ -11,8 +11,8 @@ class Camera {
     if (tem('placa')) return { q: Cena.olha(...J.L.gr), k, em: [ox, oy] };
     const v = this.encosta(e, r); return { q: v.onde[0], k, em: [ox, oy], junta: true, carga: v };
   }
-  longe(tela, z, u, refaz) {
-    const q = this._quadro, e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W, u), [x, y] = m.q, lado = m.carga ? this.aoLado(e, q.kg, m, refaz) : 0; if (lado === null) return false; tela.style.setProperty('--corte', Math.round(Math.min(1, z * 5, (1 - z) * 12) * 30) + 'px');
+  longe(tela, z, u, refaz, q = this._quadro) {
+    const e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W, u), [x, y] = m.q, lado = m.carga ? this.aoLado(e, q.kg, m, refaz, q) : 0; if (lado === null) return false; tela.style.setProperty('--corte', Math.round(Math.min(1, z * 5, (1 - z) * 12) * 30) + 'px');
     return Figura.mostra(tela, r, u, { W: L, H: A, larg: q.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 30, margem: 0.01, pe: 12, chaoFixo: true, menor: 1500, junto: m.carga?.junto, atras: lado ? (c, k, tx, ty) => lado(c, k, tx, ty, z) : null, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.somaFig(e, q.kg) : [], cinto: { placas: [], giro: 0 }, kg: this.quilos(q.kg), refaz,
       lente: (k, tx, ty, d) => { const F = m.k * d, kz = k * Math.pow(F / k, z), w = Math.abs(F - k) < 1e-6 ? z : (kz - k) / (F - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; } });
   }
