@@ -26,7 +26,7 @@ class QuandoFalta {
     const q = {
       jeito: { voz: 'Os dois lados juntos ou um de cada vez?', opcoes: op([['Juntos', 'dois'], ['Um de cada vez', 'um']], diz) },
       somado: { voz: 'Os ' + n(e.kg) + ' kg da última vez eram em cada mão?', opcoes: op([['Em cada mão', 'cada'], ['Os dois somados', 'soma']], diz) },
-      passo: { voz: 'De quanto em quanto esta pilha sobe?', opcoes: op([['1 kg', 1], ['2,5 kg', 2.5], ['5 kg', 5], ['10 kg', 10]], diz) },
+      passo: { voz: 'De quanto em quanto esta pilha sobe?', opcoes: op(this.lb ? [['2,5 kg', 2.5], ['5 kg', 5], ['10 kg', 10], ['15 kg', 15]] : [['1 kg', 1], ['2,5 kg', 2.5], ['5 kg', 5], ['10 kg', 10]], diz) },
       peso: { voz: 'Quanto você pesa hoje?', botao: ['É isso', () => { this._base.pesoCorpo = s.pesoCorpo; diz(s.pesoCorpo); }] }
     }[e.falta];
     return { ...q, base: e.falta === 'peso' ? 'Aqui o seu corpo faz parte da carga.' : 'Com isso eu consigo prever as suas séries.', pula: () => diz(null) };

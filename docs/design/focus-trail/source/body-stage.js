@@ -1,11 +1,11 @@
 /* The body on the stage, as methods of the prototype's component. It uses the figures and expects this._quadro, this.props and this.est(). */
 class CorpoNoPalco {
   /* No load: the body takes the place of the load on the stage, and its colour. With a belt, the plates are the load again. */
-  noCinto(kg) { let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
+  noCinto(kg) { kg = Math.round(this.quilos(kg) / 1.25) * 1.25; let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
   tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
   boneco(tela, e, o) {
     const r = o.r || Catalogo.receita(e.linha), leva = e.passo && !e.ajuda, esc = this.props.escuro, claro = esc ? '#CDB79F' : '#CBB398', escura = esc ? '#EFE9DF' : '#2B2621', tinta = o.sombra ? this.tom(claro, escura, o.sombra) : leva ? (esc ? '#CDB79F' : '#CBB398') : esc ? '#EFE9DF' : '#2B2621', fogo = esc ? '#F2703B' : '#E04E14';
-    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.soma(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, kg: e.kg, ...o, r: undefined });
+    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.somaFig(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, ...o, kg: this.quilos(o.kg ?? e.kg), r: undefined });
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
   corpo(t, refaz, parado) {

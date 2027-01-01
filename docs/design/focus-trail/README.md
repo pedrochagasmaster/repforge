@@ -1,12 +1,13 @@
 # Focus: every set is a prediction about you
 
-**Date:** 2026-12-31\
+**Date:** 2027-01-01\
 **Status:** Exploration for owner review, not an approved implementation specification. The app's screens are unchanged.\
 **Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
-Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
-workouts and calculations are examples. It has three workouts: the default, `?treino=corpo` for movements with no load
-and `?treino=longo` for a warm-up, eight sets and a test set. `?exercicio=` with an English name from the catalog, such as
+Open [the prototype](prototype.html) from a static server at the repository root. Its workouts and calculations are
+examples. It has four workouts: the default, `?treino=corpo` for movements with no load, `?treino=longo` for a warm-up,
+eight sets and a test set, and `?treino=metas` for the two other progressions. `?idioma=en` and `?unidade=lb` change the
+language and the unit. `?exercicio=` with an English name from the catalog, such as
 `?exercicio=Goblet squat`, opens the workout on that exercise. [The exercises page](exercises.html) shows all 1,345
 exercises, with search and movement. Both load their pictures from `parts/`.
 
@@ -333,6 +334,44 @@ The other functions have no button of their own until the moment they make sense
 Changing exercise slides the whole floor, so one load leaves as the other arrives and they never cross. Going back slides
 the other way.
 
+## The two other progressions
+
+![A rep total before, during and after; a heavy set, the lighter ones, and how both move up](render/19-progressions.webp)
+
+- **Rep total.** "São 30 reps no total. Comece com 10." The dots become a grid of 30, ten to a row, and fill as the sets are
+  done, so what is left is visible. After each set the sheet says it: "Faltam 19. Agora faça 10." If a set comes up short,
+  another one appears, and the exercise ends when the grid is full. The load goes up when the total came within
+  the planned sets with reps to spare, and stays otherwise.
+- **One heavy set, then lighter ones.** "Esta é a pesada. As outras três são mais leves." During the rest that follows, the
+  sheet says which plates to swap, and the swap happens on the bar. The lighter sets follow the heavy set that was done, not the
+  one that was planned. When the heavy one goes up, the lighter ones go with it.
+
+## Rest outside this screen
+
+![The strip over the library, the rest ending there, a question waiting, the lock screen, automatic rest off](render/20-rest-elsewhere.webp)
+
+Leaving the Focus screen turns it into a strip at the bottom of the screen that comes next, and the load travels to it. The
+strip has the load, the time, the next set and "+30", with the same ruler along its edge. Tapping it brings the load back to the
+stage. It also says when it is time for the set, when an answer is missing and when the exercise is done.
+
+- **Screen locked or another app in front.** The clock catches up on return. At zero there is a short two-tone sound and one
+  notification, "Hora da série 2", with the load, the reps and the plates. The prototype plays the sound and draws the
+  notification; it does not send one.
+- **Automatic rest off.** The next set appears right after the answer, with what the last one changed. "Descansar 2:00"
+  starts a rest for that set only.
+
+## Pounds and English
+
+![The same screens in English and in pounds](render/21-english-and-pounds.webp)
+
+Pounds are another gym, not a conversion. The bar is 45 lb, plates go from 45 down to 2.5, stacks go by 10 with a 5 lb
+add-on, and dumbbells go by 5 from 5 to 75. Each one has its own model, with its own size, thickness and engraving. The
+predictions use the same strength, rounded to what that gym can load.
+
+Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese, for
+approval. Exercise names come from the catalog. A test opens every situation in English and fails on any text that is not in
+the list.
+
 ## When Taurifer does not know yet
 
 ![Both sides or one, the answer, bodyweight, the step of a stack; a manual load, old sets, a plan that does not fit, a recovery week](render/13-asks-what-is-missing.webp)
@@ -383,6 +422,12 @@ rest says what "···" is for and lights the button. There are no balloons and 
 | Correct a set | "Corrigir série 1", or the list of sets |
 | Partial reps, slow last rep, mark a warm-up | A link that appears at that moment |
 | Rest, ±30 s, pause, end | The ruler, its number, and starting the next set |
+| Rest after leaving the screen | The strip, with the same time and load |
+| End-of-rest sound and notification | The same, with the plates in the text |
+| Automatic rest off | The next set at once, with "Descansar 2:00" |
+| Progression by rep total | The grid of reps, in as many sets as it takes |
+| Heavy set and back-off sets | One sentence, and the plates to swap during the rest |
+| Kilos or pounds | The plates, stack and dumbbells of that gym |
 | Warm-up steps, skip warm-up, test set | The same screen, one step at a time |
 | Swap, restore the original, skip, pain | "O que mudou?" and the way back |
 | Add a set | "Quero mais uma série" |
@@ -435,11 +480,12 @@ exercises.
 ## Not covered yet
 
 Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
-Not checked: a real phone, a screen reader and English text. The save failure, the second tab and the unreadable workout
-are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
+Not checked: a real phone and a screen reader. The save failure, the second tab, the unreadable workout and the lock-screen
+notification are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
 first loads on the catalog's exercises, which the app would compute for each person.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the exercise library
+`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the
+strip, the two languages and the two units, the exercise library
 with its mannequin and its two painters, and the object models. The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds
 its table after the catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python
 module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

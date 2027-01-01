@@ -5,6 +5,8 @@ const Cena = (() => {
   const PSI = 46 * Math.PI / 180, PIT = 9 * Math.PI / 180, sp = Math.sin(PSI), cp = Math.cos(PSI), st = Math.sin(PIT), ct = Math.cos(PIT);
   const olha = (x, y, z) => [x * cp + y * sp, x * sp * st - y * cp * st - z * ct];                       /* mm in the room to mm on the screen */
   const ESP = { 25: 46, 20: 38, 15: 34, 10: 29, 5: 23, 2.5: 18, 1.25: 14 }, RAIO = { 25: 225, 20: 225, 15: 200, 10: 167.5, 5: 120, 2.5: 95, 1.25: 79 };
+  /* the same things in pounds */
+  const LB = { ESP: { 45: 40, 35: 36, 25: 31, 10: 25, 5: 19, 2.5: 15 }, RAIO: { 45: 225, 35: 187.5, 25: 150, 10: 114, 5: 95, 2.5: 80 }, PESOS: Array.from({ length: 15 }, (_, i) => 5 * (i + 1)) };
   const MANGA = 415, FURO = 25;                                                                         /* sleeve: length and radius */
   const ROT = -22 * Math.PI / 180, eixo = [Math.cos(ROT), Math.sin(ROT)], lado = [-Math.sin(ROT), Math.cos(ROT)], PLACA = 27, PLACAS = 12, FACE = 46, LIVRE = 84, FORA = 104, GAVETA = 82;
   const PESOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32], PASSO = 620;
@@ -20,34 +22,36 @@ const Cena = (() => {
 
   /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
   class Barra {
-    constructor(o) { this.tipo = 'barra'; this.w = !!o.ondulada; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    nome(p) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? '-laranja' : '-preta'); }
+    maos(kg) { return maos(this.lb ? kg * 0.4536 : kg); }
     pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
-    fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += ESP[kg]; return p; }); }
+    fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += this.E[kg]; return p; }); }
     quer(L) { this.alvo = L.slice(); }
     passo(dt) {
       const T = this.tem, A = this.alvo; let ok = 0; while (ok < T.length && ok < A.length && T[ok].kg === A[ok]) ok++;
       const obra = T.length - ok + A.length - ok, h = dt * (1 + 0.22 * Math.max(0, Math.min(5, obra - 2))); let ev = 0, assento = 0;
       if (T.length === ok && ok < A.length) {
-        const kg = A[ok], u = T[ok - 1], x0 = this.entrada + RAIO[kg];
-        if (!u || u.x + ESP[u.kg] + 60 < x0) { T.push({ kg, nova: this.pinta(kg, A.slice(0, ok + 1).filter((p) => p === kg).length), x: x0, v: 0 }); ok++; }
+        const kg = A[ok], u = T[ok - 1], x0 = this.entrada + this.R[kg];
+        if (!u || u.x + this.E[u.kg] + 60 < x0) { T.push({ kg, nova: this.pinta(kg, A.slice(0, ok + 1).filter((p) => p === kg).length), x: x0, v: 0 }); ok++; }
       }
-      const seat = []; T.forEach((p) => { seat.push(assento); assento += ESP[p.kg]; });
+      const seat = []; T.forEach((p) => { seat.push(assento); assento += this.E[p.kg]; });
       for (let i = T.length - 1; i >= 0; i--) {                                                       /* the outermost first: it opens the way */
-        const p = T[i], m = maos(p.kg), prox = T[i + 1];
+        const p = T[i], m = this.maos(p.kg), prox = T[i + 1];
         if (i < ok) continue;
-        if (!prox || prox.x - p.x > ESP[p.kg] + 40 || p.v !== 0) empurra(p, this.entrada + RAIO[p.kg] + 400, m.acel, m.vmax, m.vmax, h);
-        if (prox && p.x + ESP[p.kg] > prox.x) { p.x = prox.x - ESP[p.kg]; p.v = Math.min(p.v, prox.v); }
+        if (!prox || prox.x - p.x > this.E[p.kg] + 40 || p.v !== 0) empurra(p, this.entrada + this.R[p.kg] + 400, m.acel, m.vmax, m.vmax, h);
+        if (prox && p.x + this.E[p.kg] > prox.x) { p.x = prox.x - this.E[p.kg]; p.v = Math.min(p.v, prox.v); }
       }
       for (let i = 0; i < ok; i++) {                                                                  /* then the ones going in, each stopped by the one before */
-        const p = T[i], m = maos(p.kg), a = T[i - 1], chao = a ? a.x + ESP[a.kg] : 0;
+        const p = T[i], m = this.maos(p.kg), a = T[i - 1], chao = a ? a.x + this.E[a.kg] : 0;
         if (p.x === seat[i] && p.v === 0) continue;
         if (empurra(p, seat[i], m.acel, m.vmax, m.toque, h)) ev = Math.max(ev, p.kg);
         if (p.x < chao) { p.x = chao; p.v = Math.max(0, a ? a.v : 0); }
       }
-      while (T.length > ok && T[T.length - 1].x >= this.entrada + RAIO[T[T.length - 1].kg]) T.pop();
+      while (T.length > ok && T[T.length - 1].x >= this.entrada + this.R[T[T.length - 1].kg]) T.pop();
       return ev;
     }
-    parada() { let x = 0; return this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += ESP[p.kg]; return b; }); }
+    parada() { let x = 0; return this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
     desenha(c) {
       const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
         c.save(); c.beginPath(); const [ex, ey] = olha(de, 0, 0), [fx, fy] = olha(1000, 0, 0); let ini;
@@ -59,8 +63,8 @@ const Cena = (() => {
       };
       c.peca(this.w ? 'w' : 'reta', 0, 0); tira(0);
       T.forEach((p, i) => {
-        const [x, y] = olha(p.x, 0, 0), f = p.x + ESP[p.kg]; c.peca('p' + p.kg + (p.nova ? '-laranja' : '-preta'), x, y);
-        const q = T[i + 1]; if (q) this.sombra(c, f, RAIO[p.kg], q.x - f, RAIO[q.kg]);
+        const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; c.peca(this.nome(p), x, y);
+        const q = T[i + 1]; if (q) this.sombra(c, f, this.R[p.kg], q.x - f, this.R[q.kg]);
         if (f < MANGA) tira(f);
       });
     }
@@ -76,10 +80,10 @@ const Cena = (() => {
 
   /* ---- weight stack: the pin has to leave one hole before it can reach another */
   class Pilha {
-    constructor() { this.tipo = 'pilha'; this.fora = { x: 0, v: 0 }; this.y = { x: 0, v: 0 }; this.extra = { x: GAVETA, v: 0 }; this.n = 1; this.mais = false; }
+    constructor(lb) { this.tipo = 'pilha'; this.lb = !!lb; this.de = lb ? 10 : 5; this.nomes = lb ? ['pilha-lb', 'extra-lb'] : ['pilha', 'extra']; this.fora = { x: 0, v: 0 }; this.y = { x: 0, v: 0 }; this.extra = { x: GAVETA, v: 0 }; this.n = 1; this.mais = false; }
     furo(n) { return (PLACAS - n + 0.5) * PLACA; }
     fixa(kg) { this.quer(kg); this.y.x = this.furo(this.n); this.fora.x = 0; this.extra.x = this.mais ? 0 : GAVETA; this.y.v = this.fora.v = this.extra.v = 0; }
-    quer(kg) { this.n = Math.max(1, Math.min(PLACAS, Math.floor(kg / 5 + 0.001))); this.mais = kg - this.n * 5 > 0.01; }
+    quer(kg) { this.n = Math.max(1, Math.min(PLACAS, Math.floor(kg / this.de + 0.001))); this.mais = kg - this.n * this.de > 0.01; }
     passo(dt) {
       const no = this.furo(this.n), la = this.y.x === no && this.y.v === 0; let ev = 0;
       if (la) { if (empurra(this.fora, 0, 6200, 900, 260, dt)) ev = 3; } else { empurra(this.fora, FORA, 5200, 800, 0, dt); if (this.fora.x >= LIVRE) empurra(this.y, no, 5200, 900, 0, dt); }
@@ -91,10 +95,10 @@ const Cena = (() => {
     parada() { return this.fora.x === 0 && this.y.x === this.furo(this.n) && this.y.v === 0 && this.extra.x === (this.mais ? 0 : GAVETA); }
     desenha(c) {
       const p3 = (a, b, z) => olha(eixo[0] * a + lado[0] * b, eixo[1] * a + lado[1] * b, z), topo = PLACAS * PLACA;
-      c.peca('pilha', 0, 0);
+      c.peca(this.nomes[0], 0, 0);
       { const vao = this.extra.x, [x, y] = p3(0, 0, topo), g = c.createRadialGradient(0, 0, 10, 0, 0, 62), f = 0.55 / (1 + vao / 14); c.save(); c.transform(1, 0, 0, 0.17, x, y); g.addColorStop(0, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.rect(-80, -70, 160, 140); c.clip(); c.fillRect(-80, -80, 160, 160); c.restore(); }
-      const z = topo + 7 + this.extra.x, [ex, ey] = p3(0, 0, z); c.peca('extra', ex, ey);
-      { const [sx, sy] = p3(0, 0, z + 20.2); c.save(); c.beginPath(); c.rect(sx - 12.2, sy - 400, 24.4, 400); c.ellipse(sx, sy, 12.2, 12.2 * st, 0, 0, Math.PI); c.clip(); c.beginPath(); const [, ty] = p3(0, 0, topo + 124); c.rect(sx - 13, ty, 26, sy - ty + 4); c.clip(); c.peca('pilha', 0, 0); c.restore(); }
+      const z = topo + 7 + this.extra.x, [ex, ey] = p3(0, 0, z); c.peca(this.nomes[1], ex, ey);
+      { const [sx, sy] = p3(0, 0, z + 20.2); c.save(); c.beginPath(); c.rect(sx - 12.2, sy - 400, 24.4, 400); c.ellipse(sx, sy, 12.2, 12.2 * st, 0, 0, Math.PI); c.clip(); c.beginPath(); const [, ty] = p3(0, 0, topo + 124); c.rect(sx - 13, ty, 26, sy - ty + 4); c.clip(); c.peca(this.nomes[0], 0, 0); c.restore(); }
       const o = this.fora.x, y = this.y.x, plano = (a) => { const [ox, oy] = p3(a, 0, y), [ax, ay] = p3(0, 1, 0), [bx, by] = p3(0, 0, 1); c.transform(ax, ay, bx, by, ox, oy); };
       c.save(); { const [ox, oy] = p3(FACE, 0, 0), [ax, ay] = p3(0, 1, 0), [bx, by] = p3(0, 0, 1); c.transform(ax, ay, bx, by, ox, oy); } c.beginPath(); c.rect(-114, 1, 228, topo - 2); c.clip();
       { const d = o + 14, cx = -0.25 * d, cz = y - 0.55 * d, r = 19, b = 5 + d * 0.32, f = 0.75 / (1 + d / 60), g = c.createRadialGradient(cx, cz, Math.max(0, r - b), cx, cz, r + b); g.addColorStop(0, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-120, 0, 240, topo); } c.restore();
@@ -108,27 +112,27 @@ const Cena = (() => {
   /* ---- dumbbells: they stay on the rack; you walk along it to the next pair */
   class Rack {
     /* menor: the lightest pair of this gym, when it is not the lightest of all; the rack ends there */
-    constructor(menor) { this.de = Math.max(0, PESOS.indexOf(menor)); this.tipo = 'rack'; this.c = { x: 0, v: 0 }; this.q = 0; this.v = 0; }
+    constructor(menor, lb) { this.lb = !!lb; this.P = lb ? LB.PESOS : PESOS; this.de = Math.max(0, this.P.indexOf(menor)); this.tipo = 'rack'; this.c = { x: 0, v: 0 }; this.q = 0; this.v = 0; }
     fixa(kg) { this.quer(kg); this.c.x = this.q; this.c.v = this.v = 0; }
-    quer(kg) { this.q = Math.max(0, PESOS.indexOf(kg)) * PASSO; }
+    quer(kg) { this.q = Math.max(0, this.P.indexOf(kg)) * PASSO; }
     passo(dt) { empurra(this.c, this.q, 5200, 1900, 0, dt); return 0; }
     parada() { return this.c.x === this.q && this.c.v === 0; }
-    nome(k) { return 'halter-' + PESOS[k] + (k && k === this.de ? '-ponta' : ''); }
-    desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(PESOS.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }
+    nome(k) { return (this.lb ? 'lb-' : 'halter-') + this.P[k] + (k && k === this.de ? '-ponta' : ''); }
+    desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(this.P.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }
   }
 
   const pontos = { barra: (w) => w ? ['w', 'manga'] : ['reta', 'manga'] }, img = {};
   const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
   /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
   const mostra = (tela, cena, MAPA, URLS, k, ox, oy, L, A, refaz) => {
-    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => 'p' + p.kg + (p.nova ? '-laranja' : '-preta')))] : cena.tipo === 'pilha' ? ['pilha', 'pino', 'extra'] : PESOS.map((_, i) => i).filter((i) => i >= cena.de && [cena.c.x, cena.q].some((x) => Math.abs(i - x / PASSO) < 2.6)).map((i) => cena.nome(i));
-    if (cena.tipo === 'rack') PESOS.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
-    if (cena.tipo === 'barra') ['25', '20', '15', '10', '5', '2.5', '1.25'].forEach((p) => ['preta', 'laranja'].forEach((x) => carrega(URLS['p' + p + '-' + x], 'p' + p + '-' + x)));   // ready before a change needs them
+    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => cena.nome(p)))] : cena.tipo === 'pilha' ? ['pino', ...cena.nomes] : cena.P.map((_, i) => i).filter((i) => i >= cena.de && [cena.c.x, cena.q].some((x) => Math.abs(i - x / PASSO) < 2.6)).map((i) => cena.nome(i));
+    if (cena.tipo === 'rack') cena.P.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
+    if (cena.tipo === 'barra') Object.keys(cena.E).forEach((kg) => [false, true].forEach((nova) => { const n = cena.nome({ kg, nova }); carrega(URLS[n], n); }));   // ready before a change needs them
     if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(L * d), H = Math.round(A * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
     const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k * d, 0, 0, k * d, ox * d, oy * d);
     c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
     cena.desenha(c); return true;
   };
-  return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, PASSO, LIVRE, FORA, GAVETA, PLACAS };
+  return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, LB, PASSO, LIVRE, FORA, GAVETA, PLACAS };
 })();

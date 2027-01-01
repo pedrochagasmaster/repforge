@@ -15,11 +15,11 @@ class QuandoMuda {
     const raiz = el.parentNode, s = this.est(), e = this.lista()[s.ex], quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (el.firstChild) return;
     const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); [...raiz.children].forEach((c) => { if (c !== el) c.inert = true; });
     let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = fim; };
-    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, igualA: e.linha, nome: this.curto(e).toLowerCase(), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
+    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.curto(e).toLowerCase(), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
       escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else this.troca(x.id); }); } });
     if (!quieto) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' }); cx.querySelector('.sai')?.focus({ preventScroll: true });
   }
-  curto(e) { return e.nome.replace(/ livre\b| \d+°/g, '').split(/ com | na (?:máquina|polia|barra)| no (?:Smith|landmine|GHD)| pegadas? | em pé| sentad[oa]| unilateral| ajoelhad[oa]/)[0]; }
+  curto(e) { return this.ingles ? Idioma.curto(e.nome) : e.nome.replace(/ livre\b| \d+°/g, '').split(/ com | na (?:máquina|polia|barra)| no (?:Smith|landmine|GHD)| pegadas? | em pé| sentad[oa]| unilateral| ajoelhad[oa]/)[0]; }
   muda2(plano, id, volta, { diz, ...m } = {}) {
     const { volta: _, aviso: __, ...antes } = this.est(), L = plano.filter((p) => !p.fora); this.toque(12);
     if (m.modo && antes.modo === 'conferir' && !m.feitos) { const x = antes.feitos[this.lista()[antes.ex].id][antes.conf]; if (x.sobra == null) m.feitos = this.muda({ sobra: 'nao-sei' }); } if (m.modo) m = { lado: 0, t0: null, fixo: null, ...m };
@@ -62,14 +62,14 @@ class QuandoMuda {
   tecla(t) { const d = this.est().digita ?? ''; this.toque(6); this._salto = Date.now() + 90; this.setState({ digita: t === 'apaga' ? d.slice(0, -1) : t === ',' ? d.includes(',') ? d : (d || '0') + ',' : (d + t).replace(/^0(\d)/, '$1').slice(0, d.includes(',') ? 6 : 3) }); }
   digitou(v) {
     const s = this.est(), e = this.lista()[s.ex]; if (!(v > 0)) { this.passa({ digita: null }); return; }
-    if (e.falta === 'peso' && s.modo === 'antes') { this.passa({ digita: null, pesoCorpo: Math.max(30, Math.min(250, v)) }); return; }
+    if (e.falta === 'peso' && s.modo === 'antes') { this.passa({ digita: null, pesoCorpo: Math.max(this.lb ? 66 : 30, Math.min(this.lb ? 550 : 250, v)) }); return; }
     if (s.modo === 'conferir') { this.passa({ digita: null, feitos: this.muda(e.tipo === 'longo' ? { km: v } : { reps: Math.max(1, v / this.por(e)) }) }); return; }
-    const [de, ate] = this.faixa(e), P = Cena.PESOS, kg = e.halter && e.passo === 2 ? P.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a) : Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
+    const [de, ate] = this.faixa(e), P = this.pesos(), kg = e.halter && (this.lb || e.passo === 2) ? P.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a) : Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
     if (Math.abs(kg - v) > 0.01) this.avisa('O mais perto que dá para montar é ' + this.num(kg) + ' kg.');
   }
-  faixa(e) { const P = Cena.PESOS; return e.pilha ? [5, 62.5] : e.halter ? [e.minimo || P[0], P[P.length - 1]] : e.cinto ? [2.5, 40] : e.barra != null ? [e.barra || e.passo, e.barra + 300] : [e.passo, 100]; }
+  faixa(e) { const P = this.pesos(); if (this.lb) return e.pilha ? [10, 125] : e.halter ? [e.minimo || P[0], P[P.length - 1]] : e.cinto ? [5, 90] : e.barra != null ? [e.barra || e.passo, e.barra + 660] : [e.passo, 220]; return e.pilha ? [5, 62.5] : e.halter ? [e.minimo || P[0], P[P.length - 1]] : e.cinto ? [2.5, 40] : e.barra != null ? [e.barra || e.passo, e.barra + 300] : [e.passo, 100]; }
   sobe(e, kg, n) {
-    const [de, ate] = this.faixa(e), P = Cena.PESOS; if (!e.passo) return 0; if (!e.halter || e.passo !== 2) { while (n && (kg + n * e.passo > ate || kg + n * e.passo < de)) n -= Math.sign(n); return kg + n * e.passo; }
+    const [de, ate] = this.faixa(e), P = this.pesos(); if (!e.passo) return 0; if (!e.halter || e.passo !== 2 && !this.lb) { while (n && (kg + n * e.passo > ate || kg + n * e.passo < de)) n -= Math.sign(n); return kg + n * e.passo; }
     const i = P.indexOf(P.reduce((a, b) => Math.abs(b - kg) < Math.abs(a - kg) ? b : a)); return Math.max(de, P[Math.max(0, Math.min(P.length - 1, i + n))]);
   }
   /* one sheet becomes the next: it keeps its place at the bottom and changes height */
