@@ -181,6 +181,8 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 /* what the phone itself shows when the rest ends with the app closed */
 .foco .trava{position:absolute;inset:0;z-index:32;background:linear-gradient(180deg,#4A3A2C,#1E1814 70%);color:#FFF;display:flex;flex-direction:column;align-items:center;padding:84px 12px 0}.foco .trava p{margin:0}.foco .trava .dia{font-size:19px;font-weight:500;opacity:.86}.foco .trava .relogio{font-size:96px;font-weight:600;line-height:1.05;letter-spacing:-.04em}
 .foco .trava .recado{margin-top:auto;margin-bottom:112px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:14px;border-radius:26px;background:rgba(255,255,255,.9);color:#1B1A17;text-align:left}.foco .trava img{border-radius:10px;flex:none}.foco .trava .recado>span{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font-size:16px;line-height:1.35}.foco .trava b{font-weight:600}.foco .trava i{align-self:flex-start;font-style:normal;font-size:14px;color:#6A645B}
+
+.foco .tocaNome{position:absolute;inset:-8px 0;width:100%;border-radius:16px}
 .biblio{--chao:#F1E8DD;--branco:#FFFFFF;--tinta:#1B1A17;--suave:#6A645B;--toque:rgba(64,42,16,.07);--laranja:#E04E14;--mola:cubic-bezier(.22,1,.36,1);position:relative;overflow:hidden;background:var(--chao);color:var(--tinta);font-family:"Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 .biblio.escuro{--chao:#201C18;--branco:#332D27;--tinta:#F5F1EA;--suave:#B3AB9F;--toque:rgba(255,244,228,.09);--laranja:#F2703B}
 .biblio *{box-sizing:border-box}.biblio [hidden]{display:none!important}
@@ -229,7 +231,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     <div class="topo">
       <button type="button" class="toca" aria-label="{{ v.s.t0 }}" onClick="{{ v.voltar }}" style="flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
       <sc-if value="{{ v.temRetrato }}" hint-placeholder-val="{{ true }}"><button type="button" class="toca" aria-label="{{ v.retratoRot }}" onClick="{{ v.abrirRetrato }}" style="flex: none; border-radius: 50%; margin-left: 2px"><span class="retrato"><canvas data-figura="{{ v.cid }}" aria-hidden="true"></canvas></span></button></sc-if>
-      <div style="flex: 1 1 0; min-width: 0; padding: 0 10px"><h1 class="{{ v.nomeClasse }}">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
+      <div style="flex: 1 1 0; min-width: 0; padding: 0 10px; position: relative"><sc-if value="{{ v.temToqueNome }}" hint-placeholder-val="{{ false }}"><button type="button" class="tocaNome" aria-label="{{ v.retratoRot }}" onClick="{{ v.abrirRetrato }}"></button></sc-if><h1 class="{{ v.nomeClasse }}">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
       <sc-if value="{{ v.temMais }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.maisClasse }}" aria-label="{{ v.s.t1 }}" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></sc-if>
     </div>
     <div class="passos" role="img" aria-label="{{ v.passosRot }}"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="passo"><span style="width: {{ g.w }}"></span></div></sc-for></div>
@@ -253,7 +255,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <p class="{{ v.troca }}" style="margin: 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p>
 
       <sc-if value="{{ v.temPalco }}" hint-placeholder-val="{{ true }}">
-        <div class="palco" role="img" aria-label="{{ v.barraRot }}" onClick="{{ v.mostra }}"><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div>
+        <div class="palco" role="img" aria-label="{{ v.barraRot }}" onClick="{{ v.mostra }}"><canvas class="cena" data-longe="{{ v.cid }}" aria-hidden="true" style="opacity: 0"></canvas><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div>
       </sc-if>
       <sc-if value="{{ v.pipsNoChao }}" hint-placeholder-val="{{ false }}">
         <div class="{{ v.pipsClasse }}" role="img" aria-label="{{ v.pipsRot }}" style="gap: {{ v.pipsGap }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}; --f: {{ p.f }}"></span></sc-for></div>
@@ -1563,7 +1565,7 @@ const Figura = (() => {
     if (o.movel) r = { ...r, movel: o.movel }; const N = nomes(r, o.placas, o); if (N.map((n) => Cena.carrega(URLS[n], n, o.refaz)).some((x) => !x)) return false;
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(o.W * d), H = Math.round(o.H * d); if (!(W > 0 && H > 0)) return true;   /* no room for it on this screen */
     if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
-    const [a, b, t, e] = quadro(o.como || r, o.perto ? u : null), m = o.margem ?? 0.05, k = Math.min((o.larg ? o.larg * d : W * (1 - 2 * m)) / (b - a), (H - (o.pe || 0) * d) * (1 - 2 * m) / (e - t), H / (o.menor || (o.perto ? 1250 : 1900))), c = tela.getContext('2d'), img = Cena.imagens, tx = W / 2 - k * (a + b) / 2, ty = (H - (o.pe || 0) * d) / 2 - k * (t + e) / 2;
+    const [a, b, t, e] = quadro(o.como || r, o.perto ? u : null), m = o.margem ?? 0.05, k0 = Math.min((o.larg ? o.larg * d : W * (1 - 2 * m)) / (b - a), (H - (o.pe || 0) * d) * (1 - 2 * m) / (e - t), H / (o.menor || (o.perto ? 1250 : 1900))), c = tela.getContext('2d'), img = Cena.imagens, tx0 = W / 2 - k0 * (a + b) / 2, ty0 = o.chaoFixo ? H - (o.pe || 0) * d - k0 * e : (H - (o.pe || 0) * d) / 2 - k0 * (t + e) / 2, [k, tx, ty] = o.lente ? o.lente(k0, tx0, ty0, d) : [k0, tx0, ty0];   /* lente: a camera that comes closer than the fitted picture */
     /* the picture in depth, a little larger than the screen, then brought down to it */
     const vez = tela._vez = (tela._vez || 0) + 1, agora = performance.now(), janela = Math.min(400, Math.max(90, 2 * (tela._gasto || 0))), corre = tela._antes && agora - tela._antes < janela; clearTimeout(tela._fim); if (corre) tela._fim = setTimeout(() => { if (tela.isConnected) { tela._antes = 0; mostra(tela, r, u, o); } }, janela + 50);   /* on a slow phone two frames of the same movement are further apart */
     const gpu = typeof Placa !== 'undefined' && !!Placa.abre(), S = gpu ? (d >= 3 ? 1 : d >= 2 ? 1.5 : 2) : o.nitidez || (corre ? (d >= 3 ? 1 : d >= 2 ? 1.34 : 2) * folego : d >= 3 ? 1.6 : d >= 2 ? 2 : 2.5), w = Math.round(W * S), h = Math.round(H * S), P = Pintor; P.comeca(w, h, k * S, tx * S, ty * S, gpu);
@@ -4837,6 +4839,57 @@ class Component extends DCLogic {
     else { c = new Cena.Barra({ lb: this.lb, base: this.soma(e, base), ondulada: e.ondulada, entrada: ((mini ? W : W * 1.16) - ox) / k / 0.695 }); c.fixa(this.soma(e, kg)); }
     return c;
   }
+  /* One scene, two distances. An exercise opens on the person doing it; while the bar goes up the camera comes in, and stops on
+     the plates you have to load. Same bar, same plates, same angle: the two pictures meet at the same millimetre. */
+  mira(e, r, J, W) {
+    const [k, ox, oy] = this.largo(e, W), soma = (a, b) => a.map((x, i) => x + b[i]), barra = ['barra', 'smith', 'trap'].some((n) => r.pecas.includes(n));
+    if (e.barra != null && barra && J.barra) return { p: soma(J.barra, [r.curta || r.ondulada ? 330 : 655, 0, 0]), k, em: [ox, oy], junta: true };
+    if (e.halter) { const q = [J.L.gr, J.R.gr].sort((a, b) => Cena.olha(...b)[0] - Cena.olha(...a)[0])[0]; return { p: q, k: 0.6, em: [ox, oy - 62] }; }
+    const t = (r.movel || []).find(([n]) => n === 'torre'); if (t) { const [x, f, h] = t[1]; return { p: J.W(x, f + (f < 0 ? -95 : 95), 620), k: 0.485, em: [ox, oy - 120] }; }
+    return { p: soma(J.P, [0, 0, 120]), k: 0.42, em: [ox, oy - 110] };
+  }
+  longe(tela, z, u, refaz) {
+    const q = this._quadro, e = q.e, r = Catalogo.receita(e.linha), [, , , L, A] = this.largo(e, q.W), esc = this.props.escuro, J = Boneco.pose(r, u), m = this.mira(e, r, J, q.W), [x, y] = Cena.olha(...m.p);
+    return Figura.mostra(tela, r, u, { W: L, H: A, larg: q.W - 30, margem: 0.01, pe: 12, chaoFixo: true, menor: 1500, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.somaFig(e, q.kg) : [], cinto: { placas: [], giro: 0 }, kg: this.quilos(q.kg), refaz,
+      lente: (k, tx, ty, d) => { const K = m.k * d, kz = k * Math.pow(K / k, z), w = Math.abs(K - k) < 1e-6 ? z : (kz - k) / (K - k), ax = tx + k * x, ay = ty + k * y, px = ax + (m.em[0] * d - ax) * w, py = ay + (m.em[1] * d - ay) * w; return [kz, px - kz * x, py - kz * y]; } });
+  }
+  temLente(e) { return this.props.figura === 'camera' && e && !e.corpo2d && !!(Catalogo.receita(e.linha)?.pecas); }
+  lente(perto, refaz, parado) {
+    const s = this._quadro, tela = document.querySelector('[data-longe="' + s.cid + '"]'); if (!tela) return true;
+    const fixa = this.props.camera, poe = (a, b) => { tela.style.opacity = a; perto.style.opacity = b; };
+    if (!this.temLente(s.e)) { this._lente = null; poe(0, 1); return true; }
+    if (fixa !== '' && fixa != null) { const z = +fixa; poe(z < 1 ? 1 : 0, z < 1 ? 0 : 1); if (z < 1) this.longe(tela, z, Catalogo.pose(s.e.linha), refaz); return z >= 1; }
+    const c = this._lente; if (!c || c.ex !== s.e.id) this._lente = { ex: s.e.id, kg: s.kg, fase: !parado && s.chega ? 'longe' : 'perto', h: 0, t0: 420, entra: null, sai: null };
+    const k = this._lente; if (k.fase === 'perto') { if (!k.troca) poe(0, 1); return true; }
+    if ((k.kg !== s.kg || !s.chega && !k.pediu) && k.entra == null) k.entra = k.h; k.kg = s.kg;                 /* touched the load: that is what you want to see */
+    poe(1, 0); this.roda(refaz); return false;
+  }
+  roda(refaz) {
+    if (this._rodando) return; this._rodando = true;
+    const suave = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10); let antes = 0; const quadro = (tt) => {
+      const k = this._lente, s = this._quadro, tela = s && document.querySelector('[data-longe="' + s.cid + '"]'), perto = s && document.querySelector('[data-cena="' + s.cid + '"]');
+      if (!k || k.fase === 'perto' || !tela || !perto || !this.temLente(s.e) || k.ex !== s.e.id) { this._rodando = false; return; }
+      k.h += Math.min(90, tt - (antes || tt)); antes = tt;                                                       /* its own clock: a slow phone takes longer, it never skips */
+      const agora = k.h, r = Catalogo.receita(s.e.linha), R = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = R[0] + R[1] + R[2] + R[3], h = (agora - k.t0) / 1000, reps = k.pediu ? 2 : 1;
+      if (k.entra == null && h > T * (reps - 1) + R[0] + R[1]) k.entra = agora;
+      const sai = k.sai == null ? 0 : 1 - suave((agora - k.sai) / 620), entra = k.entra == null ? 0 : suave((agora - k.entra) / 980), z = Math.max(sai, entra), u = h > 0 && h < T * reps ? Boneco.momento(r, h) : 0;
+      if (!this.longe(tela, z, u, refaz)) k.h = 0;
+      if (entra >= 1) {
+        k.fase = 'perto'; k.pediu = false; k.troca = true; this.pinta(); perto.style.opacity = 1; const junta = this.mira(s.e, r, Boneco.pose(r, 0), s.W).junta, some = (ms) => { tela.style.opacity = 0; tela.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in' }); };
+        if (!junta) some(260); perto.animate([{ opacity: 0 }, { opacity: 1 }], { duration: junta ? 170 : 260, easing: 'ease-out' }).onfinish = () => { if (junta && k.fase === 'perto') some(200); k.troca = false; }; this._rodando = false; return;
+      }
+      requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+  }
+  /* a touch on the load steps back and shows two reps; another touch comes back at once */
+  afasta() {
+    const s = this._quadro, k = this._lente; if (!k || this.props.parado || !this.temLente(s.e)) return;
+    if (k.fase !== 'perto') { if (k.entra == null) k.entra = k.h; return; }
+    const perto = document.querySelector('[data-cena="' + s.cid + '"]'), tela = document.querySelector('[data-longe="' + s.cid + '"]'); if (!perto || !tela) return;
+    Object.assign(k, { fase: 'longe', troca: false, pediu: true, h: 0, t0: 760, entra: null, sai: 120, kg: s.kg });
+    this.longe(tela, 1, 0, () => {}); tela.style.opacity = 1; perto.style.opacity = 0; perto.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170 }); this.roda(() => {});
+  }
   /* After each change of state: hand the scene its new load and let it work until everything rests. */
   pinta(tenta = 0) {
     const s = this._quadro, parado = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (!s) return;
@@ -4846,7 +4899,7 @@ class Component extends DCLogic {
     (s.fotos || []).forEach((q) => { const t = acha2('foto', q.cid); if (t) this.mini(t, q.e, refaz); }); this.arrasta(); { const l = document.querySelector('[data-livro="' + s.cid + '"]'); if (l) this.livro(l); const o = document.querySelector('[data-fora="' + s.cid + '"]'); if (o) this.outra(o); else if (this._preso) { const z = document.querySelector('[data-raiz="' + s.cid + '"]'); this._preso = false; if (z) [...z.children].forEach((c) => { c.inert = false; }); } }
     this.regua(parado); if (!s.e) return;
     const t = acha(s.cid); if (!t) { if (tenta < 20) requestAnimationFrame(() => this.pinta(tenta + 1)); return; }
-    if (s.corpo) { this.corpo(t, refaz, parado); return; } this._corpo = null;
+    if (s.corpo) { this.lente(t, refaz, parado); this.corpo(t, refaz, parado); return; } this._corpo = null; if (!this.lente(t, refaz, parado)) return;
     if (!this._cena || this._cena.ex !== s.e.id) { this._cena = this.arma(s.e, s.kg, s.base, s.W); this._cena.ex = s.e.id; this._cena.baseKg = s.base; }
     if (s.e.barra != null && this._cena.baseKg !== s.base) { this._cena.baseKg = s.base; this._cena.base = this.soma(s.e, s.base); this._cena.tem.forEach((p) => { p.nova = false; }); }   /* what was new is now simply on the bar */
     const c = this._cena, [k, ox, oy, L, A] = this.largo(s.e, s.W);
@@ -5366,7 +5419,7 @@ class Component extends DCLogic {
     const fx = s.fora ? this.faixaFora(s, L, e, p, k, { numero, desc, antes, conf, fecho, fim, vale, tx, kg, nua, falta }) : {};
     if (!this._id) this._id = 'c' + Math.random().toString(36).slice(2, 9);
     const vulto = { id: 'repouso', linha: Catalogo.linha('Push-up'), corpo2d: true, kg: 0 }, corpo = perdido ? 'descansa' : !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
-    this._quadro = { fig: fim || apagado || perdido ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, conferindo: conf, e: palco ? perdido ? vulto : e : null, corpo, pesa: falta === 'peso', feitas: k, alvo: p.reps * 5, kg: apagado && e.barra != null ? e.barra : falta === 'peso' ? 0 : kgPalco, base: k ? f[e.pesada && !conf ? k - 1 : 0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: [...(fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : []), ...(s.fora ? [{ cid: this._id + 'fora', e: fx.e || e, kg: fx.kg ?? kgPalco }] : [])] };
+    this._quadro = { fig: fim || apagado || perdido ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, chega: antes && !k, conferindo: conf, e: palco ? perdido ? vulto : e : null, corpo, pesa: falta === 'peso', feitas: k, alvo: p.reps * 5, kg: apagado && e.barra != null ? e.barra : falta === 'peso' ? 0 : kgPalco, base: k ? f[e.pesada && !conf ? k - 1 : 0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: [...(fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : []), ...(s.fora ? [{ cid: this._id + 'fora', e: fx.e || e, kg: fx.kg ?? kgPalco }] : [])] };
     clearTimeout(this._p); this._p = setTimeout(() => this.pinta(), 0);
     const nada = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, link2: null, campos: false }, F = { ...nada, ...(s.folha ? this.folhas(s, L, e) : {}) }, ult = e.ultima, foi = ult && (nua ? '' : n(ult.kg) + ' kg × ') + ult.reps.join(', ');
     if (s.folha === 'porque' && ult && !k && !aquece) { F.texto2 = 'Da última vez: ' + foi + '.'; F.link = e.igual ? ['Usar a previsão', () => { const g = { ...s.igual }; delete g[e.id]; this._base.igual = {}; this.passa({ igual: g, kg: null, folha: null }); }] : ['Fazer igual à última vez', () => this.passa({ igual: { ...s.igual, [e.id]: true }, kg: null, folha: null })]; }
@@ -5379,8 +5432,8 @@ class Component extends DCLogic {
     const v = {
       lugar: apagado ? 'Nada foi para o histórico' : perdido ? 'Guardado neste celular' : fim ? (s.ontem ? 'Ontem, ' : '') + L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => apagado || perdido ? { w: '0%' } : i < s.ex && !s.plano ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
       temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [e.id, s.modo, k, j, s.lado, palpite ?? '', s.conf, digita, !!s.parc, hora, fadiga, falha, e.n, !!s.volta, falta, !!s.ontem, !!s.aba, s.perda, !!s.acabou, !!e.manual].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
-      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim && !apagado && !perdido, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.passo ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra != null ? ('Barra com ' + this.placas(e, kgPalco)).replace(/com (?=barra|sem)/, '').replace('Barra barra', 'Barra') : e.halter ? (e.so ? 'Um halter de ' : 'Dois halteres de ') + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
-      mostra: () => { const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
+      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim && !apagado && !perdido && this.props.figura !== 'camera', temToqueNome: !fim && !apagado && !perdido && this.props.figura === 'camera', retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.passo ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra != null ? ('Barra com ' + this.placas(e, kgPalco)).replace(/com (?=barra|sem)/, '').replace('Barra barra', 'Barra') : e.halter ? (e.so ? 'Um halter de ' : 'Dois halteres de ') + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      mostra: () => { if (this.temLente(this._quadro.e)) { this.afasta(); return; } const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
       linha: linhaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
       nomeClasse: 'nome' + (!fim && !apagado && !perdido && e.nome.length > 52 ? ' longo muito' : !fim && !apagado && !perdido && e.nome.length > 40 ? ' longo' : ''), nome: apagado ? 'Treino apagado' : perdido ? 'Treino em andamento' : fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim && !apagado && !perdido, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
       troca: 'troca' + (this._seq || 0) % 2, temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
@@ -5403,7 +5456,7 @@ const q = new URLSearchParams(location.search), props = { largura: Math.min(inne
 for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
 for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
 if (["antes","semanaLeve","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","fora","bloqueado","foraDescanso","foraAcabou","foraPergunta","foraFecho","semDescanso","semDescansoReacao","soma","somaSegunda","somaDescanso","somaUltima","somaFecho","somaFaltou","pesada","pesadaDescanso","pesadaLeve","pesadaPesou","pesadaFecho","mais","porque","ocupado","livro","depois","trocado","dor","pouco","poucoEscolhe","poucoFeito","maisUma","treinoHoje","arrasta","notas","encerrar","encerrado","parciais","parciaisQuantas","parciaisFeitas","teclado","tecladoReps","pausado","umaHora","faltaPeso","faltaJeito","faltaSomado","faltaPasso","faltaRespondida","manual","manualDescanso","manualFecho","velhas","faixa","planejada","primeira","primeiraPergunta","primeiraPrevisao","primeiroMenu","recomecar","descansoLongo","descansoNovo","apagado","apagadoDor","voltou","ontem","outraAba","ilegivel","semMemoria","planoAntigo","naoSalvou","igual","fadiga","exercicio","leveDemais","palavras","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
-for (const k of ['exercicio', 'busca']) if (q.get(k)) props[k] = q.get(k);
+for (const k of ['exercicio', 'busca', 'figura', 'camera']) if (q.get(k)) props[k] = q.get(k);
 if (q.get('idioma') === 'en') { props.idioma = 'en'; document.documentElement.lang = 'en'; } if (q.get('unidade') === 'lb') props.unidade = 'lb';
 if (['base', 'corpo', 'longo', 'perguntas', 'primeira', 'metas'].includes(q.get('treino'))) props.treino = q.get('treino');
 const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;

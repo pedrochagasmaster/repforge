@@ -346,6 +346,25 @@ the other way.
   sheet says which plates to swap, and the swap happens on the bar. The lighter sets follow the heavy set that was done, not the
   one that was planned. When the heavy one goes up, the lighter ones go with it.
 
+## An open idea: one scene, two distances
+
+![The camera on the squat, far, closer and close; then the figure standing on the progress line, and on the sheet](render/22-figure-camera.webp)
+
+The circle beside the name is the weakest part of the header. It shrinks the figure, cuts the bar and looks like a
+profile photo. Three replacements are drawn; none has replaced it yet.
+
+- **The camera (recommended).** An exercise opens on the person doing one rep. While the bar goes up, the camera comes
+  in and stops on the plates to load. Both pictures use the same bar, plates and angle, so they meet exactly. Changing the
+  load brings the camera in at once. A tap on the load steps back and shows two reps. The header keeps only the name.
+- **On the progress line.** The figure stands free in the header. It is always visible, but still small, and a wide bar
+  takes room from the name.
+- **On the sheet.** The figure stands on the white sheet. It is larger, but competes with the plates.
+
+Dumbbells and stacks dissolve from the hand or the machine to the rack or the stack, because those are two objects.
+Try it with `figura=camera`; `camera=0` to `camera=1` holds the camera at one distance with `parado=1`. Not done:
+with reduced motion the screen opens on the load, but a tap still moves the camera, and the camera was run on a few
+exercises only, not all 1,345.
+
 ## Rest outside this screen
 
 ![The strip over the library, the rest ending there, a question waiting, the lock screen, automatic rest off](render/20-rest-elsewhere.webp)
