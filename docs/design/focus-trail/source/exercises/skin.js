@@ -39,6 +39,19 @@ const Corpo3D = ((D) => {
   const REP = [quadro(V(0, 0, 0), V(0, 0, 1), V(1, 0, 0)), quadro(V(0, 0, 227), V(0, 0, 1), V(1, 0, 0)), quadro(V(0, 0, 227), V(0, 0, 1), V(1, 0, 0)), quadro(J0.pescoco, V(0, 0, 1), V(1, 0, 0)), quadro(J0.cabeca, V(0, 0, 1), V(1, 0, 0))];
   const M = new Float32Array(27 * 12), OUT = new Float32Array(N * 3), TMP = new Float32Array(N * 3), TM2 = new Float32Array(N * 3), NN = new Float32Array(N * 3);
 
+  /* an elbow or a knee almost straight and bent the wrong way says nothing about how the limb is turned */
+  const direito = (d, t) => { const k = passo(-0.7, 0, d); return k + (1 - k) * passo(0.2, 0.4, t); };
+  /* half a turn either way is the same turn: what is spread along a limb lets go before it gets there */
+  const solta = (a) => 1 - passo(2.1, 3.1, Math.abs(a));
+  /* which way an arm is turned, and how far the forearm must roll for the thumb to point along v */
+  const rumo = (J, e) => {
+    const q = J[e], r = rep[J.f < 0 ? (e === 'L' ? 1 : -1) : e === 'L' ? -1 : 1], XL2 = J.f < 0 ? J.X2 : mais(V(0, 0, 0), J.X2, -1);
+    const a = uni(menos(q.co, q.om)), an = uni(menos(q.gr, q.co)), local = (v) => mais(mais(mais(V(0, 0, 0), XL2, v[0]), J.N2, -v[1]), J.S2, v[2]), hr = orto(leva(local(r.r0), a, local(r.hr)), a), hx = cruz(a, an), t = tam(hx); let h = t > 1e-4 ? mais(V(0, 0, 0), hx, 1 / t) : hr; const w = passo(0.16, 0.5, t) * direito(dot(h, gira(hr, a, r.phi0)), t); h = orto(mais(gira(hr, a, r.phi0), h, w / Math.max(1e-3, 1 - w)), a); const phi = volta(angulo(hr, h, a) - r.phi0);
+    const hf = orto(h, an); return { a, an, hr, h, phi, hf, volteia: (v) => volta(angulo(hf, orto(v, an), an) - r.psi0) };
+  };
+  /* a handle does not say at which end the thumb goes: the end that rolls the forearm less, and that suits the grip */
+  const custo = (J, e, pol) => { const q = J[e], lado = dot(pol, J.X2) * q.l; return Math.abs(rumo(J, e).volteia(pol)) + (q.virada && Math.abs(lado) > 0.5 && (lado > 0 ? 1 : -1) !== q.virada ? 1.7 : 0); };
+
   /* J: the joints of a pose. Returns points, normals and the frames of the two hands */
   const monta = (J, o = {}) => {
     const esq = J.f < 0 ? { L: 1, R: -1 } : { L: -1, R: 1 }, XL = J.f < 0 ? J.X : mais(V(0, 0, 0), J.X, -1), XL2 = J.f < 0 ? J.X2 : mais(V(0, 0, 0), J.X2, -1), maos = [];
@@ -49,17 +62,19 @@ const Corpo3D = ((D) => {
       /* collar bone, reaching for the shoulder */
       const c0 = ponto(M, 24, r.clav.o), vc = menos(q.om, c0); matriz(r.clav, quadro(c0, vc, J.S2, tam(vc) / r.lc), M, no(0));
       /* upper arm: the elbow says how far the arm bone has turned; the turn is spread along it */
-      const a = uni(menos(q.co, q.om)), an = uni(menos(q.gr, q.co)), local = (v) => mais(mais(mais(V(0, 0, 0), XL2, v[0]), J.N2, -v[1]), J.S2, v[2]), hr = orto(leva(local(r.r0), a, local(r.hr)), a), hx = cruz(a, an), t = tam(hx); let h = t > 1e-4 ? mais(V(0, 0, 0), hx, 1 / t) : hr; const w = t < 0.3 && dot(h, gira(hr, a, r.phi0)) < -0.3 ? 0 : passo(0.16, 0.5, t); h = orto(mais(gira(hr, a, r.phi0), h, w / Math.max(1e-3, 1 - w)), a); const phi = volta(angulo(hr, h, a) - r.phi0);
-      matriz(r.braco, quadro(q.om, a, gira(hr, a, r.phi0 + phi * 0.35)), M, no(1)); matriz(r.braco, quadro(q.om, a, h), M, no(2));
+      const { a, an, hr, h, phi, hf, volteia } = rumo(J, e);
+      matriz(r.braco, quadro(q.om, a, gira(hr, a, r.phi0 + phi * 0.35 * solta(phi))), M, no(1)); matriz(r.braco, quadro(q.om, a, h), M, no(2));
       /* forearm and hand: the thumb says how far it has rolled */
-      const hf = orto(h, an), volteia = (v) => volta(angulo(hf, orto(v, an), an) - r.psi0); let pol = q.polegar || gira(hf, an, r.psi0), psi = volteia(pol);
-      if (q.palma) { pol = q.palma[1]; psi = Math.max(-1.4, Math.min(1.4, volteia(pol))); } else if (q.polegar) { const m2 = mais(V(0, 0, 0), pol, -1), p2 = volteia(m2), lado = dot(pol, J.X2) * q.l, custo = (p, l) => Math.abs(p) + (q.virada && Math.abs(lado) > 0.5 && (l > 0 ? 1 : -1) !== q.virada ? 1.7 : 0); if (custo(p2, -lado) < custo(psi, lado)) { pol = m2; psi = p2; } } q.psi = psi / G; q.phi = phi / G;
+      let pol = q.polegar || gira(hf, an, r.psi0), psi = volteia(pol), crua;
+      if (q.palma) { pol = q.palma[1]; const max = 1.4 + (Math.PI - 1.4) * (1 - (q.palma[3] ?? 1)); crua = volteia(pol); psi = Math.max(-max, Math.min(max, crua)); } else if (q.polegar && !q.firme && custo(J, e, mais(V(0, 0, 0), pol, -1)) < custo(J, e, pol)) { pol = mais(V(0, 0, 0), pol, -1); psi = volteia(pol); } q.psi = psi / G; q.phi = phi / G;
+      psi *= solta(crua ?? psi);
       matriz(r.ante, quadro(q.co, an, gira(hf, an, psi * 0.12)), M, no(3)); matriz(r.ante, quadro(q.co, an, gira(hf, an, psi * 0.62)), M, no(4)); matriz(r.ante, quadro(q.co, an, gira(hf, an, psi * 0.95)), M, no(5));
       const pu = mais(q.co, an, r.lf), hx2 = q.palma ? q.palma[0] : uni(menos(q.gr, pu)), hy = orto(pol, hx2), hz = cruz(hx2, hy); maos.push({ o: pu, x: hx2, y: hy, z: s > 0 ? mais(V(0, 0, 0), hz, -1) : hz, s, aberta: !!q.aberta });
       /* thigh, shin, foot, toes */
-      const cx = uni(menos(q.jo, q.ps)), cn = uni(menos(q.to, q.jo)), hq = cruz(cx, cn), tq = tam(hq), a0 = r.coxa.a, dq = (v) => mais(mais(mais(V(0, 0, 0), XL, v[0]), J.N, -v[1]), J.S, v[2]), hr2 = orto(leva(dq(a0), cx, dq(r.coxa.h)), cx); let hk = tq > 1e-4 ? mais(V(0, 0, 0), hq, 1 / tq) : hr2; const w2 = dot(hk, hr2) < -0.2 && tq < 0.3 ? 0 : passo(0.02, 0.16, tq); hk = orto(mais(hr2, hk, w2 / Math.max(1e-3, 1 - w2)), cx); const ph = angulo(hr2, hk, cx);
-      matriz(r.coxa, quadro(q.ps, cx, gira(hr2, cx, ph * 0.4)), M, no(6)); matriz(r.coxa, quadro(q.ps, cx, hk), M, no(7)); matriz(r.canela, quadro(q.jo, cn, hk), M, no(8));
-      const pt = q.pit, c1 = Math.cos(pt), s1 = Math.sin(pt), fr0 = q.sola ? uni(mais(q.sola[1], J.X, q.l * 0.12)) : uni(J.W(q.l * 0.14, 1, 0)), up0 = q.sola ? q.sola[0] : V(0, 0, 1), fr = uni(mais(mais(V(0, 0, 0), fr0, c1), up0, -s1)), up = orto(mais(mais(V(0, 0, 0), up0, c1), fr0, s1), fr); matriz(r.pe, quadro(q.to, up, fr), M, no(9));
+      /* the knee is a hinge across the body: with the leg far over the head, that says more than the shortest turn from standing */
+      const cx = uni(menos(q.jo, q.ps)), cn = uni(menos(q.to, q.jo)), hq = cruz(cx, cn), tq = tam(hq), a0 = r.coxa.a, dq = (v) => mais(mais(mais(V(0, 0, 0), XL, v[0]), J.N, -v[1]), J.S, v[2]), hr2 = ((v, w) => { const x = orto(mais(V(0, 0, 0), J.X, dot(dq(r.coxa.h), J.X) < 0 ? -1 : 1), cx); return w ? uni(mais(mais(V(0, 0, 0), v, 1 - w), x, w)) : v; })(orto(leva(dq(a0), cx, dq(r.coxa.h)), cx), passo(0.35, 0.8, -dot(cx, dq(a0)))); let hk = tq > 1e-4 ? mais(V(0, 0, 0), hq, 1 / tq) : hr2; const w2 = passo(0.02, 0.16, tq) * direito(dot(hk, hr2), tq); hk = orto(mais(hr2, hk, w2 / Math.max(1e-3, 1 - w2)), cx); const ph = angulo(hr2, hk, cx);
+      matriz(r.coxa, quadro(q.ps, cx, gira(hr2, cx, ph * 0.4 * solta(ph))), M, no(6)); matriz(r.coxa, quadro(q.ps, cx, hk), M, no(7)); matriz(r.canela, quadro(q.jo, cn, hk), M, no(8));
+      const pt = q.pit, c1 = Math.cos(pt), s1 = Math.sin(pt), fr0 = q.sola ? q.sola[2] ? q.sola[1] : uni(mais(q.sola[1], J.X, q.l * 0.12)) : uni(J.W(q.l * 0.14, 1, 0)), up0 = q.sola ? q.sola[0] : V(0, 0, 1), fr = uni(mais(mais(V(0, 0, 0), fr0, c1), up0, -s1)), up = orto(mais(mais(V(0, 0, 0), up0, c1), fr0, s1), fr); matriz(r.pe, quadro(q.to, up, fr), M, no(9));
       const dd = ponto(M, no(9), r.dedos.o), ba = q.dedo || 0; matriz(r.dedos, quadro(dd, gira(up, uni(cruz(up, fr)), -ba), gira(fr, uni(cruz(up, fr)), -ba)), M, no(10));
     });
     /* skin on bones */
@@ -87,5 +102,5 @@ const Corpo3D = ((D) => {
   const incha = (A, X, ventres, maos) => { for (const { i, w, linhas, mm } of ventres) for (const s of [0, 1]) { let c = 0; for (const { v, L } of linhas) { let t = 0; for (let k = 1; k < v.length; k++) { const a = (s ? par[v[k - 1]] : v[k - 1]) * 3, b = (s ? par[v[k]] : v[k]) * 3; t += Math.hypot(A[a] - A[b], A[a + 1] - A[b + 1], A[a + 2] - A[b + 2]); } c += t / L; } c /= linhas.length; const f = Math.max(-0.35, Math.min(1, (1.0 - c) / 0.2)) * mm; for (let k = 0; k < i.length; k++) { const p = (s ? par[i[k]] : i[k]) * 3, h = f * w[k]; A[p] += X[p] * h; A[p + 1] += X[p + 1] * h; A[p + 2] += X[p + 2] * h; } } };
   /* which limb each point belongs to: 0 trunk and head, 1-2 arms, 3-4 thighs, 5-6 shins and feet. The hair of space runs between limbs */
   const QUEM = []; const quem = (fino) => QUEM[+!!fino] ||= (() => { const de = (b) => b < 6 ? 0 : b < 11 ? 1 : b < 13 ? 3 : b < 16 ? 5 : b === 16 ? 0 : b < 22 ? 2 : b < 24 ? 4 : 6, A = Uint8Array.from({ length: N }, (_, i) => { let k = i * 4; for (let j = 1; j < 4; j++) if (W[i * 4 + j] > W[k]) k = i * 4 + j; return de(B[k]); }); if (!fino) return A; const C = new Uint8Array(FINO.M2); C.set(A); for (let e = 0; e < FINO.nE; e++) C[N + e] = A[FINO.par2[e * 2]]; for (let q = 0; q < FINO.nq; q++) C[N + FINO.nE + q] = A[Q[q * 4]]; return C; })();
-  return { monta, refina, quem, cantosFinos, par, mao, N, REST: P, TRI, F0: f0, NREST, PB, cantos, meioT: meio, tudo: { mais, menos, dot, cruz, uni, orto, tam, lerp, gira } };
+  return { monta, custo, refina, quem, cantosFinos, par, mao, N, REST: P, TRI, F0: f0, NREST, PB, cantos, meioT: meio, tudo: { mais, menos, dot, cruz, uni, orto, tam, lerp, gira } };
 })(CORPO);

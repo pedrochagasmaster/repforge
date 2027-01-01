@@ -86,7 +86,7 @@ const Classifica = (() => {
   });
 
   /* ---- legs: calves, shins, hips */
-  usa(/tib raise/, (n) => /Standing|Heels/.test(n) ? ['tibial', {}] : ['tibial', { sentado: 1, lado: uni(n) ? 'L' : undefined, pecas: /Kettle/.test(n) ? ['kettlePe'] : ['roletesPe'] }]); usa(/ankle eversion/, (n) => ['eversao', { chao: /Long/.test(n) ? 1 : 0 }]);
+  usa(/tib raise/, (n) => /Standing|Heels/.test(n) ? ['tibial', { calco: /Heels/.test(n) ? 1 : 0 }] : ['tibial', { sentado: 1, lado: uni(n) ? 'L' : undefined, pecas: /Kettle/.test(n) ? ['kettlePe'] : ['roletesPe'] }]); usa(/ankle eversion/, (n) => ['eversao', { chao: /Long/.test(n) ? 1 : 0 }]);
   usa(/calf/, (n) => ['panturrilha', { sentado: /^Seated/.test(n) ? 1 : 0, burro: /donkey/.test(n) ? 1 : 0, maquina: /machine|hack/.test(n) && !/Smith/.test(n) ? 1 : 0, degrau: /on ground|jump/.test(n) ? 0 : 1, lado: uni(n) || /single leg/.test(n) ? 1 : 0, salta: /jump/.test(n) ? 1 : 0, ...(/machine|hack/.test(n) && !/Smith/.test(n) ? {} : seg(n)) }]);
   usa(/clamshell/, (n) => ['deLadoPerna', { concha: 1, faixa: /banded/.test(n) ? 1 : 0 }]); usa(/Side-lying.*leg raise/, (n) => ['deLadoPerna', { faixa: /banded/.test(n) ? 1 : 0, peso: /weighted/.test(n) ? 1 : 0 }]); usa(/lateral walk/, (n) => ['passoLado', { tornozelo: /Ankle/.test(n) ? 1 : 0 }]); usa(/[Hh]ip hike/, (n) => ['quadrilSobe', { eq: /Weighted/.test(n) ? 'halteres' : undefined }]);
   usa(/Copenhagen/, (n) => ['copenhague', { curta: /short/.test(n) ? 1 : 0, parado: /Static/.test(n) ? 1 : 0 }]); usa(/Roman chair hip adduction/, (n) => ['romanaLado', { aduz: 1, eq: /Weighted/.test(n) ? 'placa' : undefined, segura: /Weighted/.test(n) ? 'pesoPeito' : 'peito' }]);

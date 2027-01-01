@@ -1,12 +1,12 @@
 /* Draws every exercise of the catalog without a browser and measures it: node source/exercises/check.mjs
    A figure fails when a hand or foot misses its contact, a limb goes through the floor, a machine walks away during the rep,
-   a joint jumps from one place to another, a hand or what it holds goes into the body, the body goes into a bench or a machine,
-   a cable ends in the air, a piece of equipment floats, a closed hand holds nothing,
+   a joint, a hand, a patch of skin or a piece of equipment leaps from one place to another, a hand or what it holds goes into the body, the body goes into a bench or a machine,
+   a lever or a bar grows or shrinks, a cable ends in the air, a piece of equipment floats or a machine would fall without the person, a closed hand holds nothing, a hand sinks into what it holds or leans on,
    a picture is drawn before it was asked for, the working muscle is never in sight, or the body is not in the posture that the name says. */
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { tabela, gravada, FONTES } from './build.mjs';
-import { folga } from './clear.mjs'; import { preso } from './hold.mjs';
+import { folga } from './clear.mjs'; import { preso } from './hold.mjs'; import { atravessa } from './pass.mjs'; import { salta } from './leap.mjs'; import { rigido } from './stiff.mjs';
 
 const aqui = (n) => fs.readFileSync(new URL(n, import.meta.url), 'utf8'), pedidas = new Set();
 class Path2D { constructor() { return new Proxy(this, { get: (t, k) => k in t ? t[k] : () => {} }); } }
@@ -33,7 +33,7 @@ const dentro = (J) => {
 };
 
 /* the table as written, with the distances that build.mjs measured, and the one the catalog gives today: they must agree */
-const { figuras, linhas } = gravada(), nova = tabela(), sem = (L) => JSON.stringify(L.map(([f, v, m]) => [f, { ...v, livre: undefined }, m])), Folga = folga({ Boneco, Pintor, Corpo3D }), segurado = preso({ Boneco, Pintor }), nomes = figuras.map(() => []), falhas = {}, falha = (k, i, x) => { (falhas[k] ||= []).push(`${nomes[i].slice(0, 2).join(' · ')}: ${x}`); };
+const { figuras, linhas } = gravada(), nova = tabela(), sem = (L) => JSON.stringify(L.map(([f, v, m]) => [f, { ...v, livre: undefined }, m])), Folga = folga({ Boneco, Pintor, Corpo3D }), segurado = preso({ Boneco, Pintor }), passa = atravessa({ Boneco, Pintor, Corpo3D }), pula = salta({ Boneco, Pintor, Corpo3D }), estica = rigido({ Boneco, Pintor, Corpo3D }), nomes = figuras.map(() => []), falhas = {}, falha = (k, i, x) => { (falhas[k] ||= []).push(`${nomes[i].slice(0, 2).join(' · ')}: ${x}`); };
 linhas.forEach(([, en, , k]) => nomes[k].push(en));
 const [parte, partes] = (process.argv[2] || '0/1').split('/').map(Number);   /* `check.mjs 0/4` to `3/4`, side by side, take a quarter of the time */
 figuras.forEach(([familia, escolhas, musculos], i) => {
@@ -50,12 +50,18 @@ figuras.forEach(([familia, escolhas, musculos], i) => {
     if (Folga.segura(r)) { const d = Folga.maximo(r, 12); if (d > 20) falha('a weight goes into the body', i, Math.round(d) + ' mm'); }
     if (r.pecas) { const d = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((u) => Folga.fundo(r, u * (r.ciclo ? 0.999 : 1), true)[0])); if (d > 20) falha('a cable goes into the body', i, Math.round(d) + ' mm'); }
     for (const u of r.ciclo ? [0, 0.3, 0.6] : [0, 0.5, 1]) {
-      const { cabo, solta, mao } = segurado(r, u);
+      const { cabo, solta, ancora, mao, piso } = segurado(r, u);
       if (cabo > 40) falha('a cable ends in the air', i, Math.round(cabo) + ' mm');
       if (solta >= 0) falha('a piece floats', i, 'piece ' + solta + ' at ' + u);
+      if (ancora >= 0) falha('a machine hangs in the air', i, 'piece ' + ancora + ' at ' + u);
+      if (piso > 8) falha('a piece goes into the floor', i, Math.round(piso) + ' mm');
       if (mao > 50) falha('a hand holds nothing', i, Math.round(mao) + ' mm');
     }
-    { const d = Math.max(...(r.ciclo ? [0, 0.3, 0.6] : [0, 0.4, 1]).map((u) => Folga.apoio(r, u))); if (d > 50) falha('the body goes into the equipment', i, Math.round(d) + ' mm'); }
+    { const [d, a, b] = estica(r); if (d > 35) falha('steel changes its length', i, `from ${Math.round(a)} to ${Math.round(b)} mm`); }
+    { const [d, q, u] = pula(r); if (d > 42) falha('something leaps', i, `${q}, ${Math.round(d)} mm at ${u.toFixed(2)}`); }
+    if (!r.pecas?.includes('pinca')) { const d = Math.max(...(r.ciclo ? [0, 0.3, 0.6] : [0, 0.5, 1]).map((u) => Folga.mao(r, u))); if (d > 18) falha('a hand goes into what it holds', i, Math.round(d) + ' mm'); }   /* a plate pinched between the fingers does go in */
+    { const D = (r.ciclo ? [0, 0.3, 0.6] : [0, 0.4, 1]).map((u) => Folga.apoio(r, u)), d = Math.max(...D.map((x) => x[0])), e = Math.max(...D.map((x) => x[1])); if (d > 45) falha('the body goes into a cushion', i, Math.round(d) + ' mm'); if (e > 16) falha('the body goes into something hard', i, Math.round(e) + ' mm'); }
+    { const [d, onde] = (r.ciclo ? [0, 0.3, 0.6] : [0, 0.25, 0.5, 0.75, 1]).map((u) => passa(r, u)).sort((a, b) => b[0] - a[0])[0]; if (d > 8) falha('a weight goes through the furniture', i, `${onde} ${Math.round(d)} mm`); }
     const placas = r.ondulada || r.curta ? [5] : [20, 10], W = 84, H = 84; const tela = Object.assign(quadro(), { isConnected: true }); let laranja = 0; baixo = 0; pedidas.clear(); usadas.clear();
     for (const u of r.ciclo ? [0, 0.25, 0.5, 0.75] : [0, 0.5, 1]) {
       tela2 = null; tela._antes = performance.now(); Figura.mostra(tela, r, u, { W, H, placas, cinto: { placas: r.cintoPlacas || [] }, kg: 22, nitidez: 1, relevo: 0, chao: 0, cor: '#CBB398', laranja: '#E04E14', tom: 'claro' });
