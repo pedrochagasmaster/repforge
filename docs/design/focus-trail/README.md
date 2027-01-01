@@ -158,7 +158,7 @@ has volume, anatomy and real depth. It is still drawn by code, in the browser, w
 A later review rated it 8.5 and showed jagged edges, parts that ended in the air and a machine that did not look like one. Each
 figure was then looked at large and in motion, and each fault was corrected in every figure that had it.
 
-![The 1,059 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
+![The 1,060 distinct figures of the catalog, ordered by muscle](render/16-all-exercises.webp)
 
 **The body**
 
@@ -186,10 +186,12 @@ figure was then looked at large and in motion, and each fault was corrected in e
 - **A soft shadow marks the contact with the floor.** There is no other shadow, so the figure still sits well on a flat screen.
 - **Free weights travel as they do in the gym,** out and then in, with the forearm upright under the dumbbell. No joint jumps.
 - **What the hands hold stays out of the body.** A bar rests on the skin instead of sinking into it, a dumbbell passes beside
-  the thigh, and a cable goes around the leg. In 219 figures the hands move a few centimeters for that.
+  the thigh, and a cable goes around the leg. In 229 figures the hands move a few centimeters for that.
 - **Machines are built like machines.** A pad sits on a lever, the lever turns on an axis, and the axis stands on a post. The
   pad follows the arc that this gives, and the platform of a leg press slides on its rails. The bar of a Smith machine only goes
   up and down, and the body adapts to it.
+- **Straps and bands rest on the skin.** They go around the limb, follow the head when it turns, and get narrower as they stretch.
+  The hands on a machine close around its handles.
 - **Everything is held by something.** Each cable has two ends, each piece reaches the floor or the body, and each closed hand
   has something in it. A free hand is open.
 
@@ -197,7 +199,7 @@ figure was then looked at large and in motion, and each fault was corrected in e
 "Supino inclinado com halteres" is the gesture `supino` with dumbbells and an inclined bench. One figure takes about 70
 characters.
 
-- **124 gestures draw the catalog.** They give 1,059 distinct figures. 493 exercises share theirs with another, usually
+- **124 gestures draw the catalog.** They give 1,060 distinct figures. 491 exercises share theirs with another, usually
   because they differ in the pause, the tempo, the grip or the brand of machine, which a figure does not show.
 - **Furniture is drawn by code and fits the body.** Benches, racks, pulleys and machines are placed from where the hips,
   hands and feet are. A new kind of machine is a short function, not a 3D model.
@@ -210,7 +212,7 @@ characters.
 **On a slow phone** the moving figure uses fewer points, and the still one is always complete. In a browser slowed down four
 times, on a computer with no graphics chip, the first screen of the library takes about 2.7 seconds, and a moving figure takes
 about 40 milliseconds per frame without WebGL. No real phone has been measured, so the speed on a real graphics chip is not
-known. The mannequin, the muscles and the two painters are 199 KB of source, about 92 KB compressed.
+known. The mannequin, the muscles and the two painters are 203 KB of source, about 93 KB compressed.
 
 ![The library: everything, a search, an open exercise, and the dark theme](render/17-exercise-browser.webp)
 
@@ -223,24 +225,29 @@ horizontal press, then whether it works one joint or several, the muscles and th
 near copies of the same exercise do not fill the list.
 
 `node source/exercises/check.mjs` draws every figure at several moments of the rep. All of them pass. Run it in
-four parts side by side, `check.mjs 0/4` to `3/4`, and it takes about 45 seconds. It fails when:
+four parts side by side, `check.mjs 0/4` to `3/4`, and it takes three to four minutes. It fails when:
 
 - a hand or a foot misses its contact, or a joint jumps;
-- the skin goes more than 20 mm through the floor, or more than 50 mm into a bench or a pad, which would give that much;
-- a weight, a bar or a cable goes more than 20 mm into the body;
-- a cable ends in the air, a piece floats, or a closed hand holds nothing (`source/exercises/hold.mjs`);
+- the skin goes more than 20 mm through the floor, more than 45 mm into a cushion, which would give that much, or more than
+  16 mm into anything hard;
+- a weight goes more than 20 mm into the body, or the middle of a cable, a band or a bar runs more than 30 mm inside it;
+- a weight goes through the furniture (`source/exercises/pass.mjs`), or a hand through what it holds;
+- a joint, a hand, a patch of skin or a piece of equipment leaps from one place to another during the rep
+  (`source/exercises/leap.mjs`);
+- a lever or a bar grows or shrinks during the rep (`source/exercises/stiff.mjs`);
+- a cable ends in the air, a piece floats, a machine would fall without the person, or a closed hand holds nothing
+  (`source/exercises/hold.mjs`);
 - furniture or a fixed part moves by itself, the working muscle never shows, or a picture is missing;
 - the body is not in the posture that the name says.
 
-Five figures still go 16 to 18 mm into the floor, inside that tolerance.
+Ten figures still go 16 to 18 mm into the floor, inside that tolerance.
 
 **What is only approximate**
 
 - Axle, safety, cambered, Buffalo, Marrs and Swiss bars are drawn as a straight bar.
 - Pin and plate versions of a machine have the same drawing, and machines are generic, not a brand's.
 - Muscles are placed by hand from anatomy references. Nobody with training in anatomy has checked them yet.
-- In deep crunches and planks the abdomen faces away from the camera, so little of it shows. The camera angle is the same for
-  every exercise.
+- In deep crunches and planks the abdomen faces away from the camera, so little of it shows.
 - The kneeling machine rotation is drawn seated.
 - Rings and suspension straps hang from above the picture, so what holds them does not show.
 - 14 exercises have no muscle lit, 13 of them cardio, because the catalog gives none.

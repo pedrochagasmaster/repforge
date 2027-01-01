@@ -314,7 +314,7 @@ const Boneco = (() => {
       /* rests on the skin: hull of both limbs cut by the plane of the loop */
       return [s0(() => { const P = J.pele, M = [], alc = k > 1 ? 82 : 128; const seg = (p, s, t) => { const u = menos(t, s), g = Math.max(0, Math.min(1, dot(menos(p, s), u) / dot(u, u))); return tam(menos(p, lerp(s, t, g))); }; for (let i = 0; i < P.length; i += 3) for (const [c, q] of [[a, J.R], [b, J.L]]) { const d = [P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]]; if (Math.abs(dot(d, h)) < (k > 1 ? 18 : 26) && dot(d, d) < alc * alc) { const p = [P[i], P[i + 1], P[i + 2]], cx = seg(p, q.ps, q.jo), cn = seg(p, q.jo, q.to); if (k > 1 ? cn > cx : cx > cn) continue; const o = [P[i] - a[0], P[i + 1] - a[1], P[i + 2] - a[2]]; M.push([dot(o, v), dot(o, w)]); break; } }
         if (M.length < 6) return; M.sort((p, q) => p[0] - q[0] || p[1] - q[1]); const meia = (L) => { const c = []; for (const q of L) { while (c.length > 1 && (c[c.length - 1][0] - c[c.length - 2][0]) * (q[1] - c[c.length - 2][1]) - (c[c.length - 1][1] - c[c.length - 2][1]) * (q[0] - c[c.length - 2][0]) <= 0) c.pop(); c.push(q); } c.pop(); return c; };
-        P3.cinta([...meia(M), ...meia(M.reverse())].map(([x, y]) => mais(mais(a, v, x), w, y)), h, k > 1 ? 17 : 24, 5, FAIXA); })]; },
+        P3.cinta([...meia(M), ...meia(M.reverse())].map(([x, y]) => mais(mais(a, v, x), w, y)), h, (k > 1 ? 17 : 24) * Math.max(0.5, Math.min(1, (270 / tam(menos(b, a))) ** 0.8)), 5, FAIXA); })]; },   /* rubber grows narrow as it stretches */
     /* machine arms: from a pivot, along the outside, to each grip */
     /* arms out to the sides: each lever turns about a point behind its elbow, and a beam behind the shoulders carries both */
     roscaAlta(J, r) {
