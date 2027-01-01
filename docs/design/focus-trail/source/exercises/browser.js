@@ -7,7 +7,7 @@ const Biblio = (() => {
   const limpa = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), LAR = 122, ALT = 166, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const abre = (raiz, p = {}) => {
     const { figuras, linhas, receita: molde, pose: melhor, parecidos } = Catalogo, busca = linhas.map((x) => ' ' + limpa(x[0] + ' ' + x[1])), esc = !!p.escuro, tons = { cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro' };
-    const placas = (r) => r.ondulada || r.curta ? [5] : [20, 10], quieto = p.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
+    const placas = (r) => r.ondulada || r.curta ? [5] : [20], quieto = p.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
     const pinta = (tela, i, u, o) => { const r = molde(i); return Figura.mostra(tela, r, u, { ...tons, placas: placas(r), kg: 22, fresta: 1.6, margem: 0.03, refaz: () => tela.isConnected && tela._i === i && pinta(tela, i, tela._u ?? u, o), ...o }); };
     raiz.classList.add('biblio'); if (esc) raiz.classList.add('escuro'); raiz.textContent = '';
     const topo = el('header', 'alto'), campo = el('input', 'campo'), limpar = el('button', 'limpar', '×'), grupos = el('div', 'filtros'), folha = el('div', 'lamina'), rola = el('div', 'rola'), chao = el('div', 'grade'), conta = el('p', 'contagem'), palco = el('section', 'vitrine'); conta.setAttribute('role', 'status');

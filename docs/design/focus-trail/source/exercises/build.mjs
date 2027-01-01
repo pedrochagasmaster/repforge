@@ -8,7 +8,7 @@ import { folga } from './clear.mjs';
 const require = createRequire(import.meta.url), raiz = new URL('../../../../../', import.meta.url);
 const { EXERCISE_LIBRARY } = require('../../../../../exercises.js'), Classifica = require('./resolve.js'), { openingLoad } = require('../../../../../starting-loads.js');
 const cat = JSON.parse(fs.readFileSync(new URL('assets/exercise-catalog.json', raiz))), porNome = new Map(cat.exercises.map((x) => [x.name, x]));
-export const FONTES = ['../scene.js', 'mannequin.js', 'skin.js', 'muscles.js', 'painter.js', 'body.js', 'draw.js', 'gestures.js'];
+export const FONTES = ['../scene.js', 'mannequin.js', 'skin.js', 'muscles.js', 'gpu.js', 'painter.js', 'body.js', 'draw.js', 'gestures.js'];
 /* the groups of the browser, by muscle; 8 is everything the catalog gives no main muscle */
 const GRUPO = { peito: 1, dorsal: 2, trapezio: 2, lombar: 2, deltoide: 3, manguito: 3, biceps: 4, triceps: 4, antebraco: 4, quadriceps: 5, posterior: 5, panturrilha: 5, tibial: 5, adutor: 5, abdutor: 5, flexor: 5, gluteo: 6, abdomen: 7, obliquo: 7, pescoco: 8 };
 

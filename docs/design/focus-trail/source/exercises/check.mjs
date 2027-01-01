@@ -35,7 +35,9 @@ const dentro = (J) => {
 /* the table as written, with the distances that build.mjs measured, and the one the catalog gives today: they must agree */
 const { figuras, linhas } = gravada(), nova = tabela(), sem = (L) => JSON.stringify(L.map(([f, v, m]) => [f, { ...v, livre: undefined }, m])), Folga = folga({ Boneco, Pintor, Corpo3D }), segurado = preso({ Boneco, Pintor }), nomes = figuras.map(() => []), falhas = {}, falha = (k, i, x) => { (falhas[k] ||= []).push(`${nomes[i].slice(0, 2).join(' · ')}: ${x}`); };
 linhas.forEach(([, en, , k]) => nomes[k].push(en));
+const [parte, partes] = (process.argv[2] || '0/1').split('/').map(Number);   /* `check.mjs 0/4` to `3/4`, side by side, take a quarter of the time */
 figuras.forEach(([familia, escolhas, musculos], i) => {
+  if (i % partes !== parte) return;
   try {
     const r = Acervo.monta(familia, escolhas, musculos, 'f' + i), passos = r.ciclo ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875] : [0, 0.25, 0.5, 0.75, 1], P = passos.map((u) => Boneco.pose(r, u));
     const pontos = P.flatMap((J) => [...[J.L, J.R].flatMap((q) => [[q.gr, 18], [q.co, 28], [q.to, 36], [q.jo, 40]]), [J.P, 88], [J.O, 70]]);
@@ -69,7 +71,7 @@ figuras.forEach(([familia, escolhas, musculos], i) => {
       if (/\b([Ll]ying|[Pp]rone|[Ss]upine)\b/.test(n) && emPe > 0.75) falha('posture', i, 'should lie down');
       if (/[Bb]ent-over/.test(n) && emPe > 0.85) falha('posture', i, 'should bend over');
     }
-  } catch (e) { falha('error', i, e.message); }
+  } catch (e) { if (process.env.PILHA) console.log(e.stack); falha('error', i, e.message); }
 });
 const velha = JSON.stringify(linhas) !== JSON.stringify(nova.linhas) || sem(figuras) !== sem(nova.figuras);
 if (velha) falhas['table.js is old'] = ['run build.mjs'];

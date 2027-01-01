@@ -12,6 +12,8 @@ const Corpo3D = ((D) => {
   const n0 = D.n, p0 = bin(D.P, Int16Array), b0 = bin(D.B, Uint8Array), w0 = bin(D.W, Uint8Array), f0 = bin(D.F, Uint16Array), par = new Int32Array(n0); let N = n0; for (let i = 0; i < n0; i++) par[i] = p0[i * 3] === 0 ? i : N++;
   const P = new Float32Array(N * 3), B = new Uint8Array(N * 4), W = new Float32Array(N * 4), Q = new Uint16Array(f0.length * 2);
   for (let i = 0; i < n0; i++) { const j = par[i]; for (let k = 0; k < 3; k++) { P[i * 3 + k] = p0[i * 3 + k] / 20; if (j !== i) P[j * 3 + k] = (k ? 1 : -1) * p0[i * 3 + k] / 20; } for (let k = 0; k < 4; k++) { const b = b0[i * 4 + k], w = w0[i * 4 + k] / 255; if (j !== i) { B[i * 4 + k] = b; W[i * 4 + k] = w; B[j * 4 + k] = b < 5 ? b : b < 16 ? b + 11 : b - 11; W[j * 4 + k] = w; } else { B[i * 4 + k] = b; W[i * 4 + k] = w; } } }
+  /* the face is an egg: fullest at the cheeks, the chin drawn back */
+  for (let i = 0; i < N; i++) { const q = i * 3, y = P[q + 1], z = P[q + 2]; if (z < 598 || y > -60) continue; const w = Math.min(1, (-60 - y) / 50), t = z < 690 ? (690 - z) / 75 : Math.max(0, z - 715) / 75; P[q + 1] = y + w * (z < 690 ? 17 * t * t : -4 * Math.sin(Math.min(1, t) * Math.PI)); if (z < 660) P[q] *= 1 - 0.1 * w * (660 - z) / 50; }
   for (let q = 0; q < f0.length; q += 4) for (let k = 0; k < 4; k++) { Q[q + k] = f0[q + k]; Q[f0.length + q + k] = par[f0[q + 3 - k]]; }
   /* neighbours, for relaxing */
   const viz = Array.from({ length: N }, () => new Set()); for (let q = 0; q < Q.length; q += 4) for (let k = 0; k < 4; k++) { const a = Q[q + k], b = Q[q + (k + 1) % 4]; if (a !== b) { viz[a].add(b); viz[b].add(a); } }
@@ -83,5 +85,7 @@ const Corpo3D = ((D) => {
     return { P: B2, N: Y, T: FINO.T, meio: FINO.meio }; };
   /* a working muscle gets shorter and stands up; stretched, it lies flat. `ventres`: which points, how much, and the line it runs along */
   const incha = (A, X, ventres, maos) => { for (const { i, w, linhas, mm } of ventres) for (const s of [0, 1]) { let c = 0; for (const { v, L } of linhas) { let t = 0; for (let k = 1; k < v.length; k++) { const a = (s ? par[v[k - 1]] : v[k - 1]) * 3, b = (s ? par[v[k]] : v[k]) * 3; t += Math.hypot(A[a] - A[b], A[a + 1] - A[b + 1], A[a + 2] - A[b + 2]); } c += t / L; } c /= linhas.length; const f = Math.max(-0.35, Math.min(1, (1.0 - c) / 0.2)) * mm; for (let k = 0; k < i.length; k++) { const p = (s ? par[i[k]] : i[k]) * 3, h = f * w[k]; A[p] += X[p] * h; A[p + 1] += X[p + 1] * h; A[p + 2] += X[p + 2] * h; } } };
-  return { monta, refina, cantosFinos, par, mao, N, REST: P, TRI, F0: f0, NREST, PB, cantos, meioT: meio, tudo: { mais, menos, dot, cruz, uni, orto, tam, lerp, gira } };
+  /* which limb each point belongs to: 0 trunk and head, 1-2 arms, 3-4 thighs, 5-6 shins and feet. The hair of space runs between limbs */
+  const QUEM = []; const quem = (fino) => QUEM[+!!fino] ||= (() => { const de = (b) => b < 6 ? 0 : b < 11 ? 1 : b < 13 ? 3 : b < 16 ? 5 : b === 16 ? 0 : b < 22 ? 2 : b < 24 ? 4 : 6, A = Uint8Array.from({ length: N }, (_, i) => { let k = i * 4; for (let j = 1; j < 4; j++) if (W[i * 4 + j] > W[k]) k = i * 4 + j; return de(B[k]); }); if (!fino) return A; const C = new Uint8Array(FINO.M2); C.set(A); for (let e = 0; e < FINO.nE; e++) C[N + e] = A[FINO.par2[e * 2]]; for (let q = 0; q < FINO.nq; q++) C[N + FINO.nE + q] = A[Q[q * 4]]; return C; })();
+  return { monta, refina, quem, cantosFinos, par, mao, N, REST: P, TRI, F0: f0, NREST, PB, cantos, meioT: meio, tudo: { mais, menos, dot, cruz, uni, orto, tam, lerp, gira } };
 })(CORPO);
