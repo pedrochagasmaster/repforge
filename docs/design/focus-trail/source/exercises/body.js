@@ -72,7 +72,7 @@ const Boneco = (() => {
       }
       /* a hand that closes on the end of a bar has the bar along its palm */
       if (r.braco?.pino && !r.mina && !r.cru && (!r.lado || r.lado === e)) { const Q = cubo(r), v = v3(menos(gr, W(...Q.pino)), Q.s); ex = uni(mais(v, an, -dot(v, an))); }
-      { const v = uni(menos(jo, to)), n0 = pn ? Nq : F, n = uni(mais(n0, v, -dot(n0, v))); if (k.vira) { const w = k.vira * G, c = cruz(an, ex); ex = uni(mais(mais([0, 0, 0], ex, Math.cos(w)), c, Math.sin(w))); } const sola = mundo || (solto && pit < 110 * G ? [v, frenteDe(v, Xb, f)] : null); if (sola && !mundo && to[2] < 260) [pit, dedo] = livraPe(to[2], sola, pit); J[e] = { l, palma, diz, polegar: ex, dedo, virada: r.pega === 'n' ? 0 : r.supina ? 1 : -1, aberta: !segura(r, e), om, co, gr, ps, jo, to, pit, an, eixo: ex, sola }; }
+      { const v = uni(menos(jo, to)), n0 = pn ? Nq : F, n = uni(mais(n0, v, -dot(n0, v))); if (k.vira) { const w = k.vira * G, c = cruz(an, ex); ex = uni(mais(mais([0, 0, 0], ex, Math.cos(w)), c, Math.sin(w))); } const sola = mundo || (solto && pit < 110 * G ? [v, frenteDe(v, Xb, f)] : null); if (sola && !mundo && to[2] < 260) [pit, dedo] = livraPe(to[2], sola, pit); J[e] = { l, palma, diz, polegar: ex, dedo, virada: r.pega === 'n' ? 0 : r.supina ? 1 : -1, aberta: !r.punho && !segura(r, e), om, co, gr, ps, jo, to, pit, an, eixo: ex, sola }; }
     });
     /* a plate, or a dumbbell held by one end, in both hands: the palms press on it from the sides and the fingers run along it, never through it */
     const duas = !r.lado && (r.pecas || []).find((n) => n === 'placa' || n === 'um');
