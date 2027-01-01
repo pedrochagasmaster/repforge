@@ -31,6 +31,18 @@
 
   const DEFAULT_INSUFFICIENT_REASON = "untested";
 
+  // Evidence thresholds for proposing an adapted next block at Review completion.
+  // Exported so unit tests and callers read the exact same boundaries.
+  const NEXT_BLOCK_THRESHOLDS = Object.freeze({
+    minSessions: 2,
+    minComparableLifts: 2,
+    lowAdherenceRatio: 0.6,
+    solidAdherenceRatio: 0.75,
+    recoveryMinPatterns: 2,
+  });
+
+  const RECOVERY_PRIMARY_PATTERNS = Object.freeze(["knee-dominant", "horizontal press", "hip/hinge"]);
+
   const DAY_MS = 86400000;
 
   // Canonical evidence record shared by the producer, lifecycle model, and
@@ -432,6 +444,95 @@
     return patterns.sort((a,b) => order.indexOf(a.pattern)-order.indexOf(b.pattern) || a.slotId.localeCompare(b.slotId));
   }
 
+  /** @param {any[]} sufficient @param {any} meta */
+  function evaluateRecoveryPriority(sufficient, meta) {
+    if (meta?.recoveryPriority === true) {
+      return { priority: true, reason: String(meta.recoveryReason || "multi-pattern-decline") };
+    }
+    const rawPatterns = Array.isArray(meta?.recoveryQualifyingPatterns) ? meta.recoveryQualifyingPatterns : [];
+    const patterns = [...new Set(rawPatterns.filter((/** @type {any} */ p) => RECOVERY_PRIMARY_PATTERNS.includes(p)))];
+    if (patterns.length < NEXT_BLOCK_THRESHOLDS.recoveryMinPatterns) {
+      return { priority: false, reason: null };
+    }
+    const declined = sufficient.filter((/** @type {any} */ f) => f.outcome === "declined").length;
+    const maintained = sufficient.filter((/** @type {any} */ f) => f.outcome === "maintained").length;
+    const stalledCount = Number.isInteger(meta?.stalledCount) ? meta.stalledCount : 0;
+    const recurringFatigue = meta?.recurringFatigue === true;
+    // Missed sessions alone or a single decline never give recovery priority.
+    const clearSignal = declined >= 2
+      || (declined >= 1 && (stalledCount >= 1 || recurringFatigue))
+      || (recurringFatigue && declined + maintained >= 2);
+    if (!clearSignal) return { priority: false, reason: null };
+    return { priority: true, reason: recurringFatigue ? "recurring-fatigue" : "multi-pattern-decline" };
+  }
+
+  /** @param {number} observedSessions @param {number} comparableLifts @param {any[]} insufficient */
+  function nextBlockLimitationReason(observedSessions, comparableLifts, insufficient) {
+    if (observedSessions === 0 && insufficient.length === 0) return "no-sessions";
+    if (comparableLifts === 0 && insufficient.length > 0 && insufficient.every((/** @type {any} */ f) => f.reason === "missing-effort")) {
+      return "missing-effort";
+    }
+    const hasIncomparable = insufficient.some((/** @type {any} */ f) => f.reason === "changed-load" || f.reason === "incompatible-exposure");
+    if (comparableLifts === 0 && hasIncomparable) return "incomparable-data";
+    return "sparse-data";
+  }
+
+  /** @param {any} program @param {any} meta @param {any} log @param {any} now @param {any[]} [factsInput] */
+  function evaluateNextBlockEvidence(program, meta, log, now, factsInput) {
+    const norm = normalizeProgram(program, meta);
+    const facts = factsInput || normalizeEvidenceRecords(meta?.evidenceRecords, { scope: /** @type {any} */ ("current-block") })
+      .filter((/** @type {any} */ fact) => fact.scope === "current-block");
+    const sufficient = facts.filter((/** @type {any} */ f) => f && f.evidenceState === "sufficient" && OUTCOMES.includes(f.outcome));
+    const insufficient = facts.filter((/** @type {any} */ f) => f && f.evidenceState === "insufficient");
+    const programLiftCount = new Set(norm.exercises.map((ex) => ex.id).filter(Boolean)).size;
+    const requiredLifts = programLiftCount === 1 ? 1 : NEXT_BLOCK_THRESHOLDS.minComparableLifts;
+    const comparableLifts = sufficient.length;
+    const volume = norm.started && isoDate(now)
+      ? buildVolumeEvidence("block-to-date", program, meta, log, now)
+      : null;
+    const completedSessions = volume ? volume.completedSessions : 0;
+    const plannedSessions = volume ? (volume.period?.plannedSessions || volume.plannedSessions || 0) : norm.plannedSessionsPerWeek * norm.weeks;
+    const maxRecordSessions = sufficient.reduce((/** @type {number} */ max, /** @type {any} */ f) => Math.max(max, f.evidenceCount || 0), 0);
+    const observedSessions = Math.max(completedSessions, maxRecordSessions);
+    const adherenceRatio = plannedSessions > 0 && (completedSessions > 0 || sufficient.length === 0)
+      ? Math.min(1, completedSessions / plannedSessions)
+      : null;
+    const eligible = observedSessions >= NEXT_BLOCK_THRESHOLDS.minSessions && comparableLifts >= requiredLifts;
+    const limitationReason = eligible ? null : nextBlockLimitationReason(observedSessions, comparableLifts, insufficient);
+    const recovery = evaluateRecoveryPriority(sufficient, meta);
+    return {
+      eligible,
+      limitationReason,
+      comparableLifts,
+      requiredLifts,
+      programLiftCount,
+      completedSessions,
+      observedSessions,
+      plannedSessions,
+      adherenceRatio,
+      improved: sufficient.filter((/** @type {any} */ f) => f.outcome === "improved").length,
+      maintained: sufficient.filter((/** @type {any} */ f) => f.outcome === "maintained").length,
+      declined: sufficient.filter((/** @type {any} */ f) => f.outcome === "declined").length,
+      insufficientLifts: insufficient.length,
+      recoveryPriority: recovery.priority,
+      recoveryReason: recovery.reason,
+    };
+  }
+
+  /** @param {{ recoveryPriority?: boolean, eligible?: boolean }} nextBlock */
+  function reviewActionOrder(nextBlock) {
+    if (nextBlock.recoveryPriority) {
+      const order = ["recovery-week"];
+      if (nextBlock.eligible) order.push("generate-next-block");
+      order.push("repeat", "new-program", "schedule-repair", "reduce-volume", "guided-edit");
+      return order;
+    }
+    if (nextBlock.eligible) {
+      return ["generate-next-block", "repeat", "new-program", "schedule-repair", "reduce-volume", "guided-edit", "recovery-week"];
+    }
+    return ["repeat", "guided-edit", "new-program", "schedule-repair", "reduce-volume", "recovery-week"];
+  }
+
   function buildReviewCheckpoint(program, meta, log, now) {
     const norm = normalizeProgram(program, meta);
     const today = isoDate(now);
@@ -445,11 +546,11 @@
       observedOutcomes: sufficient.map((f) => ({ exerciseId: String(f.exerciseId ?? ""), outcome: f.outcome })),
       hasSufficientEvidence: sufficient.length > 0,
     };
-    if (!norm.started) return { ...base, lifecycle: "no-block", end: null, structuralActions: [] };
+    if (!norm.started) return { ...base, lifecycle: "no-block", end: null, structuralActions: [], actionOrder: [], nextBlock: null };
     const end = addDays(norm.started, norm.weeks * 7 - 1);
     const days = calendarDayDistance(norm.started, today);
     const isComplete = meta?.mesocycleStatus === "completed" || (Number.isFinite(days) && days >= norm.weeks * 7);
-    if (!isComplete) return { ...base, lifecycle: "active-block", end, structuralActions: [] };
+    if (!isComplete) return { ...base, lifecycle: "active-block", end, structuralActions: [], actionOrder: [], nextBlock: null };
     // "repeat" is the neutral continue path: always available at a completed
     // boundary, never performance-derived. progress/review are gated on
     // sufficient observed outcomes.
@@ -458,7 +559,15 @@
     if (sufficient.some((f) => f.outcome === "maintained")) actions.unshift("repeat");
     if (sufficient.some((f) => f.outcome === "declined")) actions.unshift("review");
     if (meta?.recoveryEligible === true) actions.unshift("recovery-week");
-    return { ...base, lifecycle: "block-complete", end, structuralActions: [...new Set(actions)] };
+    const nextBlock = evaluateNextBlockEvidence(program, meta, log, now, facts);
+    return {
+      ...base,
+      lifecycle: "block-complete",
+      end,
+      structuralActions: [...new Set(actions)],
+      actionOrder: reviewActionOrder(nextBlock),
+      nextBlock,
+    };
   }
 
   // EvidenceSeries — strength evidence for one exercise under one scope.
@@ -928,6 +1037,8 @@
     FINDINGS_VERSION,
     buildFindings,
     EVIDENCE_SCOPES,
+    NEXT_BLOCK_THRESHOLDS,
+    evaluateNextBlockEvidence,
     normalizeEvidenceRecord,
     normalizeEvidenceRecords,
     compareChronology,

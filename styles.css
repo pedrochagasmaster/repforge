@@ -8940,7 +8940,7 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel .blockprogress > p{margin:2px 0 0}
 #stats #reviewPanel .blockprogress > p b{font-weight:var(--weight-semibold);color:var(--color-ink)}
 #stats #reviewPanel .blockprogress > p:nth-child(2) b{font-size:var(--font-size-subtitle)}
-#stats #reviewPanel .section-label:has(+ :is(.review__outcomes,.review__actions,.review__diff)){margin:var(--space-26) 0 var(--space-8);font-size:var(--font-size-subtitle);letter-spacing:0;line-height:var(--line-standard);text-transform:none;color:var(--color-ink)}
+#stats #reviewPanel .section-label:has(+ :is(.review__outcomes,.review__actions,.review__diff,.review__primary,.review__limitation)){margin:var(--space-26) 0 var(--space-8);font-size:var(--font-size-subtitle);letter-spacing:0;line-height:var(--line-standard);text-transform:none;color:var(--color-ink)}
 #stats #reviewPanel > .section-label:first-child{margin-top:0}
 #stats #reviewPanel .review__outcomes{color:var(--color-ink)}
 /* Observed outcomes, one group per verdict: a hairline between groups, the outcome's word as the group's heading with
@@ -8962,9 +8962,16 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel .review__diff li+li{border-top:1px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__diff li{padding:var(--space-8) 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 #stats #reviewPanel .review__diff+.review__diff{margin-top:var(--space-12)}
+#stats #reviewPanel .review__primary{margin:0 0 var(--space-12)}
+#stats #reviewPanel .review__primary-cta{width:100%}
+#stats #reviewPanel .review__primary-sub,#stats #reviewPanel .review__limitation{margin:var(--space-8) 0 var(--space-12);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+#stats #reviewPanel .review__primary-sub:first-child{margin-top:0}
 #stats #reviewPanel .review__actions{padding:0 var(--space-16)}
 #stats #reviewPanel .review__action+.review__action{border-top:1px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
+#stats #reviewPanel .review__action-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+#stats #reviewPanel .review__action-sub{font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+#stats #reviewPanel .review__proposal-editor{margin:var(--space-12) 0}
 #stats #reviewPanel .review__action .chevron{flex:none;color:var(--color-ink-secondary)}
 @media (hover: hover) and (pointer: fine){#stats #reviewPanel .review__action:hover{background:var(--well)}}
 #stats #reviewPanel .review__action.is-pressed{background:var(--row-pressed-bg)}

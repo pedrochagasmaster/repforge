@@ -364,4 +364,113 @@ assert.equal(futureWeek.status, "not-started", "future program start reports wee
 assert.equal(futureThisWeek.periodStatus, "not-started", "future program start reports this-week volume not-started");
 assert.equal(futureBlock.periodStatus, "not-started", "future program start reports block-to-date volume not-started");
 
+// Issue #1106: Next-block evidence thresholds, action ordering, and recovery priority.
+{
+  assert.equal(model.NEXT_BLOCK_THRESHOLDS.minSessions, 2);
+  assert.equal(model.NEXT_BLOCK_THRESHOLDS.minComparableLifts, 2);
+
+  const nbProgram = [
+    { id: "bench", day: "Day 1", sets: 3, primary: "Chest" },
+    { id: "squat", day: "Day 2", sets: 3, primary: "Quads" },
+    { id: "row", day: "Day 3", sets: 3, primary: "Back" },
+  ];
+  const nbMeta = { started: "2026-08-03", mesocycleLengthWeeks: 4, mesocycleStatus: "completed", blockId: "blk-1" };
+  const nbNow = "2026-08-31T12:00:00";
+
+  // Active block remains strictly read-only.
+  const activeReview = model.buildReviewCheckpoint(nbProgram, { ...nbMeta, mesocycleStatus: "active" }, [], "2026-08-17T12:00:00");
+  assert.equal(activeReview.lifecycle, "active-block");
+  assert.deepEqual(activeReview.structuralActions, []);
+  assert.deepEqual(activeReview.actionOrder, []);
+  assert.equal(activeReview.nextBlock, null);
+
+  // Sparse data (no sessions): ineligible, explains limitation, repeat first, recovery last, new-program offered.
+  const noSessions = model.buildReviewCheckpoint(nbProgram, { ...nbMeta, evidenceRecords: [] }, [], nbNow);
+  assert.equal(noSessions.nextBlock.eligible, false);
+  assert.equal(noSessions.nextBlock.limitationReason, "no-sessions");
+  assert.equal(noSessions.nextBlock.recoveryPriority, false);
+  assert.equal(noSessions.actionOrder[0], "repeat", "sparse data puts literal repeat first, not recovery");
+  assert.ok(noSessions.actionOrder.includes("new-program"), "Review offers creating a new program");
+  assert.equal(noSessions.actionOrder.at(-1), "recovery-week", "recovery is still available without false priority");
+  assert.ok(!noSessions.actionOrder.includes("generate-next-block"));
+
+  // Missing effort records: ineligible with missing-effort limitation.
+  const missingEffort = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "insufficient", evidenceCount: 2, reason: "missing-effort" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 2, reason: "missing-effort" },
+    ],
+  }, [], nbNow);
+  assert.equal(missingEffort.nextBlock.eligible, false);
+  assert.equal(missingEffort.nextBlock.limitationReason, "missing-effort");
+
+  // Incomparable history: ineligible with incomparable-data limitation.
+  const incomparable = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "insufficient", evidenceCount: 2, reason: "changed-load" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 2, reason: "incompatible-exposure" },
+    ],
+  }, [], nbNow);
+  assert.equal(incomparable.nextBlock.eligible, false);
+  assert.equal(incomparable.nextBlock.limitationReason, "incomparable-data");
+
+  // Only 1 comparable lift in a 3-lift program: below threshold -> sparse-data.
+  const oneLift = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 3, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 1, reason: "single-observation" },
+    ],
+  }, [], nbNow);
+  assert.equal(oneLift.nextBlock.eligible, false);
+  assert.equal(oneLift.nextBlock.limitationReason, "sparse-data");
+
+  // Single-exercise program meets threshold with 1 comparable lift (>= 2 sessions).
+  const singleProgram = model.buildReviewCheckpoint([{ id: "bench", day: "Day 1", sets: 3, primary: "Chest" }], {
+    ...nbMeta,
+    evidenceRecords: [{ exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 2, outcome: "improved" }],
+  }, [], nbNow);
+  assert.equal(singleProgram.nextBlock.eligible, true);
+  assert.equal(singleProgram.actionOrder[0], "generate-next-block");
+
+  // Mixed results meeting threshold: generate-next-block is primary, recovery NOT prioritized from one decline.
+  const mixed = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "row", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryQualifyingPatterns: ["knee-dominant"],
+    stalledCount: 0,
+    recurringFatigue: false,
+  }, [], nbNow);
+  assert.equal(mixed.nextBlock.eligible, true);
+  assert.equal(mixed.nextBlock.recoveryPriority, false, "single primary pattern decline never prioritizes recovery");
+  assert.equal(mixed.actionOrder[0], "generate-next-block");
+  assert.equal(mixed.actionOrder.at(-1), "recovery-week");
+  assert.ok(mixed.actionOrder.includes("new-program"));
+  assert.ok(mixed.actionOrder.includes("repeat"));
+
+  // Clear multi-pattern decline/fatigue gives recovery priority while keeping generate-next-block available.
+  const fatigued = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "row", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryQualifyingPatterns: ["knee-dominant", "horizontal press"],
+    stalledCount: 1,
+    recurringFatigue: true,
+  }, [], nbNow);
+  assert.equal(fatigued.nextBlock.eligible, true);
+  assert.equal(fatigued.nextBlock.recoveryPriority, true);
+  assert.equal(fatigued.nextBlock.recoveryReason, "recurring-fatigue");
+  assert.equal(fatigued.actionOrder[0], "recovery-week");
+  assert.equal(fatigued.actionOrder[1], "generate-next-block");
+}
+
 console.log("PASS: progress evidence model matrix");

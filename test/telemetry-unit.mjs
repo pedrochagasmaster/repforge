@@ -82,6 +82,11 @@ function boot({ storage = memoryStorage(), adapter, onReject, crypto } = {}) {
     assert.equal(properties.app_version, "112.98d5335", name);
     assert.equal(properties.release_channel, "preview", name);
   }
+  for (const action of ["next_block", "repeat", "schedule_repair", "reduce_volume", "recovery_week", "guided_edit", "new_program"]) {
+    assert.equal(Telemetry.capture("block_transition_chosen", { action }), true, `block_transition_chosen ${action}`);
+  }
+  assert.equal(Telemetry.capture("block_transition_chosen", { action: "unknown_path" }), false);
+  assert.equal(Telemetry.capture("block_transition_chosen", { action: "next_block", exercise: "Bench press" }), false);
 }
 
 {
