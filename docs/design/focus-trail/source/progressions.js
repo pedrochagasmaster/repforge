@@ -38,6 +38,6 @@ class Progressoes {
   /* what the hands do between two loads: take one off, or trade one for another */
   trocaAnilhas(e, de, para) {
     if (e.barra == null) return ''; const A = this.soma(e, de), B = this.soma(e, para), fica = B.slice(), sai = A.filter((x) => { const i = fica.indexOf(x); if (i < 0) return true; fica.splice(i, 1); return false; }), n = (L) => L.map((x) => this.num(x)).join(' e a de '), onde = e.ponta ? '.' : ' de cada lado.';
-    return sai.length > 2 || fica.length > 1 ? ' Monte ' + this.placas(e, para) + '.' : sai.length && fica.length ? ' Troque a de ' + n(sai) + ' pela de ' + n(fica) + onde : sai.length ? ' Tire a de ' + n(sai) + onde : fica.length ? ' Ponha mais uma de ' + n(fica) + onde : '';
+    return sai.length > 2 || fica.length > 1 ? ' Monte ' + this.placas(e, para) + '.' : sai.length && fica.length ? ' Troque a de ' + n(sai) + ' pela de ' + n(fica) + onde : sai.length ? ' Tire a de ' + n(sai) + onde : fica.length ? ' Ponha uma de ' + n(fica) + onde : '';
   }
 }

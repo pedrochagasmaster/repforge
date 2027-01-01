@@ -42,11 +42,10 @@ Aqui você costuma perder {a} por série. | You usually lose {a} per set here.
 Semana de recuperação: menos séries e mais folga. | Recovery week: fewer sets, more reps left.
 É o halter mais leve daqui. O plano pedia de {a} a {b} reps. | It's the lightest dumbbell here. The plan asked for {a} to {b} reps.
 Faça um lado inteiro, depois o outro. | Finish one side, then do the other.
-Bolinha cheia é rep para fazer. Vazia é a que sobra. | A full dot is a rep to do. An empty one is a rep left.
+Bolinha cheia é rep para fazer. Vazia é a que sobra. | A full dot is a rep to do. An empty one is a rep to spare.
 Da última vez você fez {a} aqui. | Last time you did {a} here.
 Hoje você escolheu repetir. | You chose to repeat it today.
-Faça {a} reps de {b} reps previstos | Do {a} of {b} predicted reps
-Faça {a} rep de {b} reps previstos | Do {a} of {b} predicted reps
+Faça {a} de {b} reps previstas | Do {a} of {b} predicted reps
 Faça {a} de {b} previstos | Do {a} of {b} predicted
 Faça {a} e sinta quantas sobram. | Do {a} and feel how many are left.
 Faça {a} e sinta quantos sobram. | Do {a} and feel how much is left.
@@ -54,7 +53,7 @@ Faça {a} segundos e sinta quantos sobram. | Do {a} seconds and feel how many ar
 Faça {a} metros e sinta quantos sobram. | Do {a} meters and feel how many are left.
 Sem previsão por enquanto. Esta série já ajuda. | No prediction yet. This set will help.
 É a carga do seu treino. Esta série mostra se é a sua. | It's the load in your program. This set shows if it's yours.
-Estimei pelo seu peso. Esta série mostra a sua carga. | Estimated from your body weight. This set finds your load.
+Estimei pelo seu peso. Esta série mostra a sua carga. | Estimated from your bodyweight. This set finds your load.
 Primeira vez aqui. Esta série mostra a sua carga. | First time here. This set finds your load.
 Primeira vez aqui. Esta série mostra quanto você aguenta. | First time here. This set shows how many you can do.
 Primeira vez aqui. Faça um lado inteiro, depois o outro. | First time here. Finish one side, then do the other.
@@ -96,14 +95,14 @@ Troque a de {a} pela de {b} de cada lado. | Swap the {a} for the {b} on each sid
 Troque a de {a} pela de {b}. | Swap the {a} for the {b}.
 Tire a de {a} de cada lado. | Take the {a} off each side.
 Tire a de {a}. | Take the {a} off.
-Ponha mais uma de {a} de cada lado. | Add a {a} on each side.
-Ponha mais uma de {a}. | Add a {a}.
+Ponha uma de {a} de cada lado. | Add a {a} on each side.
+Ponha uma de {a}. | Add a {a}.
 Monte {a} de cada lado. | Load {a} per side.
 Monte {a} na ponta. | Load {a} on the end.
 Monte barra vazia. | Use the empty bar.
 na pesada, para {a} | on the heavy set, for {a}
-As mais leves sobem junto, para {a}. | The lighter ones go up too, to {a}.
-As mais leves descem junto, para {a}. | The lighter ones go down too, to {a}.
+As mais leves também sobem, para {a}. | The lighter ones go up too, to {a}.
+As mais leves também descem, para {a}. | The lighter ones go down too, to {a}.
 Ela sobe quando der {a} reps com folga. | It goes up when you get {a} reps with some left.
 # warm-up
 Aqueça só com a barra. | Warm up with just the bar.
@@ -173,18 +172,22 @@ Quantas sobraram? | How many were left?
 Se ainda desse para fazer {a}, toque {b}. | If you could still do {a}, tap {b}.
 Não sei | Not sure
 {a} ou mais | {a} or more
-Menos {a} | Less {a}
-Mais {a} | More {a}
+Menos {a} | {a} less
+Mais {a} | {a} more
 Digitar a carga | Type the load
 Digitar as reps | Type the reps
 Digitar os segundos | Type the seconds
 Digitar os metros | Type the meters
 Digitar a distância | Type the distance
-Digitar o seu peso | Type your body weight
+Digitar o seu peso | Type your bodyweight
 {a} feitos | {a} done
+{a} feitas | {a} done
+{a} feita | {a} done
 {a} feitos, {b} sobrando | {a} done, {b} left
-{a} feitos, {b} sobrando, {c} parciais | {a} done, {b} left, {c} partials
-{a} feitos, {b} sobrando, 1 parcial | {a} done, {b} left, 1 partial
+{a} feitas, {b} sobrando | {a} done, {b} left
+{a} feita, {b} sobrando | {a} done, {b} left
+{a} feitas, {b} sobrando, {c} parciais | {a} done, {b} left, {c} partials
+{a} feitas, {b} sobrando, 1 parcial | {a} done, {b} left, 1 partial
 Como foi essa série? | How was that set?
 Máxima | All out
 Difícil | Hard
@@ -199,7 +202,7 @@ parado, toque para seguir | paused, tap to go on
 Parar o descanso | Pause the rest
 Continuar o descanso | Resume the rest
 Recomeçar o descanso | Restart the rest
-Tirar 30 segundos | Take off 30 seconds
+Tirar 30 segundos | Take 30 seconds off
 Somar 30 segundos | Add 30 seconds
 Descanso. Arraste para mudar. | Rest. Drag to change.
 Como previsto. | As predicted.
@@ -300,10 +303,10 @@ Não foi lenta | It wasn't slow
 Sim | Yes
 Não | No
 Ir para {a} | Go to {a}
-Concluir sessão | Finish session
+Concluir sessão | Finish workout
 Finalizar | Finish
 Últimas sessões, hoje e a próxima | Last sessions, today and next
-Sessão concluída | Session done
+Sessão concluída | Workout complete
 Ontem, {a} exercícios, {b} séries | Yesterday, {a} exercises, {b} sets
 {a} exercícios, {b} séries | {a} exercises, {b} sets
 O que hoje mudou na próxima sessão | What today changed for next time
@@ -326,7 +329,7 @@ Quero mais uma série | I want one more set
 Treino de hoje | Today's workout
 {a} de {b} exercícios feitos | {a} of {b} exercises done
 Treino de hoje, {a} de {b} exercícios feitos | Today's workout, {a} of {b} exercises done
-Notas, peso e data | Notes, body weight and date
+Notas, peso e data | Notes, bodyweight and date
 Encerrar o treino | End the workout
 Tudo bem. O que fazemos? | No problem. What now?
 {a} primeiro | {a} first
@@ -372,8 +375,8 @@ Neste exercício | On this exercise
 Sobre o treino de hoje | About today's workout
 Altura do banco, pegada, ajuste da máquina | Bench height, grip, machine setting
 Como você está se sentindo | How you feel
-Seu peso hoje, se quiser | Your body weight today, if you like
-Seu peso hoje, que entra na carga de {L} | Your body weight today, part of the load for {L}
+Seu peso hoje, se quiser | Your bodyweight today, if you like
+Seu peso hoje, que entra na carga de {L} | Your bodyweight today, part of the load for {L}
 Dia do treino | Workout date
 Pronto | Done
 Encerrar por hoje? | End for today?
@@ -403,8 +406,8 @@ Falar em vez de digitar | Speak instead of typing
 Diga, por exemplo: 100 quilos, 8 reps. | Say, for example: 225 pounds, 8 reps.
 O mais perto que dá para montar é {a}. | The closest you can load is {a}.
 # something to ask
-Seu peso | Your body weight
-Quanto você pesa hoje? | What's your body weight today?
+Seu peso | Your bodyweight
+Quanto você pesa hoje? | What's your bodyweight today?
 Aqui o seu corpo faz parte da carga. | Your body is part of the load here.
 Agora não | Not now
 Os dois lados juntos ou um de cada vez? | Both sides together or one at a time?
@@ -416,7 +419,7 @@ Os {a} da última vez eram em cada mão? | Were last time's {a} in each hand?
 Em cada mão | In each hand
 Os dois somados | Both together
 Mudar resposta | Change my answer
-Aparelho ocupado, dor ou pouco tempo? Toque em ··· lá em cima. | Machine taken, pain or little time? Tap ··· at the top.
+Aparelho ocupado, dor ou pouco tempo? Toque em ··· lá em cima. | Machine taken, in pain or short on time? Tap ··· at the top.
 # the day did not go as planned
 Dois exercícios caíram na última sessão. | Two exercises dropped last session.
 {a} exercícios caíram na última sessão. | {a} exercises dropped last session.
@@ -451,11 +454,11 @@ Treino apagado | Workout deleted
 Nada foi para o histórico | Nothing went to your history
 O que aconteceu? | What happened?
 Só se quiser dizer. O treino some de vez quando você sair daqui. | Only if you want to say. The workout is gone for good when you leave.
-Sem tempo | No time
+Sem tempo | Out of time
 Dor | Pain
 Equipamento | Equipment
 Sem recuperação | Not recovered
-Agenda mudou | Plans changed
+Agenda mudou | Schedule changed
 Outro | Other
 Trazer de volta | Bring it back
 Motivo, se quiser dizer | Reason, if you want to say
@@ -473,7 +476,7 @@ O celular não abriu o treino. | Your phone couldn't open the workout.
 Deixe esta tela aberta e tente de novo. | Keep this screen open and try again.
 Voltar para {a} | Return to {a}
 Desfazer | Undo
-No lugar de {a} | Instead of {a}
+No lugar de {a} | In place of {a}
 Encosto no furo 3 | Back pad in hole 3
 # outside the screen
 Voltar ao treino | Back to the workout
@@ -488,9 +491,9 @@ quinta-feira, 12 de março | Thursday, March 12
 # why
 Por que {a}? | Why {a}?
 aquecer assim | warm up like this
-Suas últimas {a} sessões mostram uma força de cerca de {b} para uma rep. | Your last {a} sessions show a strength of about {b} for one rep.
-Sua última série mostra uma força de cerca de {b} para uma rep. | Your last set shows a strength of about {b} for one rep.
-Suas séries de hoje mostram uma força de cerca de {b} para uma rep. | Today's sets show a strength of about {b} for one rep.
+Suas últimas {a} sessões mostram uma força de cerca de {b} para uma rep. | Your last {a} sessions show you can lift about {b} for one rep.
+Sua última série mostra uma força de cerca de {b} para uma rep. | Your last set shows you can lift about {b} for one rep.
+Suas séries de hoje mostram uma força de cerca de {b} para uma rep. | Today's sets show you can lift about {b} for one rep.
 Com {a}, isso dá {b}, já contando o cansaço. | With {a}, that's {b}, counting fatigue.
 Com {a}, isso dá {b}. | With {a}, that's {b}.
 Seu treino pede {a} reps somando as {b} séries. Se uma render menos, as outras cobrem. | Your program asks for {a} reps across {b} sets. If one falls short, the others make up for it.
@@ -568,7 +571,7 @@ Abdutores | Abductors
 Flexores do quadril | Hip flexors
 Oblíquos | Obliques
 Pescoço | Neck
-Com mais carga, comece por {a}. | With more weight, start from {a}.
+Com mais carga, espere umas {a}. | With more weight, expect about {a}.
 Voltar ao treino. | Back to the workout.
 {a} de cada lado. | {a} per side.
 {a} na ponta. | {a} on the end.
@@ -581,7 +584,7 @@ Próximo exercício. | Next exercise.
 Falta finalizar o treino. | Workout still to finish.
 Falta finalizar. | Still to finish.
 Último exercício feito. | Last exercise done.
-Sessão concluída. | Session done.
+Sessão concluída. | Workout complete.
 para {a} s | for {a} s
 por {a} m | for {a} m
 por {a} s | for {a} s
