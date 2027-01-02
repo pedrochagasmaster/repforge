@@ -8,7 +8,7 @@ precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 
 void main(){ gl_Position = vec4(p.x / tela.x * 2. - 1., 1. - p.y / tela.y * 2., -p.z / 8000., 1.); vn = n; vt = t; casa = floor((t + .02) / 8.) * 8.; vm = int(m + .5); }`;
   const FS = `#version 300 es
 precision highp float; precision highp sampler2DArray; in vec2 vn; in vec2 vt; flat in vec2 casa; flat in int vm; out vec4 cor;
-uniform sampler2DArray mats; uniform sampler2D alto, musc, veste, raios; uniform int camada[16]; uniform int fogo; uniform vec2 tam; uniform vec2 tela; uniform float nit, forca, raio; uniform ivec3 tem;
+uniform sampler2DArray mats; uniform sampler2D alto, musc, veste, raios; uniform int camada[17]; uniform int fogo; uniform vec2 tam; uniform vec2 tela; uniform float nit, forca, raio; uniform ivec3 tem;
 float le(sampler2D s, vec2 t){ return texture(s, (clamp(t, casa, casa + 7.) + .5) / tam).r * 255.; }
 vec3 mat(int c, vec2 q){ return texture(mats, vec3(q * .49609375 + .5, float(c))).rgb; }
 void main(){
@@ -90,7 +90,7 @@ precision highp float; uniform highp sampler2D perto; uniform sampler2D de; unif
   /* F: what the painter gathered. `o`: the same options its own finish takes */
   const pinta = (F, o) => {
     const { w, h, K, PV, nv, IX, grupos, linhas, LB, fotos, punhos } = F, U = X.corpo.U, usados = new Set(); g.bindVertexArray(null); g.disable(g.CULL_FACE); g.disable(g.DITHER);
-    const cam = new Int32Array(16); o.mats.forEach((M, i) => { if (M && i < 16) cam[i] = esfera(M, usados); }); const fogo = o.laranja ? esfera(o.laranja, usados) : 0, TW = o.tw, TH = o.th, R = o.folga;
+    const cam = new Int32Array(17); o.mats.forEach((M, i) => { if (M && i < 17) cam[i] = esfera(M, usados); }); const fogo = o.laranja ? esfera(o.laranja, usados) : 0, TW = o.tw, TH = o.th, R = o.folga;
     g.bindBuffer(g.ARRAY_BUFFER, X.bp); g.bufferData(g.ARRAY_BUFFER, PV.subarray(0, nv * 6), g.STREAM_DRAW); const ix = (A) => { let b = X.uv.get(A); if (!b) { b = g.createBuffer(); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, b); g.bufferData(g.ELEMENT_ARRAY_BUFFER, A, g.STATIC_DRAW); X.uv.set(A, b); } return b; }, uv = (A) => { let b = X.uv.get(A); if (!b) { b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, A, g.STATIC_DRAW); X.uv.set(A, b); } return b; };
     if (F.ni) { g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, X.bi); g.bufferData(g.ELEMENT_ARRAY_BUFFER, IX.subarray(0, F.ni), g.STREAM_DRAW); }
     /* draws one gathered group. Column 5 of a vertex is its material, or how much its normal points at the eye */
