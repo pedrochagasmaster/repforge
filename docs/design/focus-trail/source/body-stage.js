@@ -18,7 +18,7 @@ class CorpoNoPalco {
       const r = Catalogo.receita(q.e.linha), alto = (r.movel || []).filter(([n]) => n === 'fixa' || n === 'argolas'), dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
       if (d >= T) k.t0 = null;
       const corre = q.e.tipo === 'longo', u = corre ? (!parado && conta ? Boneco.momento(r, h) : Catalogo.pose(q.e.linha)) : d >= 0 && d < T ? Boneco.momento(r, d) : d < 0 && k.t0 != null && k.de ? k.de * (0.5 + 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, 1 + d / 0.7)))) : 0;
-      return this.boneco(tela, q.e, { W, H: 300, larg: s.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+      return this.boneco(tela, q.e, { W, H: 300, larg: s.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, chaoFixo: true, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
     };
     const roda = () => {
       if (parado || this._roda) return; this._roda = true; let antes = 0;
