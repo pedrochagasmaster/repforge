@@ -4,7 +4,7 @@ class CorpoNoPalco {
   noCinto(kg) { kg = Math.round(this.quilos(kg) / 1.25) * 1.25; let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
   tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
   boneco(tela, e, o) {
-    const r = o.r || Catalogo.receita(e.linha), esc = this.props.escuro && !this._quadro?.quente, quente = this._quadro?.quente, tinta = esc ? '#CDB79F' : quente ? '#E2CBAC' : '#C2A382', fogo = esc ? '#F2703B' : '#E04E14';
+    const r = o.r || Catalogo.receita(e.linha), esc = this.props.escuro && !this._quadro?.quente, quente = this._quadro?.quente, tinta = esc ? '#CDB79F' : quente ? '#E2CBAC' : '#BC9872', fogo = esc ? '#F2703B' : '#E04E14';
     return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 1.5, une: esc ? '#14100D' : quente ? '#6E2C14' : '#7D6147', cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.somaFig(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, lente: this.marco(tela), ...o, kg: this.quilos(o.kg ?? e.kg), r: undefined });
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
@@ -18,7 +18,7 @@ class CorpoNoPalco {
       const r = Catalogo.receita(q.e.linha), alto = (r.movel || []).filter(([n]) => n === 'fixa' || n === 'argolas'), dorme = k.pose.endsWith('descansa'), T = (r.ritmo || [1.9, 0.25, 1.15, 0.55]).reduce((a, b) => a + b, 0), d = k.t0 == null ? -1 : (performance.now() - k.t0) / 1000, h = this.tempoDe(), conta = q.corpo === 'segura' && h > 0;
       if (d >= T) k.t0 = null;
       const corre = q.e.tipo === 'longo', u = corre ? (!parado && conta ? Boneco.momento(r, h) : Catalogo.pose(q.e.linha)) : d >= 0 && d < T ? Boneco.momento(r, d) : d < 0 && k.t0 != null && k.de ? k.de * (0.5 + 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, 1 + d / 0.7)))) : 0;
-      return this.boneco(tela, q.e, { W, H: 300, larg: s.W * (this.palcoVezes() > 1.5 ? this.palcoVezes() * 0.9 : 1) - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, chaoFixo: true, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
+      return this.boneco(tela, q.e, { W, H: 300, larg: s.W * (this.props.altura <= 690 ? this.palcoVezes() * 0.9 : 1) - 16, u: dorme ? 0 : u, r: dorme ? alto.length || corre || q.e.lado ? Repouso.emPe : Repouso.sentado : null, como: dorme && !alto.length ? null : r, movel: dorme ? alto : null, menor: 1230, pe: 34, margem: 0.08, chaoFixo: true, kg: k.kg, giro: k.giro, calor: q.corpo === 'segura' && !corre ? Math.max(0, Math.min(1, h / (q.alvo || 1))) : null, refaz });
     };
     const roda = () => {
       if (parado || this._roda) return; this._roda = true; let antes = 0;
