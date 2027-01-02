@@ -3797,7 +3797,7 @@ function reviewPrimaryPatternFor(exercise,slot){
 function reviewBlockLogRows(meta=state.programMeta||{}){
   const Model=RepForgeProgressModel;
   const scopedMeta={...meta,blockId:meta.blockId??snapshotBlockId(state)};
-  return Model.blockEvidenceRows(readLogRows(),scopedMeta,today());
+  return Model.blockEvidenceRows(readLogRows(),scopedMeta);
 }
 /** Anchor weekly fatigue inspection on the end of the block's actual execution window
  *  so extended blocks and delayed Review visits still attribute late-block fatigue accurately.
@@ -11043,7 +11043,7 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,blockId:snapshotBlockId(state),
-    completedAt:state.programMeta?.completedAt||null,asOf:today()};
+    completedAt:state.programMeta?.completedAt||null};
   const series=Model.buildStrengthEvidence(scope,key,rows,meta);
   if(series.comparisonConvention!==convention)return notComparable;
   const matches=series.points.map((point,index)=>({point,index})).filter(({point})=>String(point.session)===String(session));
@@ -11057,7 +11057,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
   const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,asOf:today()};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null};
   const rows=evidenceRows||strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
   const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
@@ -11096,7 +11096,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
 function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,asOf:today()};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null};
   const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[],keys=new Set();
   for(const ex of prog.exercises)keys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
   const rowsByLift=new Map();
