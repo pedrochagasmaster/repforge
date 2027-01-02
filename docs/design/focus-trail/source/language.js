@@ -16,7 +16,7 @@ const Idioma = (() => {
   const solto = (t) => { falta.add(t); return numeros(t); }, parte = (t) => um(t) ?? (t.includes(', ') ? t.split(', ').map((x) => um(x) ?? solto(x)).join(', ') : solto(t));
   const en = (t) => {
     if (t === ',') return '.'; const c = t.replace(/\u00a0/g, ' '), s = c.trim(); if (!s) return t; if (visto.has(t)) return visto.get(t);
-    let r = um(s); if (r == null) { const P = s.split(/(?<=[.?!])\s+(?=[A-ZÀ-Ú0-9])/); if (P.length > 1) r = P.map(parte).join(' '); } if (r == null) r = parte(s);
+    let r = um(s); if (r == null && / Por quê\?$/.test(s)) r = (um(s.slice(0, -9)) ?? solto(s.slice(0, -9))) + ' ' + (um('Por quê?') ?? 'Why?'); if (r == null) { const P = s.split(/(?<=[.?!])\s+(?=[A-ZÀ-Ú0-9])/); if (P.length > 1) r = P.map(parte).join(' '); } if (r == null) r = parte(s);
     r = c.match(/^\s*/)[0] + r.replace(/(\d) (?=(?:lb|kg|km|reps?|m|s|min)\b)/g, '$1\u00a0') + c.match(/\s*$/)[0];   /* a number stays with its unit */ if (visto.size > 4000) visto.clear(); visto.set(t, r); return r;
   };
   const lb = (t) => t.replace(/\bkg\b/g, 'lb').replace(/\b100 quilos\b/, '225 libras');

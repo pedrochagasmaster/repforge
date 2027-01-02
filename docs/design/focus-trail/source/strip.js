@@ -20,10 +20,12 @@ class ForaDoFoco {
     if (resto <= 0 && s.modo === 'descanso') this.passa({ ...this.fechaDescanso(s, this.lista()[s.ex]), resto: null, modo: 'antes', kg: null, acabou: Date.now(), passou: 0 }); else this.setState({ resto: resto <= 0 && s.modo === 'antes' ? null : Math.max(0, resto) });
   }
   /* Another screen of the app over the workout. The workout closes down into the strip and opens again from it; the load makes the trip. */
-  outra(el) {
-    if (!el.firstChild) { const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}) }); }
-    const raiz = el.parentNode; this._preso = true; [...raiz.children].forEach((c) => { c.inert = c !== el && !c.matches('.tira'); }); if (this._indo) { this._indo = false; this.viaja(el, 1); }
+  /* another section of the app over the workout: it stays below the strip, and the rest goes on */
+  secao(el) {
+    const raiz = el.parentNode, S = this._sec?.el === el ? this._sec : this._sec = new Secao(this, el), s = this.est(); this._preso = true; [...raiz.children].forEach((c) => { c.inert = s.cartao ? !c.matches('.cartaz') : c !== el && !c.matches('.tira'); }); S.mostra(); if (this._indo) { this._indo = false; this.viaja(el, 1); }
   }
+  /* from one section to another. Hoje is the page below them all */
+  vaiAba(i, r, a, f) { const s = this.est(), corre = !!s.comecou && !s.salvo; this.toque(6); clearTimeout(this._a); if (!i && !r) { const el = document.querySelector('[data-secao="' + this._id + '"]'), fim = () => { this._sec = null; this.setState({ secao: null, fora: false, hoje: true }); }; if (el && !this.quieto()) { this._sec = null; el.animate({ opacity: [1, 0] }, { duration: 160, fill: 'forwards' }).onfinish = fim; } else fim(); return; } this.setState({ secao: { aba: i, r, a, f, v: this._vS = (this._vS || 0) + 1 }, folha: null, olha: null, aviso: null, fora: corre }); }
   viaja(el, rumo, fim = () => {}) {
     const raiz = el.parentNode, tira = raiz.querySelector(':scope > .tira'), W = raiz.offsetWidth, H = raiz.offsetHeight, x = tira.offsetLeft, y = tira.offsetTop, w = tira.offsetWidth, h = tira.offsetHeight, R = 30;
     const furo = (a, b, c, d, r) => `path(evenodd,"M0 0H${W}V${H}H0ZM${a + r} ${b}H${a + c - r}A${r} ${r} 0 0 1 ${a + c} ${b + r}V${b + d - r}A${r} ${r} 0 0 1 ${a + c - r} ${b + d}H${a + r}A${r} ${r} 0 0 1 ${a} ${b + d - r}V${b + r}A${r} ${r} 0 0 1 ${a + r} ${b}Z")`;
@@ -38,8 +40,8 @@ class ForaDoFoco {
     }
     a.onfinish = () => { if (rumo > 0) a.cancel(); fim(); };
   }
-  saiFoco() { this.toque(8); this._indo = !this.quieto(); this.sai(); this.setState({ fora: true, folha: null }); }
-  voltaFoco() { const el = document.querySelector('[data-fora="' + this._id + '"]'), fim = () => this.setState({ fora: false, hoje: false }), vai = () => this.viaja(el, -1, fim); this.toque(8); if (this.quieto()) fim(); else if (this.est().hoje) { this.setState({ hoje: false }); requestAnimationFrame(() => requestAnimationFrame(vai)); } else vai(); }   /* the strip opens into the workout, and not into Hoje */
+  saiFoco() { this.toque(8); this._indo = !this.quieto(); this.sai(); this.setState({ fora: true, folha: null, secao: { aba: 1, v: this._vS = (this._vS || 0) + 1 } }); }
+  voltaFoco() { const el = document.querySelector('[data-secao="' + this._id + '"]'), fim = () => this.setState({ fora: false, hoje: false, secao: null }), vai = () => this.viaja(el, -1, fim); this.toque(8); if (this.quieto()) fim(); else if (this.est().hoje) { this.setState({ hoje: false }); requestAnimationFrame(() => requestAnimationFrame(vai)); } else vai(); }   /* the strip opens into the workout, and not into Hoje */
   quieto() { return !!this.props.parado || !!globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; }
   /* what the strip says: the time if it is running, and the next thing to do */
   faixaFora(s, L, e, p, k, o) {

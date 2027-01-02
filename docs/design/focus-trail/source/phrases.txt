@@ -218,6 +218,7 @@ Agora, {a} segundos. | Now, {a} seconds.
 Agora, {a} segundos de cada lado. | Now, {a} seconds per side.
 Agora, {a} de cada lado. | Now, {a} per side.
 Agora, {a}. | Now, {a}.
+Agora, {a} para {b}. | Now, {a} for {b}.
 A próxima sobe para {a}. | The next one goes up to {a}.
 A próxima desce para {a}. | The next one goes down to {a}.
 A próxima é com menos ajuda: {a}. | The next one has less assistance: {a}.
@@ -802,7 +803,6 @@ Hoje pesou mais que o previsto. Um passo atrás para voltar a subir. | Today was
 Próxima | Next
 Corrigir uma série | Fix a set
 Ver a evolução | See progress
-{a} ainda não foi redesenhado. | {a} hasn't been redesigned yet.
 
 # Compartilhar
 Cartões | Cards
@@ -864,3 +864,5 @@ kg de ajuda × {b} | kg of assistance × {b}
 Fazer este agora | Do this one now
 Revisão do bloco | Block review
 Nenhum treino nesta semana ainda. | No workouts this week yet.
+Hipertrofia | Hypertrophy
+Começa leve na semana 1. Me conta como ficou o agachamento depois da segunda sessão. | Start light in week 1. Tell me how the squat felt after the second workout.
