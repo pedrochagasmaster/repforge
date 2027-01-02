@@ -1,0 +1,50 @@
+# New words of the other screens, waiting for approval. Portuguese | English
+mesma carga | same load
+rep | rep
+reps | reps
+no 1RM est. | on est. 1RM
+primeira vez | first time
+de {n} | of {n}
+desde {load} | since {load}
+agora {load} | now {load}
+Faltam {n} sessões para conhecer {lift} bem. | {n} more sessions to know {lift} well.
+sobraram {n} | {n} left
+{load} × {reps} | {load} × {reps}
+Escolher a sessão | Choose a session
+sessão | session
+sessões | sessions
+primeira sessão, {date} | first session, {date}
+de {n} séries efetivas | of {n} hard sets
+Com base em {n} sessões. | Based on {n} sessions.
+Mostrar mais {n} | Show {n} more
+das séries efetivas | of hard sets
+Termine ou descarte o treino em andamento antes de começar outro bloco. | Finish or discard the workout in progress before starting another block.
+Menos 5 minutos | 5 minutes less
+Mais 5 minutos | 5 minutes more
+de {n} exercícios | of {n} lifts
+sessões por exercício | sessions per lift
+etapas concluídas | stages completed
+Etapas | Stages
+estimou {n} | guessed {n}
+Quão perto suas estimativas chegam | How close your guesses are
+Base de força | Strength base
+Histórico exportado em CSV. | History exported as CSV.
+segundos | seconds
+metros | meters
+antes, {lift} | before, {lift}
+{before} → {after} séries | {before} → {after} sets
+{n} exercícios · cerca de {m} min | {n} exercises · about {m} min
+Diminuir | Decrease
+Aumentar | Increase
+Mínimo | Minimum
+Máximo | Maximum
+Carga e repetições | Load and reps
+Criar exercício personalizado | Create a custom exercise
+Adicionar dia | Add day
+Link copiado. | Link copied.
+Ganho de massa | Muscle gain
+Neste dispositivo | On this device
+No backup | In the backup
+Ilegível | Unreadable
+Reps sobrando | Reps left
+Substituir tudo sobrescreve o treino, os ajustes e o histórico. Você não pode desfazer essa ação. | Replace all overwrites the program, settings, and log. You cannot undo it.

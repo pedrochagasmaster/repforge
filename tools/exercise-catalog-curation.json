@@ -1259,6 +1259,13 @@
       "sourceName": "Standing kettlebell overhead press",
       "namePt": "Desenvolvimento em pé com kettlebell",
       "aliases": []
+    },
+    "3c85c6f170d880ab8742eca27e901378": {
+      "sourceName": "Upright machine 3D hip abduction",
+      "namePt": "Abdução de quadril 3D sentado na máquina",
+      "aliases": [
+        "Abdução 3D articulada"
+      ]
     }
   }
 }

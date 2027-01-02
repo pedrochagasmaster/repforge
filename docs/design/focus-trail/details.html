@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Foco: protótipo da trilha</title>
+<!-- Design prototype, not app code. See README.md. Query: ?inicio=, ?escuro=1, ?grande=1, ?palavras=1, ?largura=, ?altura=, ?parado=1 -->
+<style>
+@font-face{font-family:"Plex Sans";src:url(../../../fonts/plexsans.woff2) format("woff2");font-weight:100 700}
+body{margin:0;display:flex;justify-content:center;background:#8883}
+.foco{--t:1;--tt:1;--papel:#F4F2EF;--folha:#FFFFFF;--tinta:#1B1A17;--suave:#635F58;--fio:#E4E1DA;--laranja:#E04E14;--link:#A93B0C;--botao:#161513;--botao-tinta:#FFFFFF;--toque:rgba(27,26,23,.07);--calor:rgba(224,78,20,.2);--veu:rgba(27,26,23,.42);--perigo:#A82A1E}
+.foco.escuro{--papel:#141310;--folha:#1E1C18;--tinta:#F2EFE9;--suave:#ADA79D;--fio:#2E2B26;--laranja:#F2703B;--link:#FF8A3D;--botao:#F2EFE9;--botao-tinta:#161513;--toque:rgba(242,239,233,.10);--calor:rgba(242,112,59,.34);--veu:rgba(0,0,0,.62);--perigo:#FF6670}
+.foco button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.foco button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.foco.grande{--t:2;--tt:1.5}
+.foco.estreita .redondo{width:56px;height:56px}
+.foco .redondo{width:64px;height:64px;border-radius:50%;background:var(--toque);flex:none;display:flex;align-items:center;justify-content:center}
+.foco .redondo:active,.foco .chip:active{transform:scale(.95)}
+.foco .chip{flex:1 1 0;min-width:0;height:52px;border-radius:14px;background:var(--folha);font-size:calc(var(--t)*18px);font-weight:600}
+.foco .sobe .chip{font-size:18px}
+.foco .aba{background:transparent}
+.foco .chip.on{background:var(--botao);color:var(--botao-tinta)}
+.foco .cheio{background:var(--botao);color:var(--botao-tinta)}
+.foco .contorno{box-shadow:inset 0 0 0 2px var(--tinta)}
+.foco .nivel{position:absolute;left:0;bottom:0;height:5px;background:var(--laranja);transition:width 1s linear}
+.foco .serie{position:relative;overflow:hidden;flex:1 1 0;min-width:0;min-height:62px;border-radius:14px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:flex-grow .3s cubic-bezier(.2,.8,.2,1),background-color .2s}
+.foco .serie:active{transform:scale(.97)}
+.foco .serie.larga{flex-grow:1.8}
+.foco .serie.agora{background:var(--folha);box-shadow:inset 0 0 0 2px var(--tinta)}
+.foco .serie.espera{background:var(--folha)}
+.foco .serie.feita{background:var(--toque)}
+.foco .serie.nova{animation:pousa .34s cubic-bezier(.2,.8,.2,1)}
+.foco .serie.mais{flex:0 0 44px;color:var(--suave);box-shadow:inset 0 0 0 1.5px var(--fio)}
+.foco .miolo{scrollbar-width:none}
+.foco .troca0{animation:troca0 .24s cubic-bezier(.2,.8,.2,1)}
+.foco .troca1{animation:troca1 .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes troca0{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes troca1{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pousa{from{transform:translateY(26px) scale(1.12)}to{transform:none}}
+.foco .sobe{animation:sobe .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.foco .sobe,.foco .troca0,.foco .troca1,.foco .serie.nova{animation:none}.foco .nivel,.foco .serie{transition:none}}
+</style>
+</head>
+<body>
+<main id="tela"></main>
+<template id="modelo">
+<div class="{{ v.classe }}" onPointerDown="{{ v.dedoDesce }}" onPointerUp="{{ v.dedoSobe }}" style="position: relative; width: {{ v.largura }}; height: {{ v.altura }}; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--tinta); background: var(--papel); user-select: none">
+
+  <div style="position: relative; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: {{ v.topo }} 10px 0">
+    <button type="button" aria-label="Voltar para Hoje" onClick="{{ v.voltar }}" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <button type="button" aria-label="{{ v.progressoRot }}" onClick="{{ v.abrirSessao }}" style="height: 48px; display: flex; align-items: center; justify-content: center"><span style="display: block; width: 132px; height: 5px; border-radius: 3px; background: var(--toque); overflow: hidden"><span style="display: block; height: 5px; border-radius: 3px; background: var(--laranja); width: {{ v.progresso }}"></span></span></button>
+    <button type="button" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  </div>
+
+  <div class="miolo" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+  <div style="flex: none; position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: {{ v.respiro }} 20px 0">
+    <button type="button" onClick="{{ v.abrirMais }}" style="min-height: 44px; font-size: calc(var(--tt)*{{ v.nomeTam }}); font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance">{{ v.nome }}</button>
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; min-height: 28px; font-size: calc(var(--t)*17px); line-height: 1.4; color: var(--suave)"><span>{{ v.passo }}</span>
+      <sc-if value="{{ v.temLigacao }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ v.ligacao }}" style="min-height: 44px; margin: -8px 0; padding: 0 4px; color: var(--link); font-weight: 600">{{ v.ligacaoRot }}</button></sc-if>
+    </div>
+    </div>
+
+  <sc-if value="{{ v.trilha }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: none; position: relative; display: flex; gap: {{ v.vaoTrilha }}; padding: {{ v.antesTrilha }} {{ v.margem }} 0">
+      <sc-for list="{{ v.faixa }}" as="f" hint-placeholder-count="3"><button type="button" class="{{ f.classe }}" aria-label="{{ f.aria }}" onClick="{{ f.toca }}"><sc-if value="{{ f.enche }}" hint-placeholder-val="{{ false }}"><span class="nivel" aria-hidden="true" style="width: {{ v.nivel }}"></span></sc-if><span style="position: relative; font-size: {{ f.tam }}; line-height: 1.25; font-weight: {{ f.peso }}; color: {{ f.cor }}; white-space: nowrap">{{ f.txt }}</span><sc-if value="{{ f.temSub }}" hint-placeholder-val="{{ true }}"><span style="position: relative; font-size: 13px; line-height: 1.3; font-weight: {{ f.peso2 }}; color: {{ f.cor2 }}; white-space: nowrap">{{ f.sub }}</span></sc-if></button></sc-for>
+    </div>
+  </sc-if>
+
+  <div class="{{ v.troca }}" style="position: relative; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: {{ v.vao }}; padding: 12px {{ v.margem }}">
+    <sc-for list="{{ v.linhas }}" as="l" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <div style="width: 100%; display: flex; align-items: center; justify-content: space-between">
+          <sc-if value="{{ l.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo" aria-label="{{ l.menosRot }}" onClick="{{ l.menos }}" style="font-size: {{ l.sinal }}; font-weight: {{ l.peso }}">{{ l.menosTxt }}</button></sc-if>
+          <button type="button" aria-label="{{ l.abrirRot }}" onClick="{{ l.abrir }}" style="flex: 1 1 0; min-width: 0; height: {{ v.alto }}; font-size: {{ l.tamanho }}; font-weight: 600; line-height: {{ v.alto }}; letter-spacing: -0.045em; white-space: nowrap; text-align: center">{{ l.valor }}</button>
+          <sc-if value="{{ l.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo" aria-label="{{ l.maisRot }}" onClick="{{ l.mais }}" style="font-size: {{ l.sinal }}; font-weight: {{ l.peso }}">{{ l.maisTxt }}</button></sc-if>
+        </div>
+        <div style="font-size: calc(var(--t)*{{ v.unTam }}); line-height: 1.35; color: var(--suave); text-align: center; text-wrap: balance"><span style="font-weight: 600; color: var(--tinta)">{{ l.unidade }}</span>{{ l.legenda }}</div>
+      </div>
+    </sc-for>
+    <sc-if value="{{ v.temDepois }}" hint-placeholder-val="{{ false }}">
+      <button type="button" onClick="{{ v.verProxima }}" style="align-self: center; min-height: 48px; padding: 0 12px; font-size: calc(var(--tt)*19px); line-height: 1.35; text-wrap: balance"><span style="color: var(--suave)">{{ v.antesDepois }}</span><span style="font-weight: 600">{{ v.depois }}</span></button>
+    </sc-if>
+  </div>
+
+  <div style="flex: none; position: relative; box-sizing: border-box; min-height: {{ v.pe }}; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 {{ v.margem }} 14px; text-align: center">
+    <sc-if value="{{ v.temPergunta }}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0 0 12px; font-size: calc(var(--t)*18px); font-weight: 600; line-height: 1.35">{{ v.pergunta }}</p>
+      <div style="width: 100%; display: flex; gap: 6px">
+        <sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="{{ o.classe }}" onClick="{{ o.escolher }}">{{ o.rot }}</button></sc-for>
+      </div>
+      <sc-if value="{{ v.temNaoSei }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ v.naoSei }}" style="min-height: 44px; padding: 0 14px; margin-bottom: -14px; font-size: calc(var(--t)*16px); color: var(--suave)">Não sei</button></sc-if>
+    </sc-if>
+    <sc-if value="{{ v.temFrase }}" hint-placeholder-val="{{ true }}">
+      <p style="margin: 0; max-width: {{ v.fraseLarga }}; font-size: calc(var(--t)*{{ v.unTam }}); line-height: 1.45; color: var(--suave); text-wrap: balance">{{ v.frase }} <sc-if value="{{ v.temPorque }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.abrirPorque }}" style="font-weight: 600; color: var(--link); padding: 8px 2px; margin: -8px 0">Por quê?</button></sc-if></p>
+    </sc-if>
+  </div>
+
+  </div>
+
+  <div style="flex: none; position: relative; padding: 0 {{ v.margem }} 8px; display: flex; flex-direction: column">
+    <button type="button" class="{{ v.botaoClasse }}" onClick="{{ v.principal }}" aria-label="{{ v.principalRot }}" style="min-height: {{ v.botaoAlto }}; border-radius: 18px; font-size: calc(var(--tt)*20px); font-weight: 600">{{ v.principalTxt }}</button>
+    <div style="min-height: {{ v.rodape }}; display: flex; align-items: center; justify-content: center">
+      <sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ v.segunda }}" style="min-height: 44px; padding: 0 16px; font-size: calc(var(--tt)*16px); color: var(--suave)">{{ v.segundaTxt }}</button></sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{ v.temFolha }}" hint-placeholder-val="{{ false }}">
+    <button type="button" aria-label="Fechar" onClick="{{ v.fechar }}" style="position: absolute; inset: 0; width: 100%; height: 100%; background: var(--veu)"></button>
+    <section class="sobe" aria-label="{{ v.folhaRot }}" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 786px; scrollbar-width: none; box-sizing: border-box; overflow-y: auto; border-radius: 28px 28px 0 0; background: var(--folha); padding: 16px 20px 18px; display: flex; flex-direction: column; user-select: none">
+      <sc-if value="{{ v.folhaMais }}" hint-placeholder-val="{{ false }}">
+        <div style="flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--toque)">
+          <button type="button" aria-pressed="{{ v.abaEx }}" class="{{ v.abaExClasse }}" onClick="{{ v.irAbaEx }}" style="height: 44px; border-radius: 12px; font-size: 16px">Este exercício</button>
+          <button type="button" aria-pressed="{{ v.abaSe }}" class="{{ v.abaSeClasse }}" onClick="{{ v.irAbaSe }}" style="height: 44px; border-radius: 12px; font-size: 16px">Sessão</button>
+        </div>
+        <sc-if value="{{ v.abaEx }}" hint-placeholder-val="{{ true }}">
+          <h2 style="margin: 18px 0 2px; font-size: 22px; font-weight: 600; line-height: 1.2">{{ v.exNome }}</h2>
+          <p style="margin: 0 0 12px; font-size: 15px; line-height: 1.4; color: var(--suave)">{{ v.exMeta }}</p>
+          <div style="flex: none; display: grid; grid-template-columns: 48px 108px 1fr; font-size: 14px; color: var(--suave); padding-bottom: 6px"><span>Série</span><span>Última vez</span><span>Hoje</span></div>
+          <sc-for list="{{ v.series }}" as="r" hint-placeholder-count="3">
+            <button type="button" onClick="{{ r.corrigir }}" aria-label="{{ r.aria }}" style="flex: none; min-height: 46px; display: grid; grid-template-columns: 48px 108px 1fr; align-items: center; text-align: left; font-size: 17px; border-top: 1px solid var(--fio)"><span style="color: var(--suave)">{{ r.n }}</span><span style="color: var(--suave)">{{ r.antes }}</span><span style="font-weight: {{ r.peso }}; color: {{ r.cor }}">{{ r.hoje }}</span></button>
+          </sc-for>
+          <div style="flex: none; height: 8px; border-top: 1px solid var(--fio)"></div>
+          <sc-for list="{{ v.acoes }}" as="a" hint-placeholder-count="9">
+            <button type="button" onClick="{{ a.faz }}" style="flex: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; font-size: 17px"><span>{{ a.rot }}</span><span style="font-size: 15px; color: var(--suave); text-align: right">{{ a.det }}</span></button>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{ v.abaSe }}" hint-placeholder-val="{{ false }}">
+          <h2 style="margin: 22px 0 8px; font-size: 22px; font-weight: 600; line-height: 1.2">{{ v.sessaoTitulo }}</h2>
+          <sc-for list="{{ v.exercicios }}" as="x" hint-placeholder-count="5">
+            <div style="flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--fio)">
+              <button type="button" onClick="{{ x.ir }}" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 17px; line-height: 1.3; font-weight: {{ x.peso }}"><span>{{ x.nome }}</span><span style="font-weight: 400; color: var(--suave)">{{ x.conta }}</span></button>
+              <button type="button" aria-label="{{ x.moverRot }}" onClick="{{ x.mover }}" style="width: 44px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--suave)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="6" cy="4" r="1.5"></circle><circle cx="12" cy="4" r="1.5"></circle><circle cx="6" cy="9" r="1.5"></circle><circle cx="12" cy="9" r="1.5"></circle><circle cx="6" cy="14" r="1.5"></circle><circle cx="12" cy="14" r="1.5"></circle></svg></button>
+            </div>
+          </sc-for>
+          <div style="flex: none; height: 12px"></div>
+          <sc-for list="{{ v.detalhes }}" as="a" hint-placeholder-count="4">
+            <button type="button" onClick="{{ a.faz }}" style="flex: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; font-size: 17px"><span>{{ a.rot }}</span><span style="font-size: 15px; color: var(--suave)">{{ a.det }}</span></button>
+          </sc-for>
+          <button type="button" class="cheio" onClick="{{ v.finalizar }}" style="flex: none; margin-top: 14px; height: 58px; border-radius: 16px; font-size: 18px; font-weight: 600">Finalizar sessão</button>
+          <button type="button" onClick="{{ v.descartar }}" style="flex: none; min-height: 48px; margin-top: 4px; font-size: 16px; color: var(--perigo)">Encerrar sem salvar</button>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{ v.folhaPorque }}" hint-placeholder-val="{{ false }}">
+        <h2 style="margin: 8px 0 14px; font-size: 24px; font-weight: 600; line-height: 1.2">Por que essa carga</h2>
+        <p style="margin: 0 0 14px; font-size: 18px; line-height: 1.5"><strong style="font-weight: 600">{{ v.pqT1 }}</strong> {{ v.pq1 }}</p>
+        <p style="margin: 0 0 18px; font-size: 18px; line-height: 1.5"><strong style="font-weight: 600">{{ v.pqT2 }}</strong> {{ v.pq2 }}</p>
+        <button type="button" onClick="{{ v.verCalculo }}" style="align-self: flex-start; min-height: 44px; font-size: 17px; font-weight: 600; color: var(--link)">Ver o cálculo</button>
+      </sc-if>
+
+      <sc-if value="{{ v.folhaRoda }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 22px; font-weight: 600">{{ v.rodaTitulo }}</h2><button type="button" onClick="{{ v.digitar }}" style="min-height: 44px; font-size: 17px; font-weight: 600; color: var(--link)">Digitar</button></div>
+        <sc-for list="{{ v.roda }}" as="r" hint-placeholder-count="7"><button type="button" onClick="{{ r.escolher }}" style="flex: none; height: 54px; border-radius: 14px; font-size: {{ r.tam }}; font-weight: 600; color: {{ r.cor }}; background: {{ r.fundo }}">{{ r.txt }}</button></sc-for>
+        <button type="button" class="cheio" onClick="{{ v.fechar }}" style="flex: none; margin-top: 14px; height: 58px; border-radius: 16px; font-size: 18px; font-weight: 600">Concluir</button>
+      </sc-if>
+
+      <sc-if value="{{ v.folhaDescanso }}" hint-placeholder-val="{{ false }}">
+        <h2 style="margin: 4px 0 16px; font-size: 22px; font-weight: 600">Descanso deste exercício</h2>
+        <div style="display: flex; gap: 6px; padding: 6px; border-radius: 18px; background: var(--toque)">
+          <sc-for list="{{ v.duracoes }}" as="d" hint-placeholder-count="5"><button type="button" class="{{ d.classe }}" onClick="{{ d.escolher }}">{{ d.txt }}</button></sc-for>
+        </div>
+        <button type="button" onClick="{{ v.pausar }}" style="flex: none; min-height: 54px; margin-top: 10px; text-align: left; font-size: 18px; border-bottom: 1px solid var(--fio)">{{ v.pausarTxt }}</button>
+        <button type="button" onClick="{{ v.reiniciar }}" style="flex: none; min-height: 54px; text-align: left; font-size: 18px; border-bottom: 1px solid var(--fio)">Reiniciar</button>
+        <button type="button" onClick="{{ v.encerrarDescanso }}" style="flex: none; min-height: 54px; text-align: left; font-size: 18px">Encerrar descanso</button>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ v.temAviso }}" hint-placeholder-val="{{ false }}">
+    <p role="status" style="position: absolute; left: 20px; right: 20px; top: 66px; margin: 0; padding: 14px 18px; border-radius: 16px; background: var(--botao); color: var(--botao-tinta); font-size: 16px; line-height: 1.4; text-align: center">{{ v.aviso }}</p>
+  </sc-if>
+</div>
+</template>
+<script>
+/* Small template runtime: fills {{ holes }}, runs sc-if and sc-for, and patches the page in place so transitions survive. */
+class DCLogic {
+  constructor(props) { this.props = props; this.state = {}; }
+  setState(p) { this.state = { ...this.state, ...p }; desenha(); }
+}
+class Component extends DCLogic {
+  lista() {
+    if (this._lista) return this._lista;
+    const vez = (kg, reps) => reps.map((r) => ({ kg, reps: r, sobra: 1 }));
+    const antes = (kg, reps, sobras) => reps.map((r, i) => ({ kg, reps: r, sobra: sobras[i] }));
+    const L = [
+      { id: 'agacha', nome: 'Agachamento livre com barra', grupo: 'Glúteos, Quadríceps, Adutores', faixa: '3 × 4–8 reps', barra: 20, passo: 2.5, descanso: 120, nota: 'Rack no pino 9', series: vez(102.5, [7, 6, 5]), antes: antes(102.5, [7, 6, 6], [1, 1, 0]) },
+      { id: 'supino', nome: 'Supino reto com barra', grupo: 'Peito, Tríceps', faixa: '3 × 6–10 reps', barra: 20, passo: 2.5, descanso: 120, aquec: [{ kg: 20, reps: 8 }, { kg: 50, reps: 5 }], series: vez(80, [9, 8, 7]), antes: antes(77.5, [10, 9, 9], [1, 1, 0]) },
+      { id: 'flexora', nome: 'Cadeira flexora', grupo: 'Posterior de coxa', faixa: '2 × 8–12 reps', passo: 2.5, descanso: 90, teste: true, series: vez(45, [11, 11]), antes: antes(45, [10, 10], [2, 1]) },
+      { id: 'remada', nome: 'Remada sentada na polia', grupo: 'Costas, Bíceps', faixa: '3 × 8–12 reps', passo: 2.5, descanso: 90, series: vez(60, [10, 10, 9]), antes: antes(60, [10, 9, 9], [1, 1, 1]) },
+      { id: 'prancha', nome: 'Prancha', grupo: 'Abdômen', faixa: '2 séries', tempo: true, passo: 1, descanso: 60, series: [{ seg: 45, sobra: 1 }, { seg: 45, sobra: 1 }], antes: [{ seg: 45, sobra: 2 }, { seg: 45, sobra: 1 }] }
+    ];
+    if ((this.props.inicio ?? 'serie') === 'primeira') L[0] = { id: 'triceps', nome: 'Tríceps testa com barra W', grupo: 'Tríceps', faixa: '3 × 14–16 reps', passo: 2.5, descanso: 90, nova: true, series: vez(7.5, [14, 14, 14]), antes: [] };
+    if (this.props.inicio === 'lado') L[0] = { id: 'halter', nome: 'Supino reto com halteres', grupo: 'Peito, Tríceps', faixa: '3 × 9–11 reps', passo: 2, porLado: true, descanso: 90, series: vez(26, [9, 9, 8]), antes: antes(26, [9, 8, 8], [1, 1, 1]) };
+    const cinco = { id: 'cinco', nome: 'Agachamento livre com barra', grupo: 'Glúteos, Quadríceps, Adutores', faixa: '5 × 5 reps', barra: 20, passo: 2.5, descanso: 180, series: vez(100, [5, 5, 5, 5, 5]), antes: antes(97.5, [5, 5, 5, 5, 5], [2, 2, 1, 1, 1]) };
+    if (this.props.inicio === 'cinco') L[0] = cinco;
+    if (this.props.inicio === 'oito') L[0] = { ...cinco, id: 'oito', faixa: '8 × 3 reps', series: vez(100, [3, 3, 3, 3, 3, 3, 3, 3]), antes: antes(97.5, [3, 3, 3, 3, 3, 3, 3, 3], [3, 3, 3, 3, 2, 2, 2, 2]) };
+    if (this.props.inicio === 'distancia') L[0] = { id: 'fazendeiro', nome: 'Caminhada do fazendeiro com halteres', grupo: 'Antebraço, Trapézio', faixa: '3 × 40 m', dist: true, passo: 2, descanso: 90, series: [40, 40, 40].map((m) => ({ kg: 32, m, sobra: 1 })), antes: [40, 40, 30].map((m) => ({ kg: 32, m, sobra: 1 })) };
+    this._lista = L;
+    return L;
+  }
+  comeco() {
+    const b = { ex: 0, modo: 'serie', feitos: {}, aq: {}, extra: {}, ajuste: {}, pulados: {}, edit: null, corrige: null, volta: 'serie', resto: null, total: 120, pausa: false, ultimo: null, prox: null, respostas: {}, teste: null, palpite: 12, folha: null, aba: 'ex', campo: null, palavras: null, aviso: null, plano: {}, planeja: null };
+    const L = this.lista(), tudo = (n) => { const f = {}; L.slice(0, n).forEach((e) => { f[e.id] = e.series.map((x) => ({ ...x })); }); return f; };
+    const i = this.props.inicio ?? 'serie', a = L[0];
+    if (i === 'descanso') Object.assign(b, { feitos: { [a.id]: [{ ...a.series[0], sobra: null }] }, modo: 'descanso', resto: 84, ultimo: { ex: 0, n: 1 }, prox: 0 });
+    if (i === 'meio') Object.assign(b, { feitos: { [a.id]: [{ ...a.series[0], sobra: 1 }, { ...a.series[1], sobra: 1 }] }, modo: 'serie' });
+    const doisFeitos = (x) => ({ feitos: { [a.id]: a.series.slice(0, x).map((y) => ({ ...y, sobra: 1 })) }, modo: 'serie' });
+    if (i === 'sobe') Object.assign(b, { feitos: { [a.id]: [{ ...a.series[0], sobra: 4 }] }, modo: 'descanso', resto: 52, ultimo: { ex: 0, n: 1 }, prox: 0, respostas: { esforco: 4 }, ajuste: { [a.id]: { kg: a.passo, motivo: 'sobe' } } });
+    if (i === 'cinco') Object.assign(b, doisFeitos(2));
+    if (i === 'oito') Object.assign(b, doisFeitos(4));
+    if (i === 'distancia') Object.assign(b, doisFeitos(1));
+    if (i === 'planeja') Object.assign(b, doisFeitos(1), { planeja: 2, edit: { kg: 100, reps: 7 }, volta: 'serie' });
+    if (i === 'corrige') Object.assign(b, doisFeitos(1), { corrige: 1, volta: 'serie' });
+    if (i === 'ultima') Object.assign(b, { feitos: tudo(1), modo: 'descanso', resto: 71, ultimo: { ex: 0, n: 3 }, prox: 1, respostas: { esforco: 1 } });
+    if (i === 'aquecimento') Object.assign(b, { feitos: tudo(1), ex: 1 });
+    if (i === 'tempo') Object.assign(b, { feitos: tudo(4), ex: 4 });
+    if (i === 'palpite') Object.assign(b, { feitos: { ...tudo(2), flexora: [{ kg: 45, reps: 12, sobra: 2 }] }, ex: 2, modo: 'palpite', resto: 62, total: 90, ultimo: { ex: 2, n: 1 }, prox: 2, palpite: 13, respostas: { esforco: 2 } });
+    if (i === 'fim') Object.assign(b, { feitos: tudo(5), ex: 4, modo: 'fim', ultimo: { ex: 4, n: 2 }, respostas: { esforco: 1 } });
+    if (i === 'exercicio' || i === 'sessao' || i === 'porque') Object.assign(b, { feitos: { [a.id]: [{ ...a.series[0] }] }, folha: i === 'porque' ? 'porque' : 'mais', aba: i === 'sessao' ? 'se' : 'ex' });
+    return b;
+  }
+  est() { if (!this._base) this._base = this.comeco(); return { ...this._base, ...(this.state || {}) }; }
+  componentDidMount() { if (!this.props.parado) this._t = setInterval(() => this.segundo(), 1000); }
+  componentWillUnmount() { clearInterval(this._t); clearTimeout(this._a); }
+  segundo() {
+    const s = this.est();
+    if (s.resto == null || s.pausa || s.resto < -3599) return;
+    const resto = s.resto - 1, p = { resto };
+    if (resto <= 0 && s.modo === 'descanso' && s.prox != null) Object.assign(p, { modo: 'serie', ex: s.prox, edit: null, planeja: null, folha: s.folha === 'descanso' ? null : s.folha });
+    this.setState(p);
+  }
+  n(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
+  rel(x) { const t = Math.abs(x); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+  quantas(e, s) { return e.series.length + (s.extra[e.id] || 0); }
+  alvo(e, i, s) {
+    const b = e.series[Math.min(i, e.series.length - 1)], a = s.ajuste[e.id] || {};
+    const p = (s.plano[e.id] || {})[i] || {};
+    return e.tempo ? { seg: b.seg, ...p } : e.dist ? { kg: b.kg + (a.kg || 0), m: b.m, ...p } : { kg: b.kg + (a.kg || 0), reps: Math.max(1, b.reps + (a.reps || 0)), ...p };
+  }
+  ativa(s) {
+    const e = this.lista()[s.ex], f = s.feitos[e.id] || [], k = s.aq[e.id] || 0;
+    const plan = s.planeja != null, aquecendo = !s.corrige && !plan && !!e.aquec && k < e.aquec.length && !f.length;
+    const alvo = s.corrige ? f[s.corrige - 1] : plan ? this.alvo(e, s.planeja, s) : aquecendo ? e.aquec[k] : this.alvo(e, f.length, s);
+    return { e, f, k, aquecendo, alvo, valor: { ...alvo, ...(s.edit || {}) } };
+  }
+  falta(e, s) { return !s.pulados[e.id] && (s.feitos[e.id] || []).length < this.quantas(e, s); }
+  proximo(s, de) {
+    const L = this.lista();
+    for (let i = 0; i < L.length; i++) { const j = (de + i) % L.length; if (this.falta(L[j], s)) return j; }
+    return null;
+  }
+  placas(e, kg) {
+    if (!e.barra) return '';
+    let r = (kg - e.barra) / 2; const p = [];
+    if (r <= 0) return 'barra vazia';
+    [25, 20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(this.n(x)); r -= x; } });
+    return p.join(' + ') + ' de cada lado';
+  }
+  mudaCampo(campo, d) {
+    const s = this.est(), v = this.ativa(s).valor;
+    this.setState({ edit: { ...(s.edit || {}), [campo]: Math.max(campo === 'kg' ? 0 : 1, v[campo] + d) } });
+  }
+  registrar() {
+    const s = this.est(), a = this.ativa(s), e = a.e;
+    if (s.planeja != null) { this.setState({ plano: { ...s.plano, [e.id]: { ...(s.plano[e.id] || {}), [s.planeja]: { ...a.valor } } }, planeja: null, edit: null, modo: s.volta }); return; }
+    if (s.corrige) {
+      const f = a.f.slice(); f[s.corrige - 1] = { ...a.valor };
+      const sb = a.valor.sobra, mexeu = sb !== a.alvo.sobra && s.corrige === a.f.length && a.f.length < this.quantas(e, s) && !e.tempo;
+      if (mexeu) this.setState({ ajuste: { ...s.ajuste, [e.id]: sb === 0 ? (e.dist ? {} : { reps: -1, motivo: 'desce' }) : sb >= 3 && sb !== 'nao-sei' ? { kg: e.passo, motivo: 'sobe' } : {} }, respostas: { ...s.respostas, esforco: sb } });
+      this.setState({ feitos: { ...s.feitos, [e.id]: f }, corrige: null, edit: null, modo: s.volta }); return;
+    }
+    if (a.aquecendo) {
+      this.setState({ aq: { ...s.aq, [e.id]: a.k + 1 }, edit: null, modo: 'descanso', resto: 60, total: 60, pausa: false, ultimo: { ex: s.ex, aq: a.k + 1 }, prox: s.ex, respostas: {} }); return;
+    }
+    const teste = s.teste && s.teste.id === e.id ? s.teste.n : null;
+    const f = a.f.concat([{ ...a.valor, sobra: teste != null ? 0 : null, teste }]);
+    const ajuste = { ...s.ajuste };
+    if (s.edit && s.edit.kg != null) { const x = ajuste[e.id] || {}; ajuste[e.id] = { ...x, kg: (x.kg || 0) + a.valor.kg - a.alvo.kg }; }
+    const depois = { ...s, feitos: { ...s.feitos, [e.id]: f } }, prox = this.proximo(depois, s.ex);
+    this.setState({ feitos: depois.feitos, ajuste, edit: null, teste: null, respostas: {}, ultimo: { ex: s.ex, n: f.length }, prox, modo: prox == null ? 'fim' : 'descanso', resto: prox == null ? null : e.descanso, total: e.descanso, pausa: false });
+  }
+  fila(s) {
+    const u = s.ultimo; if (!u || u.aq) return null;
+    const e = this.lista()[u.ex], f = (s.feitos[e.id] || [])[u.n - 1], r = s.respostas, q = this.quantas(e, s);
+    if (!f || f.teste != null) return null;
+    if (r.esforco === undefined) return 'esforco';
+    if (r.esforco === 0 && !this.emPalavras(s) && !e.tempo && !e.dist && r.parciais === undefined) return 'parciais';
+    if (u.n === q && !e.tempo && !e.dist && r.lenta === undefined) return 'lenta';
+    if (u.n === q - 1 && e.teste && r.convite === undefined) return 'convite';
+    return null;
+  }
+  emPalavras(s) { const u = s.modo === 'descanso' || s.modo === 'fim' ? s.ultimo && s.ultimo.ex : s.ex; const x = this.lista()[u ?? s.ex]; return !!(x.tempo || x.dist || (s.palavras ?? this.props.palavras)); }
+  responde(tipo, valor) {
+    const s = this.est(), p = { respostas: { ...s.respostas, [tipo]: valor } };
+    if (tipo === 'esforco') {
+      const e = this.lista()[s.ultimo.ex], f = s.feitos[e.id].slice(), i = s.ultimo.n - 1;
+      f[i] = { ...f[i], sobra: valor }; p.feitos = { ...s.feitos, [e.id]: f };
+      const x = s.ajuste[e.id] || {};
+      if (typeof valor === 'number' && valor >= 3 && !e.tempo) p.ajuste = { ...s.ajuste, [e.id]: { ...x, kg: (x.kg || 0) + e.passo, motivo: 'sobe' } };
+      if (valor === 0 && !e.tempo && !e.dist) p.ajuste = { ...s.ajuste, [e.id]: { ...x, reps: (x.reps || 0) - 1, motivo: 'desce' } };
+    }
+    if (tipo === 'convite' && valor) { const f = s.feitos.flexora; p.modo = 'palpite'; p.palpite = Math.max(1, f[f.length - 1].reps); }
+    this.setState(p);
+  }
+  avisa(t) { clearTimeout(this._a); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2400); }
+  vai(i) { this.setState({ ex: i, modo: 'serie', edit: null, corrige: null, planeja: null, folha: null }); }
+  frase(s, a) {
+    const e = a.e;
+    if (s.modo === 'palpite') return 'A falha é a primeira rep que você não termina com boa forma. Pare na hora se algo doer.';
+    if (s.modo === 'fim') return '';
+    if (a.aquecendo) return 'Aquecendo para ' + this.n(e.series[0].kg) + ' kg.';
+    if (s.teste && s.teste.id === e.id) return 'Vá até a falha. Você estimou ' + s.teste.n + '.';
+    if (e.nova && !a.f.length) return 'Primeira vez aqui. Comece leve: esta série mostra a sua carga.';
+    if (s.planeja != null) return 'Muda só esta série. As outras ficam como estão.';
+    const fim = this.emPalavras(s) ? 'Deve parecer Difícil.' : 'Pare com 1 rep sobrando.';
+    if ((s.plano[e.id] || {})[a.f.length]) return 'Você ajustou esta série. ' + fim;
+    const m = (s.ajuste[e.id] || {}).motivo;
+    if (m === 'sobe') return 'Sobrou força, então a carga subiu. ' + fim;
+    if (m === 'desce') return 'Você chegou ao limite, então uma rep a menos. ' + fim;
+    const x = e.antes[a.f.length]; if (!x) return fim;
+    if (e.tempo) return (a.alvo.seg === x.seg ? 'Igual à última vez. ' : '') + fim;
+    const d = a.alvo.kg - x.kg, r = e.dist ? a.alvo.m - x.m : a.alvo.reps - x.reps, ab = Math.abs(r);
+    if (e.dist && d === 0 && r !== 0) return ab + ' m a ' + (r > 0 ? 'mais' : 'menos') + ' que na última vez. ' + fim;
+    const c = d > 0 ? this.n(d) + ' kg a mais que na última vez. ' : d < 0 ? this.n(-d) + ' kg a menos que na última vez. ' : r === 0 ? 'Igual à última vez. ' : ab + (ab > 1 ? ' reps a ' : ' rep a ') + (r > 0 ? 'mais' : 'menos') + ' que na última vez. ';
+    return c + fim;
+  }
+  renderVals() {
+    const s = this.est(), L = this.lista(), a = this.ativa(s), e = a.e, q = this.quantas(e, s), pal = this.emPalavras(s);
+    const plan = s.planeja != null, larg = this.props.largura || 390, estreita = larg < 360, grande = !!this.props.grande, desc = s.modo === 'descanso', fim = s.modo === 'fim', palp = s.modo === 'palpite', serie = s.modo === 'serie';
+    const mesmo = desc && s.prox === s.ultimo.ex, proxEx = desc ? L[s.prox] : null;
+    const linha = (campo, valor, unidade, legenda, passo, nome) => ({ valor, unidade, legenda, ajusta: true, tamanho: estreita ? (valor.length > 4 ? '58px' : '66px') : valor.length > 5 ? '64px' : valor.length > 4 ? '74px' : '92px', sinal: '32px', peso: 400, menosTxt: '−', maisTxt: '+', menosRot: 'Menos ' + this.n(passo) + ' ' + nome, maisRot: 'Mais ' + this.n(passo) + ' ' + nome, menos: () => this.mudaCampo(campo, -passo), mais: () => this.mudaCampo(campo, passo), abrir: () => this.setState({ folha: 'roda', campo }), abrirRot: valor + ' ' + nome + '. Toque para escolher ou digitar.' });
+    let linhas = [];
+    if (serie && e.tempo) linhas = [linha('seg', String(a.valor.seg), 'segundos', '', 1, 'segundo')];
+    else if (serie) { const pl = this.placas(e, a.valor.kg); linhas = [linha('kg', this.n(a.valor.kg), e.porLado ? 'kg por lado' : 'kg', pl ? ', ' + pl : '', e.passo, 'kg'), e.dist ? linha('m', String(a.valor.m), 'metros', '', 5, 'metros') : linha('reps', String(a.valor.reps), 'reps', '', 1, 'rep')]; }
+    if (desc) linhas = [{ valor: this.rel(s.resto), unidade: s.pausa ? 'pausado' : '', legenda: s.pausa ? '' : 'de descanso', ajusta: true, tamanho: estreita ? '72px' : '92px', sinal: '18px', peso: 600, menosTxt: '−30', maisTxt: '+30', menosRot: 'Tirar 30 segundos', maisRot: 'Somar 30 segundos', menos: () => this.setState({ resto: Math.max(1, s.resto - 30) }), mais: () => this.setState({ resto: s.resto + 30, total: Math.max(s.total, s.resto + 30) }), abrir: () => this.setState({ folha: 'descanso' }), abrirRot: 'Descanso, ' + this.rel(s.resto) + '. Toque para abrir o timer.' }];
+    if (palp) linhas = [{ ...linha('reps', String(s.palpite), 'reps', ' até a falha', 1, 'rep'), menos: () => this.setState({ palpite: Math.max(1, s.palpite - 1) }), mais: () => this.setState({ palpite: s.palpite + 1 }), abrir: () => {} }];
+    let feitas = 0, todas = 0; L.forEach((x) => { feitas += (s.feitos[x.id] || []).length; todas += this.quantas(x, s); });
+    if (fim) linhas = [{ valor: String(feitas), unidade: 'séries', legenda: ' registradas', ajusta: false, tamanho: '120px', abrir: () => this.setState({ folha: 'mais', aba: 'se' }), abrirRot: feitas + ' séries registradas. Abrir a sessão.' }];
+
+    const f0 = desc ? this.fila(s) : null;
+    let depois = '', antesDepois = '';
+    if (desc && !mesmo) { antesDepois = 'Depois, '; depois = proxEx.nome; }
+    else if (desc && f0 !== 'esforco') {
+      const aqN = s.ultimo.aq, prox = aqN && aqN < e.aquec.length ? e.aquec[aqN] : this.alvo(e, a.f.length, s), veio = aqN ? e.aquec[aqN - 1] : a.f[a.f.length - 1];
+      if (s.teste) depois = 'Até a falha';
+      else if (e.tempo || prox.kg === veio.kg) { antesDepois = e.tempo ? 'Mesmo tempo' : 'Mesma carga'; }
+      else if (e.barra) { antesDepois = 'Monte '; depois = this.placas(e, prox.kg); }
+      else { antesDepois = 'Mude para '; depois = this.n(prox.kg) + ' kg'; }
+    }
+
+    const f = desc || fim ? this.fila(s) : null, op = (rot, escolher, on) => ({ rot, escolher, classe: on ? 'chip on' : 'chip' });
+    let pergunta = '', opcoes = [];
+    const niveis = pal ? [['Fácil', 3], ['Difícil', 1], ['Máx', 0]] : [['0', 0], ['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5+', 5]];
+    if (f === 'esforco') { pergunta = pal ? 'Como foi a série?' : 'Quantas reps sobraram?'; opcoes = niveis.map(([t, v]) => op(t, () => this.responde('esforco', v))); }
+    if (f === 'parciais') { pergunta = 'Fez reps parciais no fim?'; opcoes = ['Não', '+1', '+2', '+3', '+4', '+5'].map((t, i) => op(t, () => this.responde('parciais', i))); }
+    if (f === 'lenta') { pergunta = 'Última rep lenta?'; opcoes = [op('Sim', () => this.responde('lenta', 1)), op('Não', () => this.responde('lenta', 0))]; }
+    if (f === 'convite') { pergunta = 'Fazer da última uma série-teste?'; opcoes = [op('Agora não', () => this.responde('convite', 0)), op('Quero', () => this.responde('convite', 1))]; }
+    if (serie && s.corrige) { pergunta = pal ? 'Como foi a série?' : 'Reps sobrando'; opcoes = niveis.map(([t, v]) => op(t, () => this.setState({ edit: { ...(s.edit || {}), sobra: v } }), a.valor.sobra === v)); }
+
+    let frase = this.frase(s, a);
+    if (desc && !pergunta) {
+      const x = L[s.ultimo.ex], u = !s.ultimo.aq && s.feitos[x.id][s.ultimo.n - 1], m = (s.ajuste[x.id] || {}).motivo;
+      if (s.ultimo.aq) frase = '';
+      else if (u.teste != null) { const d = u.reps - u.teste; frase = 'Você estimou ' + u.teste + ' e fez ' + u.reps + '. ' + (d === 0 ? 'Exatamente o que você previu.' : Math.abs(d) + (d > 0 ? ' a mais.' : ' a menos.')); }
+      else if (mesmo && m === 'sobe' && s.respostas.esforco >= 3) frase = 'Sobrou bastante. A próxima sobe para ' + this.n(this.alvo(x, s.ultimo.n, s).kg) + ' kg.';
+      else if (mesmo && m === 'desce' && s.respostas.esforco === 0) frase = 'Foi no limite. A próxima tem uma rep a menos.';
+      else {
+        const ff = s.feitos[x.id], soma = (l) => l.reduce((t, y) => t + y.reps, 0), igual = (l) => l.every((y) => y.kg === l[0].kg);
+        if (!mesmo && !x.tempo && !x.dist && x.antes.length === ff.length && igual(ff) && igual(x.antes)) frase = ff[0].kg === x.antes[0].kg ? soma(ff) + ' reps hoje. Na última vez, ' + soma(x.antes) + '.' : soma(ff) + ' reps com ' + this.n(ff[0].kg) + ' kg. Na última vez, ' + soma(x.antes) + ' com ' + this.n(x.antes[0].kg) + '.';
+        else frase = mesmo ? '' : 'Tudo anotado.';
+      }
+    }
+    const ultima = desc && !mesmo, restoTxt = s.resto == null || !serie || s.corrige || plan ? '' : s.resto > 0 ? 'descanso ' + this.rel(s.resto) : s.resto < 0 ? 'descanso +' + this.rel(s.resto) : '';
+    let passo = 'Série ' + Math.min(a.f.length + 1, q) + ' de ' + q;
+    if (a.f.length >= q) passo = 'Exercício concluído';
+    if (a.aquecendo) passo = 'Aquecimento ' + (a.k + 1) + ' de ' + e.aquec.length;
+    if (s.corrige) passo = 'Corrigindo a série ' + s.corrige;
+    if (plan) passo = 'Ajustando a série ' + (s.planeja + 1);
+    if (desc) passo = s.ultimo.aq ? 'Aquecimento ' + s.ultimo.aq + ' feito' : ultima ? 'Exercício concluído' : 'Série ' + s.ultimo.n + ' feita';
+    if (palp) passo = 'Quantas reps você faz com ' + this.n(this.alvo(e, a.f.length, s).kg) + ' kg?';
+    if (fim) passo = 'Todas as séries feitas';
+    const corrigir = (n, i) => () => this.setState({ corrige: n, planeja: null, ex: i, volta: s.corrige || plan ? s.volta : s.modo, modo: 'serie', edit: null, folha: null });
+    const planejar = (i) => () => this.setState({ planeja: i, corrige: null, volta: s.corrige || plan ? s.volta : s.modo, modo: 'serie', edit: null, folha: null });
+    const podeCorrigir = false;
+    const concluido = serie && !s.corrige && !plan && a.f.length >= q;
+
+    let principalTxt = 'Feito', principal = () => this.registrar(), botaoClasse = 'cheio', principalRot = '';
+    if (s.corrige) principalTxt = 'Salvar';
+    if (plan) principalTxt = 'Pronto';
+    if (desc && mesmo) { principalTxt = s.ultimo.aq ? 'Já fiz a próxima' : 'Já fiz a série ' + (a.f.length + 1); botaoClasse = 'contorno'; }
+    if (ultima || concluido) { principalTxt = 'Próximo exercício'; principal = () => { const p = this.proximo(s, s.ex); p == null ? this.setState({ modo: 'fim', resto: null }) : this.vai(p); }; }
+    if (palp) { principalTxt = 'Usar na última série'; principal = () => this.setState({ teste: { id: e.id, n: s.palpite }, modo: 'descanso' }); }
+    if (fim) { principalTxt = 'Finalizar sessão'; principal = () => { this.setState({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo da sessão. O protótipo recomeçou.'); }; }
+    principalRot = serie && !s.corrige && !plan && !concluido ? 'Feito. Registrar ' + passo.toLowerCase() : principalTxt;
+
+    let segundaTxt = '', segunda = () => {};
+    if (serie && a.aquecendo) { segundaTxt = 'Pular aquecimento'; segunda = () => this.setState({ aq: { ...s.aq, [e.id]: e.aquec.length }, edit: null }); }
+    if (serie && (s.corrige || plan)) { segundaTxt = 'Cancelar'; segunda = () => this.setState({ corrige: null, planeja: null, edit: null, modo: s.volta }); }
+    if (serie && !s.corrige && !plan && s.teste && s.teste.id === e.id) { segundaTxt = 'Voltar a ser série normal'; segunda = () => this.setState({ teste: null }); }
+    const mais1 = () => this.setState({ extra: { ...s.extra, [e.id]: (s.extra[e.id] || 0) + 1 }, prox: s.ex, folha: null, respostas: { ...s.respostas, lenta: 0 } });
+    if (palp) { segundaTxt = 'Agora não'; segunda = () => this.setState({ modo: 'descanso' }); }
+
+    const txt = (x, r) => x.tempo ? r.seg + ' s' : x.dist ? this.n(r.kg) + ' × ' + r.m + ' m' : this.n(r.kg) + ' × ' + r.reps;
+    const sobraTxt = (v) => v == null ? '' : v === 'nao-sei' ? '' : pal ? (v >= 3 ? ' · Fácil' : v === 0 ? ' · Máx' : ' · Difícil') : ' · sobrou ' + (v === 5 ? '5+' : v);
+    const series = Array.from({ length: q }, (_, i) => { const d = a.f[i], x = e.antes[i]; return { n: String(i + 1), antes: x ? txt(e, x) : '–', hoje: d ? txt(e, d) + sobraTxt(d.sobra) : txt(e, this.alvo(e, i, s)), peso: d ? 600 : 400, cor: d ? 'var(--tinta)' : 'var(--suave)', aria: d ? 'Corrigir a série ' + (i + 1) : 'Série ' + (i + 1) + ', ainda não feita', corrigir: d ? corrigir(i + 1, s.ex) : () => {} }; });
+    const abre = (rot, det) => ({ rot, det: det || '', faz: () => this.avisa(rot + ': abre a tela que já existe hoje.') });
+    const acoes = [abre('Substituir exercício'), { rot: 'Adicionar série', det: '', faz: mais1 }, abre('Repetir séries anteriores'), abre('Marcar série como aquecimento'), abre('Nota do exercício', e.nota), abre('Histórico e recordes'), abre('Registrar dor ou desconforto'),
+      { rot: 'Timer de descanso', det: this.rel(e.descanso), faz: () => this.setState(s.resto == null ? { resto: e.descanso, total: e.descanso, folha: 'descanso', prox: s.ex, ultimo: s.ultimo } : { folha: 'descanso' }) },
+      { rot: 'Como você registra o esforço', det: pal ? 'Fácil a Máx' : '0 a 5+', faz: () => this.setState({ palavras: !pal }) },
+      { rot: 'Pular exercício', det: '', faz: () => { const pulados = { ...s.pulados, [e.id]: true }, p = this.proximo({ ...s, pulados }, s.ex); this.setState({ pulados, folha: null, edit: null, corrige: null, modo: p == null ? 'fim' : 'serie', ex: p == null ? s.ex : p }); } }];
+    const comSeries = !fim && !palp;
+    const nAq = e.aquec && !a.f.length && !s.corrige && !plan && a.k < e.aquec.length ? e.aquec.length : 0;
+    const curto = (m) => e.tempo ? m.seg + ' s' : e.dist ? m.m + ' m' : '× ' + m.reps;
+    const abrirTabela = () => this.setState({ folha: 'mais', aba: 'ex' });
+    const focoI = s.corrige ? s.corrige - 1 : plan ? s.planeja : nAq ? a.k : a.f.length, focoKg = nAq ? e.aquec[a.k].kg : null;
+    let itens = [];
+    for (let i = 0; i < nAq; i++) itens.push({ aq: true, m: i === a.k && serie ? a.valor : e.aquec[i], d: i < a.k ? e.aquec[i] : null, foco: i === focoI, n: i });
+    for (let i = 0; i < q; i++) { const d = a.f[i], foco = !nAq && i === focoI; itens.push({ m: foco && serie ? a.valor : d || this.alvo(e, i, s), d, x: e.antes[i], foco, n: i }); }
+    const cheia = itens.length <= 3 && !grande, kgFoco = (itens.find((t) => t.foco) || itens[0]).m.kg;
+    const nDone = itens.filter((t) => t.d).length;
+    let faixa = itens.map((t) => {
+      const { d, x, m, foco, n } = t, larga = foco && !cheia, tudo = cheia || (larga && !grande), agora = foco && serie, espera = foco && desc && mesmo;
+      const nota = t.aq || !d ? '' : d.teste != null ? 'falha' : d.sobra == null ? '?' : d.sobra === 'nao-sei' ? 'não sei' : pal ? (d.sobra >= 3 ? 'Fácil' : d.sobra === 0 ? 'Máx' : 'Difícil') : d.sobra === 5 ? '5+' : String(d.sobra);
+      const falta = nota === '?', mot = espera && !nAq && s.respostas.esforco !== undefined && !(s.plano[e.id] || {})[n] ? (s.ajuste[e.id] || {}).motivo : '';
+      const mudou = mot === 'sobe' && s.respostas.esforco >= 3 ? 'subiu ' + this.n(e.passo) + ' kg' : mot === 'desce' && s.respostas.esforco === 0 ? 'uma rep a menos' : '';
+      let sub;
+      if (t.aq) sub = foco ? 'aquecimento' : this.n(m.kg) + ' kg';
+      else if (d) sub = pal || nota.length > 1 ? nota : 'sobrou ' + nota;
+      else if (mudou) sub = mudou;
+      else if (tudo) sub = !x ? 'primeira vez' : e.tempo || x.kg === m.kg ? 'antes ' + curto(x) : (estreita || larga ? '' : 'antes ') + txt(e, x);
+      else sub = !e.tempo && m.kg !== kgFoco ? this.n(m.kg) + ' kg' : !x ? 'nova' : 'antes ' + (e.tempo ? x.seg : e.dist ? x.m : x.reps);
+      const vivo = d || agora || espera;
+      return { txt: tudo ? txt(e, m) : curto(m), tam: grande ? '32px' : estreita || !cheia ? '16px' : '17px', sub, temSub: !grande, enche: espera,
+        peso: vivo ? 600 : 400, peso2: falta || mudou ? 600 : 400, cor: vivo ? 'var(--tinta)' : 'var(--suave)', cor2: falta || mudou ? 'var(--link)' : 'var(--suave)',
+        classe: 'serie' + (larga ? ' larga' : '') + (agora ? ' agora' : espera ? ' espera' : d ? ' feita' : '') + (d && desc && !t.aq && n === s.ultimo.n - 1 ? ' nova' : ''),
+        aria: (t.aq ? 'Aquecimento ' : 'Série ') + (n + 1) + (d ? ' feita, ' : ', ') + txt(e, m) + (d && !t.aq ? (nota === '?' ? ', falta o esforço' : ', sobrou ' + nota) + '. Corrigir' : t.aq || foco ? '' : '. Ajustar'),
+        toca: t.aq ? () => {} : d ? corrigir(n + 1, s.ex) : espera ? () => this.vai(s.ex) : foco ? () => {} : planejar(n) };
+    });
+    const grupo = (t, sub, aria) => ({ txt: t, sub, temSub: !grande, tam: grande ? '32px' : '16px', enche: false, peso: 600, peso2: 400, cor: 'var(--suave)', cor2: 'var(--suave)', classe: 'serie' + (sub === 'feitas' ? ' feita' : ''), aria, toca: abrirTabela });
+    let sobra = faixa.length - (estreita ? 4 : 5);
+    if (sobra > 0) {
+      const g = Math.min(sobra + 1, nDone - 1);
+      if (g >= 2) { faixa = [grupo('✓ ' + g, 'feitas', g + ' séries feitas. Abrir a tabela')].concat(faixa.slice(g)); sobra -= g - 1; }
+      if (sobra > 0) faixa = faixa.slice(0, -(sobra + 1)).concat([grupo('+' + (sobra + 1), 'séries', 'Mais ' + (sobra + 1) + ' séries. Abrir a tabela')]);
+    }
+    if (ultima || concluido) faixa.push({ txt: '+', sub: '', temSub: false, tam: '26px', enche: false, peso: 400, peso2: 400, cor: 'var(--suave)', cor2: '', classe: 'serie mais', aria: 'Mais uma série', toca: mais1 });
+    const vazio = (x) => x === undefined || x === null;
+    const campo = s.campo || 'kg', pr = campo === 'kg' ? e.passo : campo === 'm' ? 5 : 1, atual = vazio(a.valor[campo]) ? 0 : a.valor[campo];
+    const roda = [-3, -2, -1, 0, 1, 2, 3].map((d) => ({ txt: this.n(Math.max(0, atual + d * pr)), tam: d === 0 ? '30px' : '22px', cor: d === 0 ? 'var(--tinta)' : 'var(--suave)', fundo: d === 0 ? 'var(--toque)' : 'transparent', escolher: () => this.mudaCampo(campo, d * pr) }));
+    const mudaDesc = (t) => this.setState({ resto: t, total: t, pausa: false });
+    const bloco = (on) => 'chip' + (on ? ' on' : '');
+    const x0 = e.antes[Math.min(a.f.length, e.antes.length - 1)];
+    const v = {
+      trilha: comSeries, faixa, antesDepois, troca: 'troca' + (a.f.length * 2 + a.k * 2 + (desc ? 1 : 0) + (s.corrige || plan ? 1 : 0)) % 2,
+      largura: larg + 'px', altura: (this.props.altura || 844) + 'px', margem: estreita ? '16px' : '20px', topo: estreita ? '4px' : '14px', respiro: estreita ? '0' : '6px', nomeTam: estreita ? '19px' : '22px', unTam: estreita ? '15px' : '17px',
+      vaoTrilha: itens.length > 3 ? '5px' : '6px', antesTrilha: estreita ? '6px' : '14px', vao: estreita ? '2px' : '24px', alto: estreita ? '64px' : '92px', pe: estreita ? '62px' : '126px', botaoAlto: estreita ? '56px' : '66px', rodape: segundaTxt || !estreita ? '48px' : '8px', fraseLarga: grande ? '350px' : '310px',
+      classe: 'foco' + (this.props.escuro ? ' escuro' : '') + (grande ? ' grande' : '') + (estreita ? ' estreita' : ''),
+      nivel: (desc || palp) && s.total ? Math.max(0, Math.min(100, 100 - s.resto / s.total * 100)).toFixed(1) + '%' : '0%',
+      progresso: (feitas / todas * 100).toFixed(1) + '%', progressoRot: feitas + ' de ' + todas + ' séries. Abrir a sessão',
+      nome: fim ? 'Sessão concluída' : e.nome, passo: serie && e.nota && !a.f.length && !s.corrige && !plan && !a.aquecendo ? e.nota : passo,
+      temLigacao: !!restoTxt || podeCorrigir, ligacaoRot: podeCorrigir ? 'Corrigir' : restoTxt,
+      ligacao: podeCorrigir ? corrigir(s.ultimo.n, s.ultimo.ex) : () => this.setState(s.resto > 0 && s.ultimo && s.prox === s.ex ? { modo: 'descanso', ex: s.ultimo.ex, edit: null } : { folha: 'descanso' }),
+      linhas: concluido ? [] : linhas, temDepois: desc && !(estreita && !!pergunta), depois, verProxima: () => this.vai(s.prox),
+      temPergunta: !!pergunta, pergunta, opcoes, temNaoSei: f === 'esforco', naoSei: () => this.responde('esforco', 'nao-sei'),
+      temFrase: !pergunta && !!frase && !concluido, frase, temPorque: serie && !s.corrige && !plan && !(s.teste && s.teste.id === e.id), abrirPorque: () => this.setState({ folha: 'porque' }),
+      botaoClasse, principal, principalTxt, principalRot, temSegunda: !!segundaTxt, segundaTxt, segunda,
+      temFolha: !!s.folha, fechar: () => this.setState({ folha: null }), folhaRot: s.folha === 'mais' ? 'Mais opções' : s.folha === 'porque' ? 'Por que essa carga' : s.folha === 'descanso' ? 'Descanso' : 'Escolher valor',
+      folhaMais: s.folha === 'mais', folhaPorque: s.folha === 'porque', folhaRoda: s.folha === 'roda', folhaDescanso: s.folha === 'descanso',
+      abaEx: s.aba === 'ex', abaSe: s.aba === 'se', abaExClasse: s.aba === 'ex' ? 'chip' : 'chip aba', abaSeClasse: s.aba === 'se' ? 'chip' : 'chip aba',
+      irAbaEx: () => this.setState({ aba: 'ex' }), irAbaSe: () => this.setState({ aba: 'se' }),
+      abrirMais: () => this.setState({ folha: 'mais', aba: fim ? 'se' : 'ex' }), abrirSessao: () => this.setState({ folha: 'mais', aba: 'se' }),
+      exNome: e.nome, exMeta: e.grupo + ' · ' + e.faixa, series, acoes,
+      sessaoTitulo: feitas + ' de ' + todas + ' séries',
+      exercicios: L.map((x, i) => ({ nome: x.nome, conta: s.pulados[x.id] ? 'pulado' : (s.feitos[x.id] || []).length + '/' + this.quantas(x, s), peso: i === s.ex ? 600 : 400, ir: () => { if (s.pulados[x.id]) this.setState({ pulados: { ...s.pulados, [x.id]: false } }); this.vai(i); }, moverRot: 'Reordenar ' + x.nome, mover: () => this.avisa('Reordenar: arrasta igual a hoje.') })),
+      detalhes: [abre('Data', 'hoje'), abre('Peso corporal', 'opcional'), abre('Notas', 'adicionar'), abre('Entrada por voz')],
+      finalizar: () => this.avisa('Finalizar: confirma e salva igual a hoje.'), descartar: () => this.avisa('Encerrar sem salvar: pede confirmação igual a hoje.'),
+      pqT1: a.aquecendo ? 'De onde vem.' : 'O que você mostrou.', pqT2: a.aquecendo ? 'O que conta.' : 'Meta de hoje.',
+      pq1: a.aquecendo ? 'Um aquecimento curto até a sua carga de trabalho, ' + this.n(e.series[0].kg) + ' kg.' : e.nova || !x0 ? 'Este exercício ainda não tem séries suas. A carga inicial é uma estimativa, e a sua primeira série a substitui.' : 'Na última vez você fez ' + txt(e, x0) + (e.tempo ? '' : ', com ' + x0.sobra + ' sobrando') + '.',
+      pq2: a.aquecendo ? 'Só as séries de trabalho contam para o volume, os recordes e a próxima carga.' : e.tempo ? 'Repetir o tempo da última vez.' : this.n(a.alvo.kg) + ' kg × ' + a.alvo.reps + ' é a combinação que deixa você mais perto de 1 rep sobrando.',
+      verCalculo: () => this.avisa('Ver o cálculo: abre a explicação completa de hoje.'),
+      rodaTitulo: campo === 'kg' ? 'Carga, kg' : campo === 'seg' ? 'Tempo, segundos' : campo === 'm' ? 'Distância, metros' : 'Reps', roda, digitar: () => this.avisa('Digitar: abre o teclado, igual a hoje.'),
+      duracoes: [60, 90, 120, 180, 300].map((t) => ({ txt: this.rel(t), classe: bloco(s.total === t), escolher: () => mudaDesc(t) })),
+      pausarTxt: s.pausa ? 'Retomar' : 'Pausar', pausar: () => this.setState({ pausa: !s.pausa, folha: null }), reiniciar: () => this.setState({ resto: s.total, pausa: false, folha: null }),
+      encerrarDescanso: () => this.setState({ resto: null, pausa: false, folha: null, ...(desc ? { modo: 'serie', ex: s.prox, edit: null } : {}) }),
+      voltar: () => this.avisa('Volta para Hoje. A sessão continua guardada.'),
+      temAviso: !!s.aviso, aviso: s.aviso || '',
+      dedoDesce: (ev) => { this._x = ev.clientX; this._y = ev.clientY; const q0 = ev.currentTarget && ev.currentTarget.getBoundingClientRect ? ev.currentTarget.getBoundingClientRect() : null; this._alto = !!q0 && (ev.clientY - q0.top) / q0.height < 0.32; },
+      dedoSobe: (ev) => {
+        if (this._x == null || s.folha || fim || s.corrige || plan) return;
+        const dx = ev.clientX - this._x, dy = ev.clientY - this._y; this._x = null;
+        if (this._alto && dy > 60 && dy > Math.abs(dx)) { abrirTabela(); return; }
+        if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
+        const i = s.ex + (dx < 0 ? 1 : -1); if (i >= 0 && i < L.length) this.vai(i);
+      }
+    };
+    return { v };
+  }
+}
+const q = new URLSearchParams(location.search), props = { largura: Math.min(innerWidth, 430), altura: Math.min(innerHeight, 900) };
+for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
+for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
+if (["serie","descanso","ultima","aquecimento","meio","sobe","cinco","oito","planeja","corrige","distancia","lado","tempo","primeira","palpite","fim","exercicio","sessao","porque"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;
+const le = (c, e) => c.trim().split('.').reduce((o, k) => o?.[k], e);
+const preenche = (t, e) => { const so = t.match(/^\{\{([^}]*)\}\}$/); return so ? le(so[1], e) : t.replace(/\{\{([^}]*)\}\}/g, (_, c) => le(c, e) ?? ''); };
+function monta(nos, e, saida) {
+  for (const no of nos) {
+    if (no.nodeType === 3) { saida.push({ no, texto: String(preenche(no.data, e) ?? '') }); continue; }
+    if (no.nodeType !== 1) continue;
+    if (no.localName === 'sc-if') { if (preenche(no.getAttribute('value'), e)) monta(no.childNodes, e, saida); continue; }
+    if (no.localName === 'sc-for') { for (const x of preenche(no.getAttribute('list'), e) || []) monta(no.childNodes, { ...e, [no.getAttribute('as')]: x }, saida); continue; }
+    const at = {}, on = {}, filhos = [];
+    for (const a of no.attributes) { const v = preenche(a.value, e); if (a.name.startsWith('on')) on[a.name] = v; else at[a.name] = String(v ?? ''); }
+    monta(no.childNodes, e, filhos); saida.push({ no, at, on, filhos });
+  }
+  return saida;
+}
+function aplica(pai, lista) {
+  lista.forEach((v, i) => {
+    let el = pai.childNodes[i];
+    if (!el || el._no !== v.no) { const novo = v.no.cloneNode(false); novo._no = v.no; el ? (el.nodeType === 1 && lista.slice(i + 1).some((x) => x.no === el._no) ? pai.insertBefore(novo, el) : pai.replaceChild(novo, el)) : pai.appendChild(novo); el = novo; }
+    if (v.texto !== undefined) { if (el.data !== v.texto) el.data = v.texto; return; }
+    for (const k in v.at) if (el.getAttribute(k) !== v.at[k]) el.setAttribute(k, v.at[k]);
+    for (const k in v.on) { el.removeAttribute(k); el[k] = v.on[k]; }
+    aplica(el, v.filhos);
+  });
+  while (pai.childNodes.length > lista.length) pai.lastChild.remove();
+}
+function desenha() { aplica(tela, monta(modelo.childNodes, { v: app.renderVals().v }, [])); }
+desenha(); app.componentDidMount();
+</script>
+</body>
+</html>
