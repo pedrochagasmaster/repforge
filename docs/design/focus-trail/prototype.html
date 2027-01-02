@@ -104,7 +104,7 @@ body{margin:0;display:flex;justify-content:center;padding:env(safe-area-inset-to
 .foco .conta.leve{color:var(--suave)}
 .foco .tudo{position:absolute;z-index:3;inset:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* the rest: the whole ground can be held */
-.foco .regua{position:absolute;inset:0 0 120px;visibility:hidden;touch-action:none;cursor:grab}.foco .regua.fora{visibility:visible;z-index:1}
+.foco .regua{position:absolute;left:0;bottom:-4px;width:100%;height:48px;visibility:hidden;transition:visibility 0s .5s;touch-action:pan-y;cursor:grab}.foco .regua.fora{visibility:visible;transition:none;z-index:1}.foco .regua:active{cursor:grabbing}.foco .regua canvas{position:absolute;left:0;bottom:0;width:100%;height:44px;pointer-events:none}
 /* the sheet */
 .foco .papel{position:relative;z-index:3;flex:none;margin:0 8px 8px;padding:22px 12px 12px;display:flex;flex-direction:column;text-align:center}
 .foco .papel::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;border-radius:36px;background:var(--papel);box-shadow:var(--ar)}
@@ -698,8 +698,8 @@ body{margin:0;display:flex;justify-content:center;padding:env(safe-area-inset-to
     </sc-if>
     <sc-if value="{{ v.temBarro }}" hint-placeholder-val="{{ true }}">
     <div class="barro">
-      <div class="{{ v.reguaClasse }}" data-regua="{{ v.cid }}" role="slider" tabindex="{{ v.reguaTab }}" aria-label="{{ v.s.t4 }}" aria-valuemin="0" aria-valuemax="600" aria-valuenow="{{ v.resto }}" aria-valuetext="{{ v.restoRot }}"></div>
       <div class="faixa">
+        <div class="{{ v.reguaClasse }}" data-regua="{{ v.cid }}" role="slider" tabindex="{{ v.reguaTab }}" aria-label="{{ v.s.t4 }}" aria-valuemin="0" aria-valuemax="600" aria-valuenow="{{ v.resto }}" aria-valuetext="{{ v.restoRot }}"><canvas aria-hidden="true"></canvas></div>
         <sc-if value="{{ v.temSobre }}" hint-placeholder-val="{{ false }}"><p class="sobreN {{ v.troca }}">{{ v.sobre }}</p></sc-if>
       </div>
       <div class="linhaNum">
@@ -1009,6 +1009,39 @@ const Cena = (() => {
     const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); pinta(c, cena, MAPA, k * d, ox * d, oy * d); return true;
   };
   return { Barra, Pilha, Rack, imagens: img, mostra, pinta, pronta, carrega, olha, LADOS, CHAO, ESP, RAIO, MANGA, PESOS, LB, PASSO, LIVRE, FORA, PLACAS };
+})();
+
+/* The rest, as a ruler of time: one mark is 5 seconds, orange is the rest still to go. Time moves it, and so can a thumb.
+   It is flat ink. What makes it feel real is how it behaves: a mark grows as it comes to the middle, which is now, and shrinks as it
+   leaves. More so while you hold it, and not at all while the rest is stopped. */
+const Regua = (() => {
+  const PX = 2, ALTO = 44, PE = 40;                                                   /* CSS px per second; height; where the marks stand */
+  /* cor: [ink, orange]; z: how much of the height this phone has for it */
+  const desenha = (tela, W, v, cor, z = 1) => {
+    const d = Math.min(3, globalThis.devicePixelRatio || 1); if (tela.width !== Math.round(W * d)) { tela.width = Math.round(W * d); tela.height = Math.round(ALTO * d); }
+    const c = tela.getContext('2d'), M = W / 2, liso = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, anda = 1 - v.p;
+    c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, ALTO); c.lineCap = 'round'; if (v.a <= 0.001) return;
+    const traco = (x, h, l, cor, alfa) => { c.globalAlpha = alfa; c.strokeStyle = cor; c.lineWidth = l; c.beginPath(); c.moveTo(x, PE - l / 2); c.lineTo(x, PE - Math.max(l, h * z) + l / 2); c.stroke(); };
+    for (let m = Math.max(0, Math.ceil((v.t - M / PX) / 5) * 5); m <= v.t + M / PX; m += 5) {
+      const x = M + (v.t - m) * PX, q = Math.abs(x - M), abre = liso(v.a * 1.7 - q / M * 0.7), onda = Math.exp(-((q / (17 + 7 * v.m)) ** 2)) * (0.35 + 0.65 * anda), falta = m <= v.t;
+      traco(x, abre * ((m % 30 ? 8 : 15) + (11 + 6 * v.m) * onda), 2, cor[falta ? 1 : 0], abre * liso((M - q - 6) / 90) * liso((q - 1.5) / 3) * (falta ? 0.45 + 0.55 * anda : 0.24));
+    }
+    traco(M, liso(v.a * 1.7) * (31 + 5 * v.m), 3, cor[0], liso(v.a * 2) * (0.6 + 0.4 * anda)); c.globalAlpha = 1;
+  };
+  const chega = (o, x, v, alvo, w, dt, fim) => { o[v] += (w * w * (alvo - o[x]) - 2 * w * o[v]) * dt; o[x] += o[v] * dt; if (Math.abs(alvo - o[x]) < fim && Math.abs(o[v]) < fim * 5) { o[x] = alvo; o[v] = 0; } };
+  /* t: time under the point; a: how far the ruler is open; m: how firmly it is held; p: how stopped the rest is. Each follows its target without overshoot. */
+  class Volante {
+    constructor(t) { this.t = this.alvo = t; this.v = this.a = this.va = this.m = this.vm = this.p = this.vp = 0; this.aberta = 0; this.mao = false; this.pausa = 0; }
+    quer(t) { this.alvo = t; }
+    passo(dt) { if (!this.mao) chega(this, 't', 'v', this.alvo, 15, dt, 0.01); chega(this, 'a', 'va', this.aberta, 11, dt, 0.002); chega(this, 'm', 'vm', this.mao ? 1 : 0, 18, dt, 0.002); chega(this, 'p', 'vp', this.pausa, 14, dt, 0.002); }
+    ja() { this.t = this.alvo; this.a = this.aberta; this.p = this.pausa; this.m = this.mao ? 1 : 0; this.v = this.va = this.vp = this.vm = 0; }
+    parada() { return this.a === this.aberta && this.p === this.pausa && this.m === (this.mao ? 1 : 0) && (this.mao || this.t === this.alvo) && !this.v; }
+    pega() { this.mao = true; this.v = 0; this._t0 = this.t; }
+    leva(dx) { this.t = Math.max(1, Math.min(600, this._t0 + dx / PX)); }
+    solta(vx) { this.mao = false; const fim = this.t + Math.max(-120, Math.min(120, vx / PX * 0.18)); this.alvo = Math.max(5, Math.min(600, Math.round(fim / 5) * 5)); this.v = vx / PX; return this.alvo; }
+    larga(t) { this.mao = false; this.alvo = t; }
+  }
+  return { desenha, Volante, PX, ALTO };
 })();
 
 /* The mannequin at rest: half of an even mesh of 4-sided patches, its bones and two hands, packed. Shaped from the MakeHuman base mesh,
@@ -6707,13 +6740,18 @@ class Component extends DCLogic {
     const quadro = (t) => { const q = this._quadro, tela = document.querySelector('[data-filme="' + q.cid + '"]'); if (!tela || !q.fig) { this._filma = false; return; } if (!t0) t0 = t; this.retrato(tela, Boneco.momento(Catalogo.receita(q.fig.linha), (t - t0) / 1000), () => {}, tela.closest('.baixo') ? 0.085 : 0.06, !!tela.closest('.baixo')); requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
   }
-  /* The rest can be dragged: up for more time, down for less. */
+  /* The rest is a ruler above its number: time slides it, and so does a thumb. A tap without a drag changes nothing. */
   regua() {
-    const cx = document.querySelector('[data-regua="' + this._quadro.cid + '"]'); if (!cx || cx._liga) return; cx._liga = true;
-    let y0 = 0, t0 = 0, px = 1, pega = false; const esc = () => cx.getBoundingClientRect().width / cx.offsetWidth || 1;
-    cx.addEventListener('pointerdown', (ev) => { const s = this.est(); if (this._quadro.resto == null) return; try { cx.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } y0 = ev.clientY; t0 = s.resto; { const b = cx.closest('.barro'), q = b.querySelector('.sobN'); px = Math.max(80, b.clientHeight - q.offsetTop - q.offsetHeight - 14) / Math.max(s.total || 0, s.resto, 30); } pega = true; });
-    cx.addEventListener('pointermove', (ev) => { if (!pega) return; const d = (y0 - ev.clientY) / esc(); if (!this._mao && Math.abs(d) < 6) return; this._mao = true; const s = this.est(), t = Math.max(1, Math.min(600, Math.round(t0 + d / px))); if (t === s.resto) return; if (Math.floor(t / 5) !== Math.floor(s.resto / 5)) this.toque(4); this.mexe(t); });
-    const solta = (ev) => { if (!pega) return; pega = false; if (ev?.type === 'pointercancel') { if (this._mao) { this._mao = false; this.mexe(t0); } return; } if (!this._mao) { cx.closest('.barro')?.querySelector('.palco')?.click(); return; } this._mao = false; this.mexe(Math.max(5, Math.round(this.est().resto / 5) * 5)); };
+    const q = this._quadro, acha = () => document.querySelector('[data-regua="' + this._quadro.cid + '"]'), cx = acha(); if (!cx) return;
+    const v = this._vol ||= new Regua.Volante(q.resto ?? 0), seco = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches, tem = q.resto != null;
+    v.aberta = tem ? 1 : 0; v.pausa = tem && q.parou ? 1 : 0; if (tem && !v.mao) { if (v.a < 0.01) { v.t = q.resto; v.v = 0; } v.quer(q.resto); } if (seco && !v.mao) v.ja();
+    const pinta = () => { const c = acha(); if (!c) return false; const e = getComputedStyle(c); Regua.desenha(c.firstElementChild, this._quadro.W, v, [e.getPropertyValue('--tinta').trim(), e.getPropertyValue('--laranja').trim()], Math.min(1, c.parentElement.clientHeight / 42)); return true; };
+    const anda = () => { if (seco || this._gira || v.parada()) return; this._gira = true; let antes = 0, sobra = 0; const quadro = (t) => { if (!antes) antes = t; sobra += Math.min(0.05, (t - antes) / 1000); antes = t; while (sobra >= 1 / 240) { v.passo(1 / 240); sobra -= 1 / 240; } if (!pinta() || v.parada()) this._gira = false; else requestAnimationFrame(quadro); }; requestAnimationFrame(quadro); };
+    pinta(); anda(); this._reguaAnda = () => { pinta(); anda(); }; if (cx._liga) return; cx._liga = true;
+    let x0 = 0, x1 = 0, t1 = 0, vx = 0, t0 = 0, mexeu = false; const esc = () => cx.getBoundingClientRect().width / cx.offsetWidth || 1, V = () => this._vol;
+    cx.addEventListener('pointerdown', (ev) => { if (this._quadro.resto == null || V().mao || ev.button > 0) return; try { cx.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } x0 = x1 = ev.clientX; t1 = ev.timeStamp; vx = 0; mexeu = false; t0 = this.est().resto; V().pega(); this._reguaAnda(); });
+    cx.addEventListener('pointermove', (ev) => { const v = V(); if (!v.mao) return; const z = esc(), d = (ev.clientX - x0) / z; if (!mexeu) { if (Math.abs(d) < 4) return; mexeu = this._mao = true; x0 = x1 = ev.clientX; t1 = ev.timeStamp; return; } const dt = Math.max(1, ev.timeStamp - t1), de = v.t; vx = 0.7 * (ev.clientX - x1) / z / dt * 1000 + 0.3 * vx; x1 = ev.clientX; t1 = ev.timeStamp; v.leva(d); if (Math.floor(de / 5) !== Math.floor(v.t / 5)) this.toque(4); const t = Math.max(1, Math.round(v.t)); if (t !== this.est().resto) this.mexe(t); else this._reguaAnda(); });
+    const solta = (ev) => { const v = V(); if (!v.mao) return; const fica = !mexeu || ev.type === 'pointercancel'; this._mao = false; if (fica) v.larga(t0); const t = fica ? t0 : v.solta(ev.timeStamp - t1 > 80 ? 0 : vx); if (t !== this.est().resto) this.mexe(t); else this.setState({}); this._reguaAnda(); };
     cx.addEventListener('pointerup', solta); cx.addEventListener('pointercancel', solta);
     cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); this.mexe(Math.max(1, Math.min(600, s.resto + p))); });
   }
@@ -7195,7 +7233,7 @@ class Component extends DCLogic {
     const fx = s.fora ? this.faixaFora(s, L, e, p, k, { numero, desc, antes, conf, fecho, fim, vale, tx, kg, nua, falta }) : {};
     if (!this._id) this._id = 'c' + Math.random().toString(36).slice(2, 9);
     const vulto = { id: 'repouso', linha: Catalogo.linha('Push-up'), corpo2d: true, kg: 0 }, corpo = perdido ? 'descansa' : !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
-    this._quadro = { falta: desc && s.resto > 0 && e.barra != null && !this.braco(e) ? Math.min(1, s.resto / (s.total || s.resto)) : null, fig: fim || apagado || perdido ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, chega: antes && !k, conferindo: conf, e: palco ? perdido ? vulto : e : null, corpo, feitas: k, alvo: p.reps * 5, kg: apagado && e.barra != null ? e.barra : falta === 'peso' ? 0 : kgPalco, base: k ? f[e.pesada && !conf ? k - 1 : 0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: [...(s.fora ? [{ cid: this._id + 'fora', e: fx.e || e, kg: fx.kg ?? kgPalco }] : [])] };
+    this._quadro = { falta: desc && s.resto > 0 && e.barra != null && !this.braco(e) ? Math.min(1, s.resto / (s.total || s.resto)) : null, fig: fim || apagado || perdido ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, parou: !!s.pausa, chega: antes && !k, conferindo: conf, e: palco ? perdido ? vulto : e : null, corpo, feitas: k, alvo: p.reps * 5, kg: apagado && e.barra != null ? e.barra : falta === 'peso' ? 0 : kgPalco, base: k ? f[e.pesada && !conf ? k - 1 : 0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: [...(s.fora ? [{ cid: this._id + 'fora', e: fx.e || e, kg: fx.kg ?? kgPalco }] : [])] };
     clearTimeout(this._p); this._p = setTimeout(() => this.pinta(), 0);
     const nada = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, link2: null, campos: false }, F = { ...nada, ...(s.folha ? this.folhas(s, L, e) : {}) }, ult = e.ultima, foi = ult && (nua ? '' : n(ult.kg) + ' kg × ') + ult.reps.join(', ');
     if (s.folha === 'porque' && ult && !k && !aquece) { F.texto2 = 'Da última vez: ' + foi + '.'; F.link = e.igual ? ['Usar a previsão', () => { const g = { ...s.igual }; delete g[e.id]; this._base.igual = {}; this.passa({ igual: g, kg: null, folha: null }); }] : ['Fazer igual à última vez', () => this.passa({ igual: { ...s.igual, [e.id]: true }, kg: null, folha: null })]; }

@@ -71,16 +71,24 @@ From one step to the next, things become other things instead of being replaced:
 - When an exercise ends, its load leaves to one side and the next one comes in from the other.
 - With reduced motion the steps only fade.
 
-## Rest is a clock and the next load
+## Rest is a ruler of time and the next load
 
-Rest looks like the moment before a set, with the time in place of the load. An earlier version filled the ground with orange
-and let the level go down with the clock. Reviewers asked what the level was, and it competed with the load, so it is gone.
+![The rest on a plain set, with a heavier next set, stopped, and in dark](render/37-rest-ruler.webp)
 
+Rest looks like the moment before a set, with the time in place of the load and a ruler of time over it. For a while the ground
+filled with orange and its level went down with the clock. Reviewers asked what the level was, and it competed with the load. The
+owner asked for the ruler back.
+
+- **One mark is 5 seconds.** Orange marks are the rest still to go, and the black one in the middle is now. A mark grows as it
+  comes to the middle and shrinks as it leaves, so the time is seen passing.
 - **The time is the one large number,** in the place the load had. The sheet already shows the next load and reps, over the
   plates to put on.
 - **The plate that is new starts at the end of the sleeve** and is home when the time is up.
-- Drag up or down on the stage to change the rest. It stops on the nearest 5 seconds. The −30 and +30 buttons do the same, and
-  so do the arrow keys when the time has focus. Tapping the number pauses it.
+- **Drag the ruler to change the rest.** It follows the finger, keeps its speed when released, and stops on the nearest 5
+  seconds. While it is held, the time waits. The −30 and +30 buttons move the same ruler, and so do the arrow keys when it has
+  focus. A tap on it changes nothing.
+- Tapping the number pauses the rest: the ruler settles and its color fades. When the rest is over, it closes.
+- The strip on the other tabs and Today have the same marks.
 
 ## Draw the load, not the exercise
 
