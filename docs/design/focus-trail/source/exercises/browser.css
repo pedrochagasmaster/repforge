@@ -35,6 +35,6 @@
 .biblio .cabeca{display:flex;align-items:center;min-height:56px;padding:0 16px 8px 8px}
 .biblio .cabeca .sai{position:static;flex:none}
 .biblio .cabeca h2{margin:0 0 0 12px;font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em}
-.biblio .filtro.usa:first-of-type{margin-left:12px}.biblio .cria{display:inline-flex;align-items:center;min-height:44px;margin-left:12px;padding:0 18px;border-radius:22px;background:var(--toque);color:var(--tinta);font-size:16px;font-weight:600}
+.biblio .filtro.usa:first-of-type{margin-left:12px}.biblio .contagem:has(.cria){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-right:16px}.biblio .cria{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0 18px;border-radius:22px;background:var(--toque);color:var(--tinta);font-size:16px;font-weight:600}
 .biblio .pronto{position:absolute;z-index:3;left:20px;right:20px;bottom:20px;height:60px;border-radius:30px;background:var(--tinta);color:var(--chao);font-size:19px;font-weight:600}
 .biblio .item.posto::after{content:"";position:absolute;right:10px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--laranja) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center/18px no-repeat}
