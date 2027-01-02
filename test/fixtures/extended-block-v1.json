@@ -1,0 +1,84 @@
+{
+  "kind": "taurifer-extended-block-fixture",
+  "schemaVersion": 1,
+  "description": "Anonymized dogfooding regression fixture: 7 prescribed weeks (21 planned sessions, 227 planned working sets) completed in 22 sessions over 10 calendar weeks under one blockId, with 5 sessions after the original calendar end plus foreign/legacy/pre-start controls.",
+  "anchorDate": "2026-08-10",
+  "meta": {
+    "started": "2026-06-01",
+    "mesocycleLengthWeeks": 7,
+    "mesocycleStatus": "completed",
+    "blockId": "blk-extended-dogfood",
+    "hardRir": 4,
+    "weekPrescriptions": [
+      { "week": 1, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 2, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 3, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 4, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 5, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 6, "plannedSessions": 3, "plannedWorkingSets": 34 },
+      { "week": 7, "plannedSessions": 3, "plannedWorkingSets": 23 }
+    ]
+  },
+  "program": [
+    { "id": "bench", "day": "Day 1", "sets": 4, "primary": "Chest" },
+    { "id": "row", "day": "Day 1", "sets": 4, "primary": "Back" },
+    { "id": "curl", "day": "Day 1", "sets": 3, "primary": "Biceps" },
+    { "id": "squat", "day": "Day 2", "sets": 4, "primary": "Quads" },
+    { "id": "rdl", "day": "Day 2", "sets": 4, "primary": "Hamstrings" },
+    { "id": "calf", "day": "Day 2", "sets": 4, "primary": "Calves" },
+    { "id": "ohp", "day": "Day 3", "sets": 4, "primary": "Shoulders" },
+    { "id": "pulldown", "day": "Day 3", "sets": 4, "primary": "Back" },
+    { "id": "tricep", "day": "Day 3", "sets": 3, "primary": "Triceps" }
+  ],
+  "expected": {
+    "prescribedWeeks": 7,
+    "plannedSessions": 21,
+    "plannedWorkingSets": 227,
+    "inCalendarSessions": 17,
+    "postCalendarSessions": 5,
+    "completedSessions": 22,
+    "adherenceRatio": 1,
+    "plannedEnd": "2026-07-19",
+    "actualExecutionEnd": "2026-08-08",
+    "benchLatestLoad": 95,
+    "benchPoints": 8
+  },
+  "log": [
+    { "session": "pre-01", "date": "2026-05-30", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 70, "reps": 8, "rir": 2, "work": true },
+    { "session": "foreign-01", "date": "2026-06-20", "blockId": "blk-other-program", "day": "Day 1", "exerciseId": "bench", "load": 140, "reps": 8, "rir": 1, "work": true },
+    { "session": "legacy-01", "date": "2026-07-25", "day": "Day 1", "exerciseId": "bench", "load": 150, "reps": 8, "rir": 1, "work": true },
+
+    { "session": "s01", "date": "2026-06-01", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 80, "reps": 8, "rir": 2, "work": true },
+    { "session": "s01", "date": "2026-06-01", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "row", "load": 60, "reps": 10, "rir": 2, "work": true },
+    { "session": "s02", "date": "2026-06-03", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 100, "reps": 8, "rir": 2, "work": true },
+    { "session": "s02", "date": "2026-06-03", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "rdl", "load": 90, "reps": 8, "rir": 2, "work": true },
+    { "session": "s03", "date": "2026-06-05", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 45, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s04", "date": "2026-06-08", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 82.5, "reps": 8, "rir": 2, "work": true },
+    { "session": "s04", "date": "2026-06-08", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "row", "load": 62.5, "reps": 10, "rir": 2, "work": true },
+    { "session": "s05", "date": "2026-06-11", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 102.5, "reps": 8, "rir": 2, "work": true },
+    { "session": "s06", "date": "2026-06-13", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 45, "reps": 9, "rir": 2, "work": true },
+
+    { "session": "s07", "date": "2026-06-16", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 85, "reps": 8, "rir": 2, "work": true },
+    { "session": "s08", "date": "2026-06-19", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 105, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s09", "date": "2026-06-22", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 47.5, "reps": 8, "rir": 2, "work": true },
+    { "session": "s10", "date": "2026-06-25", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 85, "reps": 9, "rir": 2, "work": true },
+    { "session": "s11", "date": "2026-06-28", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 107.5, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s12", "date": "2026-07-02", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 47.5, "reps": 9, "rir": 2, "work": true },
+    { "session": "s13", "date": "2026-07-05", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 87.5, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s14", "date": "2026-07-09", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 110, "reps": 8, "rir": 2, "work": true },
+    { "session": "s15", "date": "2026-07-12", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 50, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s16", "date": "2026-07-15", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 90, "reps": 8, "rir": 2, "work": true },
+    { "session": "s17", "date": "2026-07-18", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 112.5, "reps": 8, "rir": 2, "work": true },
+
+    { "session": "s18", "date": "2026-07-21", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 50, "reps": 9, "rir": 2, "work": true },
+    { "session": "s19", "date": "2026-07-24", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 92.5, "reps": 8, "rir": 2, "work": true },
+    { "session": "s20", "date": "2026-07-28", "blockId": "blk-extended-dogfood", "day": "Day 2", "exerciseId": "squat", "load": 115, "reps": 8, "rir": 2, "work": true },
+    { "session": "s21", "date": "2026-08-03", "blockId": "blk-extended-dogfood", "day": "Day 3", "exerciseId": "ohp", "load": 52.5, "reps": 8, "rir": 2, "work": true },
+    { "session": "s22", "date": "2026-08-08", "blockId": "blk-extended-dogfood", "day": "Day 1", "exerciseId": "bench", "load": 95, "reps": 8, "rir": 2, "work": true }
+  ]
+}

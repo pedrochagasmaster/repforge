@@ -3470,8 +3470,9 @@ function volumeMapFromRows(rows,program){const m=new Map();
 function buildBlockReview(programMeta,program,log,hardRir=programMeta?.hardRir??state?.settings?.hardRir){
   const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
   const started=programMeta?.started||null,ended=today(),blockId=String(programMeta?.blockId??"").trim();
+  const bounds=started?RepForgeProgressModel.evidenceBounds("current-block",programMeta,ended):{start:null,end:ended};
   const inBlock=row=>(!blockId||String(row?.blockId??"").trim()===blockId)
-    &&(!started||row.date&&(String(row.date)>=started&&String(row.date)<=ended));
+    &&(!bounds.start||row.date&&(String(row.date)>=bounds.start&&(!bounds.end||String(row.date)<=bounds.end)));
   const plannedSessions=total&&days.length?total*days.length:0;
   const blockRows=(log||[]).filter(inBlock);
   const completedSessions=new Set(blockRows.filter(isWork).map(r=>r.session)).size;
@@ -3782,7 +3783,9 @@ const REVIEW_PRIMARY_PATTERN_MAP=Object.freeze({
 /** @param {any} exercise @param {any} slot */
 function reviewPrimaryPatternFor(exercise,slot){
   const index=rawExerciseCatalog?.uuidIndex||{};
-  const ids=[...(slot?.movementPatternIds||[]),...(libraryEntry(slot?.exerciseId||exercise?.libraryId)?.movementPattern||[])];
+  const exId=slot?.exerciseId||exercise?.libraryId;
+  const rawEntry=exId?rawExerciseCatalog?.exercises?.find((/** @type {any} */ e)=>e.id===exId):null;
+  const ids=[...(slot?.movementPatternIds||[]),...(rawEntry?.movementPattern||[]),...(libraryEntry(exId)?.movementPattern||[])];
   for(const id of ids){
     const name=String(index[id]?.name||"").trim().toLowerCase();
     if(REVIEW_PRIMARY_PATTERN_MAP[name])return REVIEW_PRIMARY_PATTERN_MAP[name];
@@ -3792,38 +3795,59 @@ function reviewPrimaryPatternFor(exercise,slot){
 }
 /** @param {any} [meta] */
 function reviewBlockLogRows(meta=state.programMeta||{}){
-  const started=meta.started||null,blockId=String(meta.blockId??"").trim();
-  const weeks=Math.max(1,Number(meta.mesocycleLengthWeeks)||6);
-  const end=started?shiftDate(started,weeks*7-1):null;
-  return readLogRows().filter((/** @type {any} */ row)=>{
-    if(blockId&&String(row?.blockId??"").trim()!==blockId)return false;
+  const Model=RepForgeProgressModel;
+  const scopedMeta={...meta,blockId:meta.blockId??snapshotBlockId(state)};
+  return Model.blockEvidenceRows(readLogRows(),scopedMeta,today());
+}
+/** Anchor weekly fatigue inspection on the end of the block's actual execution window
+ *  so extended blocks and delayed Review visits still attribute late-block fatigue accurately.
+ * @param {any[]} blockRows */
+function reviewFatigueAnchorDate(blockRows){
+  let latest=null;
+  for(const row of blockRows||[]){
+    if(!isWork(row))continue;
     const d=String(row?.date||"").slice(0,10);
-    if(started&&d<started)return false;
-    if(end&&d>end)return false;
-    return true;
-  });
+    if(d&&(!latest||d>latest))latest=d;
+  }
+  return latest?shiftDate(weekStart(latest),7):today();
 }
 /** @param {any[]} records */
 function reviewRecoverySignals(records){
   const meta=state.programMeta||{},definition=meta.programDefinition;
   const blockRows=reviewBlockLogRows(meta);
+  const negativePatterns=new Set();
   const qualifyingPatterns=new Set();
   const sufficient=records.filter((/** @type {any} */ r)=>r.evidenceState==="sufficient");
+  let stalledCount=0;
+  const currentProg=/** @type {any} */ (prog);
+  const stalledKeys=new Set();
+  for(const ex of currentProg.exercises){
+    if(isStalled(sessionsForLog(ex,blockRows))){
+      stalledCount++;
+      stalledKeys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
+    }
+  }
   for(const rec of sufficient){
     if(rec.outcome!=="maintained"&&rec.outcome!=="declined")continue;
     const ex=currentExerciseForLiftKey(rec.exerciseId);
     const slot=ex?canonicalPrescriptionSlot(ex,definition)?.slot:null;
     const pattern=reviewPrimaryPatternFor(ex,slot);
-    if(pattern)qualifyingPatterns.add(pattern);
+    if(!pattern)continue;
+    qualifyingPatterns.add(pattern);
+    // Only independently supported negative evidence (decline, or a sufficient maintained lift
+    // that also stalled across 3+ sessions) enters recoveryNegativePatterns.
+    if(rec.outcome==="declined"||stalledKeys.has(rec.exerciseId)){
+      negativePatterns.add(pattern);
+    }
   }
-  let stalledCount=0;
-  const currentProg=/** @type {any} */ (prog);
-  for(const ex of currentProg.exercises){
-    if(isStalled(sessionsForLog(ex,blockRows)))stalledCount++;
-  }
-  const recentPatterns=weeklyPatterns(today(),state);
+  const recentPatterns=weeklyPatterns(reviewFatigueAnchorDate(blockRows),state);
   const recurringFatigue=recentPatterns.some((/** @type {any} */ p)=>p.pattern==="recurring_fatigue");
-  return{recoveryQualifyingPatterns:[...qualifyingPatterns],stalledCount,recurringFatigue};
+  return{
+    recoveryNegativePatterns:[...negativePatterns],
+    recoveryQualifyingPatterns:[...qualifyingPatterns],
+    stalledCount,
+    recurringFatigue,
+  };
 }
 /** @param {number[]} values */
 function reviewMedianNumber(values){
@@ -3841,7 +3865,7 @@ function buildNextBlockEvidence(checkpoint){
   const byKey=new Map(records.map((/** @type {any} */ r)=>[r.exerciseId,r]));
   const blockRows=reviewBlockLogRows(meta);
   const volume=Model.buildVolumeEvidence("block-to-date",currentProg.toJSON(),progressEvidenceMeta(),readLogRows(),today());
-  const fatigueDays=new Set(weeklyPatterns(today(),state).filter((/** @type {any} */ p)=>p.pattern==="recurring_fatigue").map((/** @type {any} */ p)=>p.day));
+  const fatigueDays=new Set(weeklyPatterns(reviewFatigueAnchorDate(blockRows),state).filter((/** @type {any} */ p)=>p.pattern==="recurring_fatigue").map((/** @type {any} */ p)=>p.day));
   const slots=[];
   const trainingDays=(definition?.days||[]).filter((/** @type {any} */ d)=>d.kind==="training");
   for(const d of trainingDays){
@@ -3897,10 +3921,7 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
   const meta=state.programMeta||{},records=reviewObservedOutcomes();
   const recoverySignals=reviewRecoverySignals(records);
   const checkpoint=Model.buildReviewCheckpoint(prog.toJSON(),
-    {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
-     mesocycleStatus:meta.mesocycleStatus,blockId:snapshotBlockId(state),
-     hardRir:meta.hardRir??state?.settings?.hardRir,
-     weekPrescriptions:meta.weekPrescriptions,plannedVolumeHistory:meta.plannedVolumeHistory,
+    {...progressEvidenceMeta(),mesocycleStatus:meta.mesocycleStatus,
      evidenceRecords:records,...recoverySignals},
     readLogRows(),today());
   const life=mesocycleLifecycle(meta);
@@ -4020,10 +4041,7 @@ async function startNextBlockProposal(){
   const Model=RepForgeProgressModel,meta=state.programMeta||{},records=reviewObservedOutcomes();
   const currentProg=/** @type {any} */ (prog);
   const checkpoint=Model.buildReviewCheckpoint(currentProg.toJSON(),
-    {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
-     mesocycleStatus:meta.mesocycleStatus,blockId:snapshotBlockId(state),
-     hardRir:meta.hardRir??state?.settings?.hardRir,
-     weekPrescriptions:meta.weekPrescriptions,plannedVolumeHistory:meta.plannedVolumeHistory,
+    {...progressEvidenceMeta(),mesocycleStatus:meta.mesocycleStatus,
      evidenceRecords:records,...reviewRecoverySignals(records)},
     readLogRows(),today());
   const evidence=buildNextBlockEvidence(checkpoint);
@@ -4262,23 +4280,28 @@ function nextBlockChangeLines(before,after,flow){
 /** @param {any} plan */
 function nextBlockAssessmentLines(plan){
   const a=plan?.assessment||{};
+  const exWord=(/** @type {number} */ n)=>t(n===1?"program.editor.exercise_word":"program.editor.exercises_word");
   const lines=[];
   if((plan?.keptWorking||[]).length){
-    lines.push(t("review.next_block.kept_working",{n:plan.keptWorking.length}));
+    const n=plan.keptWorking.length;
+    lines.push(t("review.next_block.kept_working",{n,word:exWord(n)}));
   }
   if(a.startingLoads){
     lines.push(t(`review.next_block.assess.loads.${a.startingLoads.status}`,{
-      carried:a.startingLoads.carriedCount,unanchored:a.startingLoads.unanchoredCount,
+      carried:a.startingLoads.carriedCount,carriedWord:exWord(a.startingLoads.carriedCount),
+      unanchored:a.startingLoads.unanchoredCount,
     }));
   }
   if(a.effortTargets){
     lines.push(t(`review.next_block.assess.effort.${a.effortTargets.status}`,{
-      adjusted:a.effortTargets.adjustedCount,kept:a.effortTargets.keptCount,
+      adjusted:a.effortTargets.adjustedCount,adjustedWord:exWord(a.effortTargets.adjustedCount),
+      kept:a.effortTargets.keptCount,
     }));
   }
   if(a.volume){
     lines.push(t(`review.next_block.assess.volume.${a.volume.status}`,{
-      added:a.volume.addedCount,trimmed:a.volume.trimmedCount,
+      added:a.volume.addedCount,addedWord:exWord(a.volume.addedCount),
+      trimmed:a.volume.trimmedCount,trimmedWord:exWord(a.volume.trimmedCount),
     }));
   }
   if(a.muscleDistribution){
@@ -4305,18 +4328,18 @@ function renderNextBlockPreview(el,flow){
     return t(`review.next_block.flagged.${kind}`,{movement});
   });
   const assessLines=nextBlockAssessmentLines(plan);
-  const editedBadge=flow.edited?`<p class="lede" data-next-block-edited>${esc(t("review.next_block.edited_note"))}</p>`:"";
+  const editedBadge=flow.edited?`<p class="lede review__lede" data-next-block-edited>${esc(t("review.next_block.edited_note"))}</p>`:"";
   const flaggedBlock=flaggedLines.length
     ?`<p class="section-label">${esc(t("review.next_block.flagged.title"))}</p>${diffList(flaggedLines)}`:"";
   const assessBlock=assessLines.length
     ?`<p class="section-label">${esc(t("review.next_block.assess.title"))}</p>${diffList(assessLines)}`:"";
   el.innerHTML=`<p class="section-label">${esc(t("review.next_block.preview_title"))}</p>`+
-    `<p class="lede">${esc(t("review.next_block.evidence_summary",{sessions:ev.completedSessions||0,lifts:ev.comparableLifts||0}))}</p>`+
+    `<p class="lede review__lede">${esc(t("review.next_block.evidence_summary",{sessions:ev.completedSessions||0,lifts:ev.comparableLifts||0}))}</p>`+
     editedBadge+
     diffList(changeLines)+
     flaggedBlock+
     assessBlock+
-    `<div class="btnrow review__preview-actions">`+
+    `<div class="btnrow review__preview-actions review__preview-actions--next">`+
     `<button type="button" class="btn btn--cta" data-preview-confirm>${esc(t("review.next_block.confirm"))}</button>`+
     `<button type="button" class="btn btn--steel" data-next-block-edit>${esc(t("review.next_block.edit"))}</button>`+
     `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
@@ -4404,10 +4427,10 @@ async function finishNextBlockEdit(flow){
 function renderNextBlockEditor(el,flow){
   disposeReviewProposalEditor();
   el.innerHTML=`<p class="section-label">${esc(t("review.next_block.edit_title"))}</p>`+
-    `<p class="lede">${esc(t("review.next_block.edit_sub"))}</p>`+
+    `<p class="lede review__lede">${esc(t("review.next_block.edit_sub"))}</p>`+
     (flow.editError?`<p class="review__error" role="alert">${esc(t(flow.editError))}</p>`:"")+
     `<div class="review__proposal-editor" id="reviewProposalEditor"></div>`+
-    `<div class="btnrow review__preview-actions">`+
+    `<div class="btnrow review__preview-actions review__preview-actions--next">`+
     `<button type="button" class="btn btn--cta" data-next-block-edit-done>${esc(t("review.next_block.edit_done"))}</button>`+
     `<button type="button" class="btn btn--steel" data-next-block-edit-back>${esc(t("review.next_block.edit_back"))}</button>`+
     `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
@@ -11019,7 +11042,8 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     return notComparable;
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
-    mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,blockId:snapshotBlockId(state)};
+    mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,blockId:snapshotBlockId(state),
+    completedAt:state.programMeta?.completedAt||null,asOf:today()};
   const series=Model.buildStrengthEvidence(scope,key,rows,meta);
   if(series.comparisonConvention!==convention)return notComparable;
   const matches=series.points.map((point,index)=>({point,index})).filter(({point})=>String(point.session)===String(session));
@@ -11033,7 +11057,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
   const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state)};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,asOf:today()};
   const rows=evidenceRows||strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
   const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
@@ -11072,7 +11096,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
 function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state)};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,asOf:today()};
   const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[],keys=new Set();
   for(const ex of prog.exercises)keys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
   const rowsByLift=new Map();
@@ -11195,7 +11219,7 @@ function progressWeekPrescriptions(){
   })}
 function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,hardRir:+state.settings.hardRir,
-  blockId:snapshotBlockId(state),
+  blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,
   weekPrescriptions:progressWeekPrescriptions(),
   plannedVolumeHistory:isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)
     ?cloneSnapshot(state.programMeta.plannedVolumeHistory):null}}

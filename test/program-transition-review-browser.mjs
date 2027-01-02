@@ -22,6 +22,7 @@ import { openProgressPage } from "./browser.mjs";
  */
 import { readFileSync } from "node:fs";
 import { SHEET, applyInstalledEditor, cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, sheetTap, showEditorDay } from "./fixtures/installed-editor.mjs";
+import { isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { holdLock } from "./lib/locks.mjs";
@@ -503,88 +504,90 @@ function checkCommitted(before, after, durable, label) {
 // recovery priority restraint, inline edit + cancel, idempotent confirm on
 // retry, and direct "Create a new program" from Review in pt-BR and English.
 async function seedComparableBlockLog(page, mode = "mixed") {
-  return page.evaluate(async (kind) => {
-    const current = window.__repforgeWorkoutDraft.state();
-    const meta = current.programMeta;
-    const blockId = meta.blockId;
-    const def = meta.programDefinition;
-    const training = def.days.filter((d) => d.kind === "training");
-    const daySlots = training.flatMap((d) => d.slots.map((slot) => ({ day: d.name, slot })));
-    const first = daySlots[0];
-    const second = daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.exerciseId !== first.slot.exerciseId) || daySlots[1];
-    const third = daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.id !== second.slot.id) || daySlots[2];
-    const makeRow = (item, session, date, setIdx, load, reps, rir) => {
-      const slot = item.slot;
-      const metricIds = slot.metricIds;
-      const metricDefinitions = slot.metricDefinitions;
-      const loadSemantic = metricDefinitions.find((m) => /load/i.test(m.semantic))?.semantic || "loadKg";
-      const repSemantic = metricDefinitions.find((m) => /reps/i.test(m.semantic))?.semantic || "reps";
-      const exRow = current.program.find((r) => (r.slotId || r.id) === slot.id);
-      const isPerSideLoad = loadSemantic === "loadPerSideKg" || loadSemantic === "persistentLoadPerSideKg";
-      const isPerSideReps = repSemantic === "repsPerSide";
-      return {
-        session,
-        date,
-        created: `${date}T12:00:00.000Z`,
-        blockId,
-        day: item.day,
-        set: setIdx,
-        setIndex: setIdx - 1,
-        exerciseId: exRow?.id || slot.id,
-        slotId: slot.id,
-        performedLibraryId: slot.exerciseId,
-        name: exRow?.name || slot.exerciseId,
-        primary: exRow?.primary || "",
-        secondary: exRow?.secondary || "",
-        load,
-        reps,
-        rir,
-        rirMeasured: true,
-        work: true,
-        effortSource: "reps_left",
-        strengthComparable: true,
-        strengthConvention: "load",
-        perSideLoad: isPerSideLoad,
-        perSideReps: isPerSideReps,
-        metricType: "source_metrics@1",
-        metricIds,
-        metricDefinitions,
-        metricValues: metricDefinitions.map((m) => ({
-          metricId: m.id,
-          value: /load/i.test(m.semantic) ? load : reps,
-          unit: m.unit,
-        })),
-      };
-    };
-    const rows = [];
-    const baseMs = Date.parse(`${meta.started}T12:00:00.000Z`);
-    const iso = (daysOffset) => new Date(baseMs + daysOffset * 86400000).toISOString().slice(0, 10);
-    const weeks = kind === "missed" ? [0, 14] : [0, 7, 14, 21];
-    weeks.forEach((offset, idx) => {
-      const s1 = `nb-s-${idx}-a`;
-      rows.push(makeRow(first, s1, iso(offset), 1, 60 + idx * 5, 10, 2));
-      rows.push(makeRow(first, s1, iso(offset), 2, 60 + idx * 5, 10, 2));
-      const s2 = `nb-s-${idx}-b`;
-      const load2 = kind === "broad" ? 50 + idx * 5 : (idx === weeks.length - 1 ? 45 : 50);
-      const rir2 = kind === "broad" ? 2 : 0;
-      rows.push(makeRow(second, s2, iso(offset + 1), 1, load2, 8, rir2));
-      rows.push(makeRow(second, s2, iso(offset + 1), 2, load2, 8, rir2));
-      if (third && kind !== "missed") {
-        const s3 = `nb-s-${idx}-c`;
-        rows.push(makeRow(third, s3, iso(offset + 2), 1, 40, 10, 2));
-      }
-    });
-    const next = JSON.parse(JSON.stringify(current));
-    next.log = rows;
-    if (kind === "mixed") {
-      // Set low target RIR on the declining/stalled second slot so effort easing can be observed.
-      const s2Def = next.programMeta.programDefinition.days.flatMap((d) => d.slots).find((s) => s.id === second.slot.id);
-      for (const cycle of s2Def.prescriptionsByCycle) for (const set of cycle.sets) set.rir = 0;
+  const current = await state(page);
+  const meta = current.programMeta;
+  const def = meta.programDefinition;
+  const trainingDays = def.days.filter((d) => d.kind === "training");
+  const patternNames = await page.evaluate(() => {
+    const index = window.RepForgeExerciseCatalog?.snapshot?.()?.uuidIndex || {};
+    const map = {};
+    for (const [id, obj] of Object.entries(index)) if (obj?.type === "movementPattern") map[id] = String(obj.name || "").trim().toLowerCase();
+    return map;
+  });
+  const canonicalPrimary = (slot) => {
+    const canon = { squat: "knee-dominant", "horizontal push": "horizontal press", "horizontal press": "horizontal press", "incline press": "horizontal press", "hip hinge": "hip/hinge" };
+    for (const id of slot.movementPatternIds || []) {
+      const name = patternNames[id];
+      if (canon[name]) return canon[name];
     }
-    await window.__repforgeCommitProposedState(next);
+    return null;
+  };
+  const daySlots = trainingDays.flatMap((d) => d.slots.map((slot) => ({
+    day: d.name,
+    slot,
+    canonicalPattern: canonicalPrimary(slot),
+    programRow: current.program.find((r) => (r.slotId || r.id) === slot.id),
+  }))).filter((item) => item.programRow && isWeightRepsSlot(item.slot));
+  if (daySlots.length < 2) throw new Error(`expected >= 2 Weight+Reps slots, got ${daySlots.length}`);
+  const primaryPool = daySlots.filter((item) => item.canonicalPattern);
+  const first = mode === "recovery" && primaryPool.length ? primaryPool[0] : daySlots[0];
+  const second = (mode === "recovery"
+    ? primaryPool.find((item) => item.slot.id !== first.slot.id && item.canonicalPattern !== first.canonicalPattern)
+    : null) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.exerciseId !== first.slot.exerciseId &&
+      item.programRow.primary !== first.programRow.primary) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.exerciseId !== first.slot.exerciseId) ||
+    daySlots[1];
+  const third = daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.id !== second.slot.id &&
+    item.programRow.primary !== first.programRow.primary && item.programRow.primary !== second.programRow.primary) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.id !== second.slot.id) ||
+    null;
+  const rows = [];
+  const baseMs = Date.parse(`${meta.started}T12:00:00.000Z`);
+  const iso = (daysOffset) => new Date(baseMs + daysOffset * 86400000).toISOString().slice(0, 10);
+  const weeks = mode === "missed" ? [0, 14] : [0, 7, 14, 21];
+  const pushSet = (item, session, date, set, load, reps, rir) => {
+    rows.push(metricLogRow(meta, item.programRow, {
+      session, date, day: item.day, set, load, reps, rir,
+      extra: { rirMeasured: true, effortSource: "reps_left" },
+    }));
+  };
+  weeks.forEach((offset, idx) => {
+    const s1 = `nb-s-${idx}-a`;
+    const load1 = mode === "recovery" ? 60 : 60 + idx * 5;
+    const reps1 = mode === "recovery" ? (idx === weeks.length - 1 ? 8 : 10) : 10;
+    const rir1 = mode === "recovery" ? 0 : 2;
+    pushSet(first, s1, iso(offset), 1, load1, reps1, rir1);
+    pushSet(first, s1, iso(offset), 2, load1, reps1, rir1);
+
+    const s2 = `nb-s-${idx}-b`;
+    // Regression at equal load (reps drop from 10 to 8) produces an authoritative "declined" outcome
+    // rather than "changed_load" (which is intentionally treated as not comparable).
+    const load2 = mode === "broad" ? 50 + idx * 5 : 50;
+    const reps2 = mode === "broad" ? 10 : (idx === weeks.length - 1 ? 8 : 10);
+    const rir2 = mode === "broad" ? 2 : 0;
+    pushSet(second, s2, iso(offset + 1), 1, load2, reps2, rir2);
+    pushSet(second, s2, iso(offset + 1), 2, load2, reps2, rir2);
+
+    // Keep third exercise maintained (2 sessions, not stalled across 3+) in mixed mode so only
+    // one movement pattern declines and generate-next-block stays the primary first path.
+    if (third && mode !== "missed" && (mode === "broad" || idx === 0 || idx === weeks.length - 1)) {
+      const s3 = `nb-s-${idx}-c`;
+      pushSet(third, s3, iso(offset + 2), 1, 40, 10, 2);
+    }
+  });
+  const committed = await page.evaluate(async (seededRows) => {
+    const live = window.__repforgeWorkoutDraft.state();
+    const next = JSON.parse(JSON.stringify(live));
+    next.log = seededRows;
+    const result = await window.__repforgeCommitProposedState(next);
     await window.__repforgeStorage.flush();
-    return { loggedCount: rows.length, secondSlotId: second.slot.id };
-  }, mode);
+    return { result, logCount: window.__repforgeWorkoutDraft.state().log.length };
+  }, rows);
+  if (committed.logCount !== rows.length) {
+    throw new Error(`seedComparableBlockLog(${mode}) failed to commit ${rows.length} rows: ${JSON.stringify(committed)}`);
+  }
+  return { loggedCount: rows.length, secondSlotId: second.slot.id };
 }
 
 async function checkNextBlockReviewJourneys(browser, errors) {
@@ -648,15 +651,19 @@ async function checkNextBlockReviewJourneys(browser, errors) {
     await page.locator('[data-review-action="generate-next-block"]').click();
     await page.locator("[data-preview-confirm]").waitFor({ state: "visible", timeout: 15000 });
     const previewText = await page.locator("#reviewPanel").innerText();
-    check(/Proposta para o próximo bloco/.test(previewText) && /Sinalizados para sua revisão/.test(previewText),
+    check(/Proposta para o próximo bloco/i.test(previewText) && /Sinalizados para sua revisão/i.test(previewText),
       "pt-BR next-block preview shows proposal, flagged lifts, and assessment", previewText.slice(0, 400));
 
     await page.locator("[data-next-block-edit]").click();
-    await page.locator("#reviewProposalEditor").waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('#reviewProposalEditor [data-role="editor"][data-layout="review"]').waitFor({ state: "visible", timeout: 10000 });
     const firstRowId = await page.locator('#reviewProposalEditor [data-role="exercise-row"]').first().getAttribute("data-id");
     await page.locator(`#reviewProposalEditor [data-role="exercise-row"][data-id="${firstRowId}"]`).click();
-    await page.locator(`${SHEET}[open]`).waitFor({ state: "visible", timeout: 10000 });
-    await sheetTap(page, '[data-role="sets"][data-delta="1"]');
+    await page.locator(`${SHEET}.is-open [data-pe-sheet="exercise"][data-id="${firstRowId}"]`).waitFor({ state: "visible", timeout: 10000 });
+    await page.locator(`${SHEET} [data-role="sets-step"][data-delta="1"]`).click();
+    await page.waitForFunction(() => {
+      const editor = document.querySelector('#reviewProposalEditor [data-role="editor"][data-layout="review"]');
+      return !!editor && editor.getAttribute("aria-busy") !== "true";
+    }, undefined, { timeout: 10000 });
     await closeEditorSheet(page);
     await page.locator("[data-next-block-edit-done]").click();
     await page.locator("[data-next-block-edited]").waitFor({ state: "visible", timeout: 15000 });
@@ -729,6 +736,30 @@ async function checkNextBlockReviewJourneys(browser, errors) {
       afterManual.log.length === logged.loggedCount &&
       JSON.stringify(afterManual.programMeta.programDefinition.deloadCycles) === JSON.stringify(beforeManual.programMeta.programDefinition.deloadCycles),
       "manual program confirms one new block preserving history and without auto-deload");
+    await context.close();
+  }
+
+  // 3. Genuine multi-pattern decline prioritizes recovery while keeping next-block and fresh program accessible.
+  {
+    const { context, page } = await freshPage(browser, errors, { locale: "en-US" });
+    await seed(page);
+    await finishBlock(page);
+    await seedComparableBlockLog(page, "recovery");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(page, { base: BASE });
+    await openReview(page);
+    const recInfo = await page.evaluate(() => ({
+      primary: document.querySelector("#reviewPanel [data-review-primary]")?.getAttribute("data-review-primary") || null,
+      actions: [...document.querySelectorAll("#reviewPanel [data-review-action]")].map((b) => ({
+        kind: b.dataset.reviewAction,
+        text: b.textContent.trim(),
+      })),
+    }));
+    check(recInfo.primary === "recovery-week" && recInfo.actions[0]?.kind === "recovery-week",
+      "multi-pattern decline prioritizes recovery week as the first path", recInfo);
+    check(recInfo.actions.some((a) => a.kind === "generate-next-block") &&
+      recInfo.actions.some((a) => a.kind === "new-program"),
+      "recovery-priority Review still keeps generate-next-block and Create a new program accessible", recInfo);
     await context.close();
   }
 }

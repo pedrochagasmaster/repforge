@@ -288,11 +288,43 @@
     });
   }
 
-  function evidenceBounds(scope, meta) {
+  /** @param {any} meta */
+  function blockArchiveEnd(meta) {
+    const raw = meta?.completedAt || meta?.archivedAt || meta?.endedAt || meta?.transitionOut?.confirmedAt || null;
+    const d = isoDate(raw);
+    return d || null;
+  }
+
+  /** Shared execution boundary for a block's logged evidence.
+   *  Modern blocks (`blockId` present) use `blockId` provenance from `started` through
+   *  archival/transition end (or `now` while live), so extended blocks include sessions
+   *  completed past the original prescribed calendar end without admitting other blocks.
+   *  Legacy blocks (no `blockId`) preserve the original prescribed calendar boundary.
+   * @param {string} scope @param {any} meta @param {any} [now] */
+  function evidenceBounds(scope, meta, now) {
     const started = isoDate(meta?.started) || null;
-    if (scope !== "current-block" || !started) return { start: null, end: null };
+    if (scope !== "current-block" || !started) return { start: null, end: null, plannedEnd: null, extended: false };
     const weeks = Math.max(1, Number(meta?.mesocycleLengthWeeks) || 6);
-    return { start: started, end: addDays(started, weeks * 7 - 1) };
+    const plannedEnd = addDays(started, weeks * 7 - 1);
+    const archivedEnd = blockArchiveEnd(meta);
+    const hasBlockId = String(meta?.blockId ?? "").trim().length > 0;
+    const asOf = isoDate(now || meta?.asOf) || null;
+    if (hasBlockId) {
+      let end = archivedEnd || asOf || null;
+      if (archivedEnd && asOf && asOf < archivedEnd) end = asOf;
+      return { start: started, end, plannedEnd, extended: true };
+    }
+    let end = plannedEnd;
+    if (archivedEnd && archivedEnd < end) end = archivedEnd;
+    if (asOf && asOf < end) end = asOf;
+    return { start: started, end, plannedEnd, extended: false };
+  }
+
+  /** @param {any[]} log @param {any} meta @param {any} [now] */
+  function blockEvidenceRows(log, meta, now) {
+    const bounds = evidenceBounds("current-block", meta, now);
+    if (!bounds.start) return [];
+    return scopedRows(log, bounds.start, bounds.end, meta);
   }
 
   // WeekStatus — the current program week: position, plan/completed
@@ -449,27 +481,32 @@
     if (meta?.recoveryPriority === true) {
       return { priority: true, reason: String(meta.recoveryReason || "multi-pattern-decline") };
     }
-    const rawPatterns = Array.isArray(meta?.recoveryQualifyingPatterns) ? meta.recoveryQualifyingPatterns : [];
-    const patterns = [...new Set(rawPatterns.filter((/** @type {any} */ p) => RECOVERY_PRIMARY_PATTERNS.includes(p)))];
-    if (patterns.length < NEXT_BLOCK_THRESHOLDS.recoveryMinPatterns) {
-      return { priority: false, reason: null };
+    const minPatterns = NEXT_BLOCK_THRESHOLDS.recoveryMinPatterns;
+    const hasAdequateEvidence = sufficient.length >= NEXT_BLOCK_THRESHOLDS.minComparableLifts;
+    const rawNeg = Array.isArray(meta?.recoveryNegativePatterns) ? meta.recoveryNegativePatterns : [];
+    const negativePatterns = [...new Set(rawNeg.filter((/** @type {any} */ p) => RECOVERY_PRIMARY_PATTERNS.includes(p)))];
+    // Pathway A: independently supported negative evidence (decline or sufficient stall)
+    // across at least two distinct canonical primary movement patterns.
+    if (hasAdequateEvidence && negativePatterns.length >= minPatterns) {
+      return { priority: true, reason: "multi-pattern-decline" };
     }
-    const declined = sufficient.filter((/** @type {any} */ f) => f.outcome === "declined").length;
-    const maintained = sufficient.filter((/** @type {any} */ f) => f.outcome === "maintained").length;
-    const stalledCount = Number.isInteger(meta?.stalledCount) ? meta.stalledCount : 0;
+    // Pathway B: recurring fatigue with adequate supporting evidence across the block.
+    const rawQualifying = Array.isArray(meta?.recoveryQualifyingPatterns) ? meta.recoveryQualifyingPatterns : [];
+    const qualifyingPatterns = [...new Set(rawQualifying.filter((/** @type {any} */ p) => RECOVERY_PRIMARY_PATTERNS.includes(p)))];
     const recurringFatigue = meta?.recurringFatigue === true;
-    // Missed sessions alone or a single decline never give recovery priority.
-    const clearSignal = declined >= 2
-      || (declined >= 1 && (stalledCount >= 1 || recurringFatigue))
-      || (recurringFatigue && declined + maintained >= 2);
-    if (!clearSignal) return { priority: false, reason: null };
-    return { priority: true, reason: recurringFatigue ? "recurring-fatigue" : "multi-pattern-decline" };
+    const nonImprovingCount = sufficient.filter((/** @type {any} */ f) => f.outcome === "declined" || f.outcome === "maintained").length;
+    if (recurringFatigue && hasAdequateEvidence && (negativePatterns.length >= 1 || (qualifyingPatterns.length >= minPatterns && nonImprovingCount >= minPatterns))) {
+      return { priority: true, reason: "recurring-fatigue" };
+    }
+    return { priority: false, reason: null };
   }
 
   /** @param {number} observedSessions @param {number} comparableLifts @param {any[]} insufficient */
   function nextBlockLimitationReason(observedSessions, comparableLifts, insufficient) {
-    if (observedSessions === 0 && insufficient.length === 0) return "no-sessions";
-    if (comparableLifts === 0 && insufficient.length > 0 && insufficient.every((/** @type {any} */ f) => f.reason === "missing-effort")) {
+    const anyLoggedLift = insufficient.some((/** @type {any} */ f) => (f.evidenceCount || 0) > 0);
+    if (observedSessions === 0 && !anyLoggedLift) return "no-sessions";
+    const observedInsufficient = insufficient.filter((/** @type {any} */ f) => (f.evidenceCount || 0) > 0 || f.reason === "missing-effort");
+    if (comparableLifts === 0 && observedInsufficient.length > 0 && observedInsufficient.every((/** @type {any} */ f) => f.reason === "missing-effort")) {
       return "missing-effort";
     }
     const hasIncomparable = insufficient.some((/** @type {any} */ f) => f.reason === "changed-load" || f.reason === "incompatible-exposure");
@@ -715,8 +752,19 @@
     const complete = days >= norm.weeks * 7;
     const elapsed = Math.min(Math.floor(days / 7) + 1, norm.weeks);
     const start = norm.started;
-    const end = complete ? addDays(norm.started, norm.weeks * 7 - 1) : today;
-    const rows = scopedRows(log, start, end, meta);
+    const bounds = evidenceBounds("current-block", { ...meta, started: norm.started, mesocycleLengthWeeks: norm.weeks }, today);
+    const plannedEnd = bounds.plannedEnd || addDays(norm.started, norm.weeks * 7 - 1);
+    const rowEnd = complete ? bounds.end : today;
+    const rows = scopedRows(log, start, rowEnd, meta);
+    let latestRowDate = null;
+    for (const row of rows) {
+      if (!isWorkingRow(row)) continue;
+      const d = isoDate(row.date);
+      if (d && (!latestRowDate || d > latestRowDate)) latestRowDate = d;
+    }
+    const end = complete
+      ? (bounds.extended && latestRowDate && latestRowDate > plannedEnd ? latestRowDate : plannedEnd)
+      : today;
     let plannedWorkingSets = 0, plannedSessions = 0;
     const history = validPlannedVolumeHistory(meta?.plannedVolumeHistory) &&
       meta.plannedVolumeHistory.throughWeek <= elapsed ? meta.plannedVolumeHistory : null;
@@ -730,11 +778,11 @@
       plannedWorkingSets += rx?.plannedWorkingSets ?? norm.plannedWorkingSetsPerWeek;
       plannedSessions += rx?.plannedSessions ?? norm.plannedSessionsPerWeek;
     }
-    const completedRows = completedHardRows(log, start, end, meta?.hardRir, meta);
+    const completedRows = completedHardRows(log, start, rowEnd, meta?.hardRir, meta);
     const completed = completedRows.length;
     return {
       scope,
-      period: { start, end, elapsedNumberedWeeks: elapsed, plannedSessions, plannedWorkingSets,
+      period: { start, end, plannedEnd, elapsedNumberedWeeks: elapsed, plannedSessions, plannedWorkingSets,
         periodStatus: complete ? "complete" : "in-progress" },
       start, end,
       completedSessions: countSessions(rows),
@@ -1038,6 +1086,8 @@
     buildFindings,
     EVIDENCE_SCOPES,
     NEXT_BLOCK_THRESHOLDS,
+    evidenceBounds,
+    blockEvidenceRows,
     evaluateNextBlockEvidence,
     normalizeEvidenceRecord,
     normalizeEvidenceRecords,
