@@ -678,6 +678,7 @@ Fazer outro treino | Do another workout
 {a} séries, {b}, {c} recordes | {a} sets, {b}, {c} records
 
 # A semana, o perfil e os avisos
+{a} de {b} treinos nesta semana. | {a} of {b} workouts this week.
 {a} de {b} treinos nesta semana. O último foi na terça. | {a} of {b} workouts this week. The last was on Tuesday.
 {a} de {b} treinos nesta semana. O último foi hoje. | {a} of {b} workouts this week. The last was today.
 {a}, feito na terça | {a}, done on Tuesday
