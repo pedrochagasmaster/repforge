@@ -36,7 +36,7 @@ loop at a time, says one thing and offers one main action.
 4. **Show the plan.** The exercise ends with the next session's load, beside the loads that led to it.
 
 One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
-the sets and the sessions. Orange is heat: the rest that is left, reps beyond the prediction, the muscle at work and the next
+the sets and the sessions. Orange is heat: reps beyond the prediction, the plate that is new, the muscle at work and the next
 step.
 
 ## Two planes
@@ -50,7 +50,8 @@ plates, so the surfaces are flat again and only the load looks real.
 - **One sheet, always in the same place.** The sentence and the main action are together, and the main button never moves. The
   reason behind the sentence opens with "?".
 - **One number, always in the same place.** Load, reps, time and next load take turns in one position at one size.
-- **The load is large and rides on the sheet.** It runs off the left edge, as a bar does when you stand beside it.
+- **The load is large and always whole.** It stands between the number and the sheet, and keeps its place while the sheet
+  changes height. Only the shaft runs off the left edge, as a bar does when you stand beside it.
 - **The row of sets needs no box.** Done has a check, current is a white capsule, and the ones to come are plain text. After a
   set, a small pencil on it corrects it.
 
@@ -70,20 +71,16 @@ From one step to the next, things become other things instead of being replaced:
 - When an exercise ends, its load leaves to one side and the next one comes in from the other.
 - With reduced motion the steps only fade.
 
-## Rest is heat going down
+## Rest is a clock and the next load
 
-A ring around the time looked like one more plate. A row of marks above the number was one more thing to read. Rest is now
-the ground itself: after a set it fills with orange behind the load, and the level goes down as the time runs out.
+Rest looks like the moment before a set, with the time in place of the load. An earlier version filled the ground with orange
+and let the level go down with the clock. Reviewers asked what the level was, and it competed with the load, so it is gone.
 
-- **Three things move together:** the clock, the level and the plate that is new. The plate starts at the end of the sleeve
-  and is home when the time is up.
-- Drag the level to change the rest. It stops on the nearest 5 seconds. The −30 and +30 buttons move the same level, and so do
-  the arrow keys when it has focus. Tapping the number pauses it.
-- Half-minute marks sit on the right edge, and the level never crosses the number.
-- The large numbers on the sheet are the next load and reps, over the plates to put on.
-
-Every reviewer asked the same question about a still picture of it: what is the orange level? In motion it goes down with the
-clock. Whether people read it at once needs a test with them.
+- **The time is the one large number,** in the place the load had. The sheet already shows the next load and reps, over the
+  plates to put on.
+- **The plate that is new starts at the end of the sleeve** and is home when the time is up.
+- Drag up or down on the stage to change the rest. It stops on the nearest 5 seconds. The −30 and +30 buttons do the same, and
+  so do the arrow keys when the time has focus. Tapping the number pauses it.
 
 ## Draw the load, not the exercise
 
@@ -113,9 +110,10 @@ where the real one would. Seven plates in two colors make every load. Enamel is 
 where hands go, and the pictures are in `parts/`.
 
 - The view is one side of the bar, large, because one side is what the lifter loads.
-- Plates that were not on the bar at the start of the exercise are orange, or bone over the orange of the rest. The sheet
-  shows every plate as a disc, with the new one in that color.
-- A stack shows the pin and the numbers on its plates. Real stacks differ, so the numbers are an example.
+- Plates that were not on the bar at the start of the exercise are orange. The sheet shows every plate as a disc, with the new
+  one in that color.
+- A stack stands in its tower: two uprights, a beam, the guide rods and the cable. It was rendered facing the seven ways the
+  machines need. Real stacks differ, so the numbers on the plates are an example.
 - Dumbbells stay on their rack, sized by weight, and the view walks along it.
 
 ## One scene, two distances
@@ -125,19 +123,23 @@ where hands go, and the pictures are in `parts/`.
 The figure used to sit in a circle beside the name. It was small, cut the bar and looked like a profile photo. The circle is
 gone, and the header keeps only the name.
 
-- **An exercise opens on the person doing one rep.** While the weight goes up, the camera comes in and stops on the load. Both
-  pictures use the same plates, angle and projection, so they meet exactly.
-- **The load is always in the scene.** The stack, or the arm with its plates, stands beside the machine, and the camera goes
-  to it. Plate-loaded machines now show a machine arm up close, not a barbell.
+- **An exercise opens on the person doing one rep.** While the weight goes up, the camera comes in and stops on the load.
+- **There is one load, painted once.** The same function draws the plates or the tower at every distance, and the person and
+  the machine fade around it. When the camera arrives, the last frame of the trip and the first of the close view are the same
+  picture, so nothing blinks.
+- **The load stands where it does in a gym.** The tower is beside or behind the seat, square to it and clear of the person's
+  path. A cable station has one at each end. The plates of a leg press or a hack squat ride on the sled, and those of a lever
+  machine hang on its arm. Today, the exercise sheet and Progress show the same machine.
 - **Dumbbells dissolve** from the hands to the rack, because the rack is another place.
 - **Nobody waits for it.** Changing the load or pressing a button brings the camera in at once. A tap on the load steps back and
   shows two reps, and another tap returns. A tap on the name opens the large figure and the history.
 - **With no load the figure is the load,** so it stays and the camera does not move.
 - With reduced motion the screen opens on the load, and a tap switches the two pictures without movement.
-- On a phone 690 px tall or less the stage is half the size, and a third of it at 600 px or less. It used to be hidden there.
+- On a shorter phone the load is smaller, and still whole.
 
-`camera=0` to `camera=1` with `parado=1` holds the camera at one distance. All 731 exercises that have both pictures were
-checked at 390 px: the near picture lands on the load, nothing is cut and the person is never too small.
+`camera=0` to `camera=1` with `parado=1` holds the camera at one distance. The 365 kinds of
+load behind all the exercises with both pictures were checked at 320×568, 375×667, 390×844 and 430×932: the near picture
+lands on the load and nothing is cut.
 
 ## The load behaves like a load
 
@@ -311,8 +313,8 @@ What each kind of movement does:
 
 - **Reps.** The number is the reps, and there are no − and + buttons because there is nothing to adjust. The body shows
   one rep when the exercise begins, sits down when the set ends and gets back into position for the next one.
-- **Time.** "Começar" gives 5 seconds to get into position. Then the screen counts, the dots fill by themselves and the heat
-  rises behind the body. The whole screen is the stop button, because the lifter is on the floor. Dots past
+- **Time.** "Começar" gives 5 seconds to get into position. Then the screen counts, the dots fill by themselves and the muscle
+  heats up. The whole screen is the stop button, because the lifter is on the floor. Dots past
   the prediction are orange. For one side at a time, the dots come in two groups.
 - **Distance.** The load is adjusted as usual, and the dots are meters.
 - **A machine that helps.** The stack shows the help. Less help is progress, so the line of sessions still goes up.
@@ -549,7 +551,7 @@ rest says what "···" is for and lights the button. There are no balloons and 
 | Log a set, reps left, effort in words, "Não sei" | "Feito", then one question |
 | Correct a set | The pencil on the set just done, or the list of sets |
 | Partial reps, slow last rep, mark a warm-up | A link that appears at that moment |
-| Rest, ±30 s, pause, end | The level of heat, its number, and starting the next set |
+| Rest, ±30 s, pause, end | The large number, the two buttons beside it, and starting the next set |
 | Rest after leaving the screen | The strip, with the same time and load |
 | End-of-rest sound and notification | The same, with the plates in the text |
 | Automatic rest off | The next set at once, with "Descansar 2:00" |

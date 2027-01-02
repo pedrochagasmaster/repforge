@@ -91,6 +91,8 @@ const Boneco = (() => {
   const varre = (r, u, J) => { ['L', 'R'].forEach((e) => { if (!(J.k['pn' + e] || J.k['pw' + e])) return; let c = V(0, 0, 0), f = V(0, 0, 0), d = 0, n = 0; for (let i = -4; i <= 4; i++) { const x = u + i / 4 * r.peSuave; if (x < 0 || x > 1) continue; const K = i ? posa(r, x) : J, w = 1 - Math.abs(i) / 5, [a, b, z] = eixosPe(K[e], K); c = mais(c, a, w); f = mais(f, b, w); d += z * w; n += w; } f = uni(f); c = uni(mais(c, f, -dot(c, f))); const q = J[e]; q.sola = [c, f, 1]; q.pit = 0; q.dedo = d / n; }); };
   /* a machine's lever is one piece of steel. It turns about a hub that stays put, as far from the end of the rep as from its start, and the hand goes round with it.
      `braco`: x beside the body; `y` or `z` says where the hub stands on the line of points that are as far from both; `giro` finds the joint that the hand already turns about; `em` what carries the hub; `longe` puts it on the far side from the eye; `pino` is the end of a bar on the floor */
+  /* the post of a pulley: how far from it, how tall, and whether an arm reaches over the person */
+  const mastro = (r, f, h) => { const alto = h > 1900 && Math.abs(f) < 260; return { alto, fc: alto ? (f < 0 ? -1 : 1) * 620 : f + (f < 0 ? -1 : 1) * 95, topo: h > 1300 ? 2240 : Math.max(h + 160, (r.a?.quadril?.[1] ?? 900) < 650 ? 1180 : 1980) }; };
   const cubo = (r) => r.cubo ??= (() => {
     const s = { ...r, cru: 1 }, b = r.braco, e = r.lado || 'L', onde = (u) => { const J = posa(s, u), g = J[e].gr; if (b.pino) { const d = menos(g, J.W(...b.pino)); return tam(b.tudo ? d : mais(d, J.XR, -dot(d, J.XR))); } if (b.longe) b.y = dot(J.F, CAM) > 0 ? -b.longe : b.longe; return [dot(g, J.F), g[2], Math.abs(dot(g, J.XR))]; };
     if (b.voo) { const P5 = [0, 0.25, 0.5, 0.75, 1].map((u) => posa(s, u)), K = P5[2], z = K.W(0, 0, 0); return { voo: Object.fromEntries(['L', 'R'].map((e) => { const d = menos(K[e].om, z), L = P5.map((Q) => { const w = menos(Q[e].gr, K[e].om), h = dot(w, Q.S2); return [h, tam(mais(w, Q.S2, -h))]; }); return [e, { o: [dot(d, K.XR), dot(d, K.F), d[2]], H: L.reduce((t, x) => t + x[0], 0) / 5, R: L.reduce((t, x) => t + x[1], 0) / 5 }]; })), reta: Math.abs(dot(K[r.lado || 'L'].eixo, K.S2)) > 0.6 }; }
@@ -176,8 +178,8 @@ const Boneco = (() => {
     assento(J, r, z) { const as = mais(mais(J.P, J.F, 60), U, -138); return [...pes(J, mais(as, U, -50), 240, ATRAS), bloco(as, v3(J.XR, 150), v3(J.F, 180), [0, 0, 40], 'couro', ATRAS + 6)]; },
     /* chest against a pad */
     prono(J, r, a) { const [de, ate, pe = 0] = a || [120, 520], q = mais(mais(J.P, J.S, (de + ate) / 2), J.N, 150), b = mais(mais(q, J.N, 50), J.S, pe); return [...pes(J, b, 240, 5), bloco(q, v3(J.XR, 135), v3(J.S, (ate - de) / 2), v3(J.N, 38), 'couro', 40)]; },
-    torre(J, r, [x, f, h, w]) {
-      const p = J.W(x, f, h), alto = h > 1900 && Math.abs(f) < 260, fc = alto ? (f < 0 ? -1 : 1) * 620 : f + (f < 0 ? -1 : 1) * 95, topo = h > 1300 ? 2240 : Math.max(h + 160, (r.a?.quadril?.[1] ?? 900) < 650 ? 1180 : 1980), q = J.W(x, fc, topo / 2 + 10), z = ATRAS - 200 + perto(J.W(x, fc, 1130)) / 100, L = [bloco(q, v3(J.XR, 50), v3(J.F, 50), [0, 0, topo / 2 - 10], 'ferro', z), bloco(J.W(x, fc, 28), v3(J.XR, 300), v3(J.F, 45), [0, 0, 26], 'ferro', z - 1)];
+    torre(J, r, [x, f, h, w, oca]) {
+      const p = J.W(x, f, h), { alto, fc, topo } = mastro(r, f, h), q = J.W(x, fc, topo / 2 + 10), z = ATRAS - 200 + perto(J.W(x, fc, 1130)) / 100, L = oca ? [] : [bloco(q, v3(J.XR, 50), v3(J.F, 50), [0, 0, topo / 2 - 10], 'ferro', z), bloco(J.W(x, fc, 28), v3(J.XR, 300), v3(J.F, 45), [0, 0, 26], 'ferro', z - 1)];
       if (alto) L.push(bloco(J.W(x, (fc + f) / 2, h + 80), v3(J.XR, 42), v3(J.F, Math.abs(fc - f) / 2 + 40), [0, 0, 42], 'ferro', z + 1)); if (w) L.push(alto ? bloco(J.W(x, f, h + 80), v3(J.XR, w + 45), v3(J.F, 42), [0, 0, 42], 'ferro', z + 1) : bloco(J.W(x, f + (f < 0 ? -40 : 40), h), v3(J.XR, w + 45), v3(J.F, 22), [0, 0, 30], 'ferro', z + 1)); (w ? [-w, w] : [0]).forEach((d) => L.push(eixo3(J.W(x + d, f, h), J.X, 52, RECUO, 10))); return L;
     },
     fixa(J, r, a) { const v = r.vao || 640, h = J.barra ? J.barra[2] : a?.[1] ?? 2250, y = J.barra ? dot(J.barra, J.F) : a?.[0] ?? 0; return [...[1, -1].flatMap((s) => [bloco(J.W(s * v, y, h / 2 + 20), v3(J.XR, 42), v3(J.F, 42), [0, 0, h / 2 + 20], 'ferro', ATRAS), bloco(J.W(s * v, y, 30), v3(J.XR, 42), v3(J.F, 360), [0, 0, 28], 'ferro', ATRAS + 1)]), cano(J.W(-v, y, h), J.W(v, y, h), 17, 1, ATRAS + 2)]; },
@@ -209,7 +211,9 @@ const Boneco = (() => {
     pinos(J, r) { const q = r.pinoEm ??= (() => { const p = Boneco.pose(r, 1).barra; return [dot(p, J.F), p[2] - 36]; })(), [f, h] = q; return [1, -1].flatMap((s) => { const z = s > 0 ? 8.6e3 : -9.3e3; return [bloco(J.W(s * 545, f - 330, h / 2 + 60), v3(J.XR, 26), v3(J.F, 32), [0, 0, h / 2 + 60], 'ferro', z), bloco(J.W(s * 545, f - 60, 22), v3(J.XR, 32), v3(J.F, 330), [0, 0, 20], 'ferro', z - 1), cano(J.W(s * 545, f - 330, h), J.W(s * 545, f + 230, h), 20, 0, z + 1)]; }); },
     /* a pulley on the floor */
     roldana(J, r, [x, f]) { const p = J.W(x, f, 78); return [bloco(J.W(x, f, 34), v3(J.XR, 70), v3(J.F, 110), [0, 0, 32], 'ferro', ATRAS), rolo(mais(p, J.XR, -16), mais(p, J.XR, 16), 42, ATRAS + 2)]; },
-    coluna(J, r, [f, h = 1700, w = 150]) { if (r.braco && ['coluna', 'tras'].includes(r.braco.em)) h = Math.max(h, cubo(r).c[1] + 70); return [bloco(J.W(0, f, h / 2), v3(J.XR, w), v3(J.F, 70), [0, 0, h / 2], 'ferro', ATRAS - 60), bloco(J.W(0, f + Math.sign(f) * 100, 28), v3(J.XR, 300), v3(J.F, 160), [0, 0, 26], 'ferro', ATRAS - 61)]; },
+    coluna(J, r, [f, h = 1700, w = 150, oca]) { if (oca) return []; if (r.braco && ['coluna', 'tras'].includes(r.braco.em)) h = Math.max(h, cubo(r).c[1] + 70); return [bloco(J.W(0, f, h / 2), v3(J.XR, w), v3(J.F, 70), [0, 0, h / 2], 'ferro', ATRAS - 60), bloco(J.W(0, f + Math.sign(f) * 100, 28), v3(J.XR, 300), v3(J.F, 160), [0, 0, 26], 'ferro', ATRAS - 61)]; },
+    /* the beam on the floor that ties a machine to its load */
+    viga(J, r, [x0, f0, x1, f1]) { const a = J.W(x0, f0, 20), b = J.W(x1, f1, 20), v = uni(menos(b, a)), c = Math.hypot(...menos(b, a)) / 2; return [bloco(lerp(a, b, 0.5), cruz(v, [0, 0, 30]), v3(v, c), [0, 0, 18], 'ferro', ATRAS - 62)]; },
     tapete(J, r, [f, c]) { return [bloco(J.W(0, f, 5), v3(J.XR, 300), v3(J.F, c / 2), [0, 0, 6], 'bloco', ATRAS - 90, 5)]; },
     bancoFixo(J, r, [f, c, x = 0]) { const a = J.W(x, f - c / 2 + 140, 360), b = J.W(x, f + c / 2 - 140, 360); return [...pes(J, a), ...pes(J, b), bloco(lerp(a, b, 0.5), v3(J.XR, 34), v3(J.F, c / 2 - 80), [0, 0, 22], 'ferro', ATRAS + 3), bloco(J.W(x, f, 392), v3(J.XR, 145), v3(J.F, c / 2), [0, 0, 38], 'couro', ATRAS + 5)]; },
     bancoAtras(J, r) { return SALA.bancoFixo(J, r, [-796, 1150]); },
@@ -222,7 +226,7 @@ const Boneco = (() => {
       return [bloco(q, v3(J.XR, 230), v3(J.F, 150), [0, 0, 34], 'couro'), cano(mais(a, J.F, -m.l * 100), mais(a, J.F, m.l * ((m.l > 0 ? 290 : 640) + m.c + 40)), 26), bloco(J.W(0, m.y, a[2]), v3(J.XR, 62), v3(J.F, 62), [0, 0, 70], 'ferro'), bloco(J.W(0, m.y, m.h / 2), v3(J.XR, 40), v3(J.F, 40), [0, 0, m.h / 2], 'ferro'), bloco(J.W(0, m.y, 22), v3(J.XR, 260), v3(J.F, 90), [0, 0, 20], 'ferro')];
     },
     /* something to hold: a post, or a rail across */
-    poste(J, r, [x, f, h, larga]) { return larga ? [...[1, -1].map((s) => cano(J.W(s * 270, f, 20), J.W(s * 270, f, h), 24, 0, s > 0 && dot(J.F, CAM) * f > 0 ? 40 : ATRAS)), cano(J.W(-280, f, h), J.W(280, f, h), 20, 1, perto(J.W(0, f, h)) - 5)] : [bloco(J.W(x, f, (h || 2000) / 2), v3(J.XR, 38), v3(J.F, 38), [0, 0, (h || 2000) / 2], 'ferro', ATRAS), bloco(J.W(x, f, 26), v3(J.XR, 200), v3(J.F, 200), [0, 0, 24], 'ferro', ATRAS - 1)]; },
+    poste(J, r, [x, f, h, larga, oca]) { return oca ? [] : larga ? [...[1, -1].map((s) => cano(J.W(s * 270, f, 20), J.W(s * 270, f, h), 24, 0, s > 0 && dot(J.F, CAM) * f > 0 ? 40 : ATRAS)), cano(J.W(-280, f, h), J.W(280, f, h), 20, 1, perto(J.W(0, f, h)) - 5)] : [bloco(J.W(x, f, (h || 2000) / 2), v3(J.XR, 38), v3(J.F, 38), [0, 0, (h || 2000) / 2], 'ferro', ATRAS), bloco(J.W(x, f, 26), v3(J.XR, 200), v3(J.F, 200), [0, 0, 24], 'ferro', ATRAS - 1)]; },
     /* the footplate leans on two posts, and its frame runs on to the rails */
     rampa(J, r, [f, g, h, tras]) { const a = g * G, n = J.W(0, -Math.sin(a), Math.cos(a)), d = J.W(0, Math.cos(a), Math.sin(a)), y = f + 60 + 190 * Math.cos(a), z = h + 190 * Math.sin(a) - 30; return [bloco(mais(J.W(0, f + 60, h), n, -18), v3(J.XR, 330), v3(d, 260), v3(n, 18), 'ferro', ATRAS), ...[300, -300].flatMap((x) => [cano(J.W(x, y, 26), J.W(x, tras, 26), 30, 0, ATRAS - 7), cano(J.W(x, y, 20), J.W(x, y, z), 26, 0, ATRAS - 6)])]; },
     ghd(J, r) { const k = lerp(J.L.jo, J.R.jo, 0.5), a = lerp(J.L.to, J.R.to, 0.5), p = mais(mais(k, J.F, 40), U, -104), q = mais(a, J.F, -70); return [...pes(J, mais(p, U, -40), 260), ...pes(J, mais(q, U, 30), 220), bloco(J.W(0, (dot(p, J.F) + dot(q, J.F)) / 2, 40), v3(J.XR, 34), v3(J.F, 230), [0, 0, 22], 'ferro', ATRAS), rolo(mais(p, J.XR, -210), mais(p, J.XR, 210), 78, ATRAS + 5), bloco(q, v3(J.XR, 180), v3(J.F, 14), [0, 0, 120], 'ferro', ATRAS + 4), rolo(mais(mais(a, U, 88), J.XR, -190), mais(mais(a, U, 88), J.XR, 190), 42, perto(a) + 200)]; },
@@ -253,10 +257,12 @@ const Boneco = (() => {
   const EQ = {
     /* a barbell loaded with the lifter's own plates. The plates are the rendered ones: the far ones go under the picture, the near ones over it */
     barra(J, r, o) {
-      const B = J.barra, m = (x) => mais(B, V(x, 0, 0)), L = r.vazia ? [] : o.placas, W = r.ondulada, cu = r.curta || W, x0 = cu ? 330 : META, ms = cu ? 330 : 415; toca(m(x0 + ms), L.length ? Cena.RAIO[Math.max(...L)] || 25 : 30); toca(m(-x0 - ms), L.length ? Cena.RAIO[Math.max(...L)] || 25 : 30);
+      const B = J.barra, m = (x) => mais(B, V(x, 0, 0)), L = r.vazia ? [] : o.placas, W = r.ondulada, cu = r.curta || W, x0 = r.eixo || (cu ? 330 : META), ms = cu ? 330 : 415; toca(m(x0 + ms), L.length ? Cena.RAIO[Math.max(...L)] || 25 : 30); toca(m(-x0 - ms), L.length ? Cena.RAIO[Math.max(...L)] || 25 : 30);
       const P = [[-330, 0], [-215, 0], [-150, 44], [-72, 0], [72, 0], [150, 44], [215, 0], [330, 0]];
       return [anilhas(m, x0, ms, L, o), s0(() => { if (!W) P3.cilindro(m(-x0), m(x0), r.grossa ? 25 : 14.5, ACO, 1); else P3.tubo(P.flatMap(([x, z], i) => { const n = P[i + 1]; return n ? [0, 0.5].map((q) => mais(m(x + (n[0] - x) * q), V(0, 0, 14 - z - (n[1] - z) * q))) : [mais(m(x), V(0, 0, 14 - z))]; }), 14, ACO); P3.cilindro(m(-x0 - 12), m(-x0 + 14), 34, RECUO, 5); if (!L.length) { P3.cilindro(m(-x0 - ms), m(-x0), 25, ACO, 3); P3.cilindro(m(x0), m(x0 + ms), 25, ACO, 3); P3.cilindro(m(x0 - 14), m(x0 + 12), 34, ACO, 4); } })];
     },
+    /* the axle of a carriage on rails: the plates of a sled go on its two ends */
+    eixo(J, r, o) { return EQ.barra({ ...J, barra: eixoEm(J, r) }, { eixo: EIXO, grossa: 1 }, o); },
     /* a strongman log: three drums on one axis, with a window for each hand and its handle inside */
     log(J, r, o) {
       const m = (x, z = 0, f = 0) => mais(mais(mais(J.barra, V(x, 0, 0)), U, z), J.F, f), L = o.placas, R = 116, w = Math.abs(dot(menos(J.L.gr, J.barra), J.XR)), tambor = (a, b) => s0(() => P3.cilindro(m(a), m(b), R, FERRO, 10)); toca(m(1070), 225); toca(m(-1070), 225);
@@ -499,7 +505,45 @@ almofadaPeito(J, r) { const q = (x, h, n) => mais(mais(mais(J.O, J.S2, h), J.N2,
   /* what stands on the floor and is meant to travel there; all else has to stay put */
   const CORRE = new Set(['assentoGira', 'pedal', 'disquinhos', 'tiraCostas', 'kettle', 'cintoMaquina']);
   const pisa = (r, u) => { const J = pose(r, u); return [...(r.movel || []), ...(r.pecas || []).filter((n) => EQ[n]).map((n) => [n])].filter(([n]) => !CORRE.has(n)).map(([n, a, q]) => { PTS = []; (SALA[n] ? SALA : EQ)[n](q ? { ...J, ...q } : J, r, a ?? { placas: [], kg: 22, cinto: { placas: [] } }); const L = PTS.filter((p) => p[2] < 60); PTS = null; return [n, L]; }); };
+  /* the middle of the axle: on the rails, level with the carriage that the back or the feet push */
+  const EIXO = 352, deCarro = (r) => (r.movel || []).find(([n]) => ['trilhos', 'guias', 'trenoFrente'].includes(n)), eixoEm = (J, r) => {
+    const [n, a] = deCarro(r), P = (r.movel || []).find(([m]) => m === 'plataforma'), e = (P ? P[1][0] : a[0]) * G, d = J.W(0, Math.sin(e), Math.cos(e)), pe = mais(lerp(J.L.to, J.R.to, 0.5), d, 40);
+    if (n === 'guias') { const q = J.W(0, a, 0); return [q[0], q[1], pe[2]]; }
+    const o = J.W(0, ...a[1]), q = P ? mais(pe, J.W(0, Math.cos(e), -Math.sin(e)), -265) : n === 'trilhos' ? mais(mais(J.P, J.S, 300), J.N, -180) : mais(mais(J.O, J.S2, -70), J.N2, 150); return mais(o, d, dot(menos(q, o), d));
+  };
+  /* Where the load of a machine stands. pino: a tower with its stack inside, in the place of the column, of the post of the pulley, or
+     on the machine's own line; if not, an upright with the sleeve for the plates, fixed to the side of the column. `r`: the same
+     exercise without the posts that the tower replaces; em: for each load, the floor under it (mm), the side it looks to, its height. */
+  const carga = (r, pino) => {
+    if (!pino && deCarro(r)) return { r: { ...r, giro: deCarro(r)[0] === 'trenoFrente' ? 180 : 0, pecas: [...(r.pecas || []), 'eixo'], chave: (r.chave || r.nome) + '|eixo' }, em: [], eixo: true };      /* seen from where a bar is always seen, so the plates are the same ones */
+    const J = pose(r, 0), grau = (v) => Math.atan2(v[1], v[0]) * 180 / Math.PI, perto44 = (a) => ((a + 44 + 90) % 180 + 180) % 180 - 90, dx = perto44(grau(J.XR)), lateral = Math.abs(dx) <= 55, face = (lateral ? dx : perto44(grau(J.F))) - 44;
+    const lado = Cena.LADOS.reduce((a, b) => Math.abs(b - face) < Math.abs(a - face) ? b : a), movel = (r.movel || []).map((m) => m.slice()), em = [], MEIO = 160, oca = (m, n) => { m[1] = m[1].slice(); m[1][n] = 1; };
+    const poe = (x, f, alto, s) => { const o = lateral ? J.W(x, f + s * MEIO, 0) : J.W(x + (Math.sign(x) || 1) * MEIO, f, 0); em.push({ o, lado, alto: Math.max(900, alto) }); };
+    /* how far the machine and the person go along the line of the machine */
+    const vai = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; const O = J.W(0, 0, 0); [0, 0.5, 1].forEach((u) => { const K = pose(r, u); PTS = [K.O, K.P, ...[K.L, K.R].flatMap((q) => [q.co, q.gr, q.jo, mais(q.to, K.F, -110), biqueira(q, K)])]; pecas(K, r, { placas: [], kg: 22, cinto: { placas: [] }, gpu: 1 }); PTS.forEach((p) => { const f = dot(menos(p, O), J.F); a = Math.min(a, f); b = Math.max(b, f); if (p[2] < 60) { c = Math.min(c, f); d = Math.max(d, f); } }); PTS = null; }); return [a, b, c, d]; })();
+    const tem = (...L) => L.every((n) => r.pecas.includes(n) || (r.movel || []).some((m) => m[0] === n)), s = tem('fixa', 'apoio') || tem('roletes') || r.braco?.em === 'chao' && cubo(r).c[0] > 0 ? 1 : -1;      /* on the side where the lever turns */
+    if (pino) movel.forEach((m) => {
+      const [n, a] = m;
+      if (n === 'coluna') { const h = r.braco && ['coluna', 'tras'].includes(r.braco.em) ? Math.max(a[1] ?? 1700, cubo(r).c[1] + 70) : a[1] ?? 1700; poe(0, a[0], h, Math.sign(a[0]) || -1); oca(m, 3); }
+      else if (n === 'torre') { const { fc, topo } = mastro(r, a[1], a[2]); poe(a[0], fc, topo, fc < 0 ? -1 : 1); oca(m, 4); }
+      else if (n === 'poste' && r.braco?.em === 'poste') { poe(a[0], a[1], a[2] + 120, -1); oca(m, 4); }
+      else if (n === 'poste' && tem('padPerna')) em.push({ o: J.W(a[0] - 235, a[1], 0), lado, alto: 1250 });      /* next to the post that the hand holds, not behind the leg that works */
+      else if (n === 'roldana' && a[1] > 100) poe(a[0], a[1] + 130, 1400, 1);
+    });
+    if (pino && !em.length && r.pecas.includes('hasteDupla')) [1, -1].forEach((l) => em.push({ o: J.W(l * 790, r.pontoFixo, 0), lado, alto: 1980, perto: dot(J.W(l, 0, 0), CAM) > dot(J.W(0, 0, 0), CAM) }));      /* one at each end of the bar; the nearer one passes in front */
+    if (!pino) movel.forEach(([n, a]) => {
+      const x1 = [1, 0, 0], beira = (x, f, m) => { const q = J.W(x, f, 0); em.push({ o: [q[0] + m + 104, q[1], 0] }); };
+      if (n === 'coluna' && a[0] > 0 && J.F[1] < 0 || n === 'poste' && tem('padPerna')) { const c = n === 'coluna', q = c ? J.W(0, a[0], 0) : J.W(a[0], a[1], 0); em.push({ o: [q[0] - 100, q[1] - 330, 0], perto: true }); if (c) movel.push(['viga', [0, a[0] + 90, 0, a[0] + 330]]); }      /* a post that stands before the person shows its plates on the near side */
+      else if (n === 'coluna') beira((dot(J.XR, x1) < 0 ? -1 : 1) * 0, a[0], a[2] ?? 150); else if (n === 'torre') beira(a[0], mastro(r, a[1], a[2]).fc, 50); else if (n === 'poste' && r.braco?.em === 'poste') beira(a[0], a[1], 38);
+    });
+    if (!em.length) {
+      const fora = s < 0 ? vai[0] : vai[1], chao = s < 0 ? vai[2] : vai[3];
+      if (pino) { const f = fora + s * 70; if (lateral) poe(0, f, 1250, s); else em.push({ o: J.W(0, f + s * 30, 0), lado, alto: 1250 }); movel.push(['viga', [0, chao - s * 60, 0, f]]); }
+      else { const f = fora + s * 235, q = J.W(0, f, 0); em.push({ o: [q[0] + 62, q[1], 0] }); movel.push(['viga', [0, chao - s * 60, 0, f]]); }
+    }
+    return { r: { ...r, movel }, em: em.sort((a, b) => olha(...b.o)[0] - olha(...a.o)[0]) };
+  };
   /* where the plates drawn on a lever are, for a camera that goes to them */
   const anilhasEm = (r, u) => { const J = pose(r, u); pecas(J, r, { placas: [20] }); return J.disco; };
-  return { noArco, anilhasEm, desenha, pose, pisa, ocupa, biqueira, momento, olha, perto, OSSO };
+  return { noArco, anilhasEm, carga, deCarro, eixoEm, EIXO, desenha, pose, pisa, ocupa, biqueira, momento, olha, perto, OSSO };
 })();
