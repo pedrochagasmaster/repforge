@@ -13,6 +13,7 @@ class Secao {
   }
   get un() { return this.c.lb ? 'lb' : 'kg'; }
   get quieto() { return this.c.quieto(); }
+  get calmo() { return !this.c.props.parado && this.c.quieto(); }
   get alt() { return this.el.clientHeight || 844; }
   get larg() { return this.el.clientWidth || 390; }
   get livro() { return Livro.le(this.c); }
@@ -20,6 +21,8 @@ class Secao {
   /* an exercise by its name in the catalog, or by its id in the program */
   ex(id) { const i = Catalogo.linha(id); return i != null ? this.c.daLinha(i) : this.c.ficha(id); }
   /* ---- words ---- */
+  /* a name the person wrote, as a title: a long one takes a smaller size, so what comes after it stays on the first screen */
+  h1(x) { x = String(x); return `<h1${x.length > 30 || /\S{17}/.test(x) ? ' class="longoH"' : ''}>${this.esc(x)}</h1>`; }
   esc(x) { return String(x).replace(/[&<>"]/g, (q) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[q]); }
   nome(e) { return this.c.ingles ? Idioma.en(e.nome) : e.nome; }
   curto(e) { const a = this.c.curto(e); return this.c.ingles ? Idioma.en(a) : a; }
@@ -68,21 +71,23 @@ class Secao {
   }
   /* the next page comes from the right and the one behind it follows more slowly; going back is the same move, returned */
   poe(nova, modo) {
-    const velha = this.pag, el = this.el, fim = () => { velha?.remove(); nova.style.willChange = ''; }; this.fecha(true); if (velha) velha._q.y = velha.querySelector('.rolaS').scrollTop;
+    const velha = this.pag, el = this.el, irma = [...el.querySelectorAll(':scope > .pagS')].find((x) => x !== velha && x !== nova && x._q === nova._q), de = irma && Gesto.onde(irma, false), sai = velha ? Gesto.onde(velha, false) : 0, fim = () => { velha?.remove(); }; el.querySelectorAll(':scope > .pagS').forEach((x) => { if (x !== velha && x !== nova) x.remove(); }); this.fecha(true); if (velha) velha._q.y = velha.querySelector('.rolaS').scrollTop;
     this.pag = nova; el.insertBefore(nova, modo === 'volta' && velha ? velha : this.docaEl || null); this.doca(); const r = nova.querySelector('.rolaS'); this.liga(nova); if (nova._q.y) r.scrollTop = nova._q.y; this.rolou(nova); if (velha) velha.inert = true;
-    const sem = this.quieto || !velha && modo !== 'surge'; if (sem) { fim(); } else {
-      const m = 'cubic-bezier(.22,1,.36,1)', T = { vai: [['translateX(100%)', 'none'], ['none', 'translateX(-24%)'], 440], volta: [['translateX(-24%)', 'none'], ['none', 'translateX(100%)'], 380] }[modo];
-      if (T) { nova.animate({ transform: T[0] }, { duration: T[2], easing: m }); velha.animate({ transform: T[1] }, { duration: T[2], easing: m, fill: 'forwards' }).onfinish = fim; }
-      else { nova.animate({ opacity: [0, 1], transform: ['translateY(10px)', 'none'] }, { duration: 280, easing: m }); if (velha) velha.animate({ opacity: [1, 0] }, { duration: 140, fill: 'forwards' }).onfinish = fim; }
+    const sem = this.quieto || !velha && modo !== 'surge'; if (sem) { fim(); if (this.calmo) nova.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' }); } else {
+      const W = this.larg, x = (q) => ({ transform: `translateX(${q}px)` }), T = { vai: [W, -0.24 * W], volta: [-0.24 * W, W] }[modo];
+      if (T) { const o = { resposta: 0.4, fica: true }; Gesto.solta(nova, x, de ?? T[0], 0, 0, { resposta: 0.4 }); Gesto.solta(velha, x, sai, T[1], 0, o).onfinish = fim; }
+      else { nova.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' }); if (velha) velha.animate({ opacity: [1, 0] }, { duration: 120, easing: 'ease-out', fill: 'forwards' }).onfinish = fim; }
     }
     nova._V.depois?.(nova, true); this.desenha(nova); if (velha) { const h = nova.querySelector('[data-a="volta"]') || nova.querySelector('h1'); if (h) { if (h.tagName === 'H1') h.tabIndex = -1; h.focus({ preventScroll: true }); } }
   }
+  /* the page that was waiting behind becomes the one you are on */
+  assume(a) { a.getAnimations().forEach((q) => q.cancel()); a.style.transform = ''; a.inert = false; this.pag = a; this.v = a._V; this.corpos = new Map(a._corpos); this.liga(a); this.rolou(a); this.doca(); a._V.depois?.(a, true); a.querySelector('[data-a="volta"]')?.focus({ preventScroll: true }); }
   /* the same page with other answers: it stays where it is */
-  refaz(anima) {
+  refaz() {
     const d = this.pag; if (!d) return; const r = d.querySelector('.rolaS'), y = r.scrollTop, f = document.activeElement, k = d.contains(f) ? f.dataset.campo1 || f.dataset.a : null, sel = f?.selectionStart; this.corpos.clear(); const q = d._q, V = this.v = d._V = Telas[q.r](this, q.a, q.e);
     d.className = 'pagS ' + (V.cls || ''); d.innerHTML = this.miolo(V); this.liga(d); d.querySelector('.rolaS').scrollTop = y; this.rolou(d); V.depois?.(d, false); this.desenha(d); this.doca();
     if (k) { const g = d.querySelector(`[data-campo1="${k}"]`) || d.querySelector(`[data-a="${CSS.escape(k)}"]`); g?.focus({ preventScroll: true }); if (g?.dataset.campo1 && sel != null) try { g.setSelectionRange(sel, sel); } catch (e) { /* not a text field */ } }
-    if (anima && !this.quieto) d.querySelectorAll('.entra1').forEach((x, i) => x.animate({ opacity: [0, 1], transform: ['translateY(8px)', 'none'] }, { duration: 260, delay: i * 20, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+    
   }
   liga(d) { d.querySelector('.rolaS').addEventListener('scroll', () => this.rolou(d), { passive: true }); }
   rolou(d) { const y = d.querySelector('.rolaS').scrollTop, lim = d._V.some ?? 64; d.toggleAttribute('data-rolou', y > lim); d.toggleAttribute('data-saiu', y > 6); }
@@ -107,17 +112,18 @@ class Secao {
     const b = ev.target.closest('[data-a]'); if (!b || !this.el.contains(b) || b.disabled) return; if (b.tagName !== 'INPUT') ev.preventDefault(); const [n, ...z] = b.dataset.a.split(':'), arg = z.join(':'), V = this.fo?._V?.faz?.[n] ? this.fo._V : this.v;
     if (V.faz?.[n]) return V.faz[n](arg, b); if (n === 'volta') return this.volta(); if (n === 'fecha') return this.fecha(); if (n === 'vai') { this.fecha(); return this.vaiPara(z[0], z.slice(1).join(':') || undefined); } if (n === 'aba') return this.irAba(+arg);
     if (n === 'fluxo') return this.fluxo(z[0], z[1] ? { [z[1]]: z.slice(2).join(':') } : {}); if (n === 'st' && this.fo?._V.e) { this.c.toque(5); this.fo._V.e[z[0]] = z.slice(1).join(':'); return this.fo._V.re(); }
-    if (n === 'st') { this.c.toque(5); this.st()[z[0]] = z.slice(1).join(':'); return this.refaz(true); } if (n === 'abre') { const e = this.st(), k = z[0], v = z.slice(1).join(':'); this.c.toque(5); e[k] = e[k] === v ? '' : v; return this.refaz(); }
+    if (n === 'st') { this.c.toque(5); this.st()[z[0]] = z.slice(1).join(':'); return this.refaz(); } if (n === 'abre') { const e = this.st(), k = z[0], v = z.slice(1).join(':'); this.c.toque(5); e[k] = e[k] === v ? '' : v; return this.refaz(); }
   }
   digita(ev) { const k = ev.target.dataset?.campo1; if (!k) return; const V = this.fo?.contains(ev.target) ? this.fo._V : this.v; if (V.digita) return V.digita(k, ev.target.value, ev.target); this.st()[k] = ev.target.value; this.refaz(); }
   /* from the left edge, a finger pulls the page away and shows the one behind */
   dedo() {
-    let x0 = null, atras = null, d = 0, t0 = 0; const el = this.el;
-    el.addEventListener('pointerdown', (ev) => { const p = this.P[this._aba]; if (ev.clientX - el.getBoundingClientRect().left > 22 || p.length < 2 || this.fo || this.v.antesDeSair || this.v.voltar) return; x0 = ev.clientX; d = 0; t0 = performance.now(); });
-    el.addEventListener('pointermove', (ev) => { if (x0 == null) return; d = Math.max(0, ev.clientX - x0); if (d < 8 && !atras) return; if (!atras) { const p = this.P[this._aba], V = this.v; atras = this.faz(p[p.length - 2]); this.v = V; atras.inert = true; el.insertBefore(atras, this.pag); atras.querySelector('.rolaS').scrollTop = atras._q.y || 0; this.desenha(atras); } this.pag.style.transform = `translateX(${d}px)`; atras.style.transform = `translateX(${-24 + 24 * d / this.larg}%)`; });
-    const solta = () => {
-      if (x0 == null) return; x0 = null; if (!atras) return; const a = atras, p = this.pag, W = this.larg, vai = d > W * 0.4 || d / (performance.now() - t0) > 0.6 && d > 40, o = { duration: this.quieto ? 1 : 260, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }; atras = null;
-      p.animate({ transform: [`translateX(${d}px)`, vai ? 'translateX(100%)' : 'none'] }, o).onfinish = (q) => { if (vai) { a.remove(); this.P[this._aba].pop(); this.poe(this.faz(this.topo), 'nada'); } else { a.remove(); p.style.transform = ''; q.target.cancel(); } }; a.animate({ transform: [a.style.transform, vai ? 'none' : 'translateX(-24%)'] }, o);
+    let x0 = null, atras = null, d = 0, id = null, m = null; const el = this.el;
+    el.addEventListener('pointerdown', (ev) => { const p = this.P[this._aba]; if (id != null || ev.clientX - el.getBoundingClientRect().left > 22 || p.length < 2 || this.fo || this.v.antesDeSair || this.v.voltar) return; id = ev.pointerId; x0 = ev.clientX; d = 0; m = Gesto.mede(0, ev.timeStamp); });
+    el.addEventListener('pointermove', (ev) => { if (x0 == null || ev.pointerId !== id) return; d = Math.max(0, ev.clientX - x0); m.poe(d, ev.timeStamp); if (d < 8 && !atras) return; if (!atras) { const p = this.P[this._aba], V = this.v; atras = this.faz(p[p.length - 2]); this.v = V; atras.inert = true; el.insertBefore(atras, this.pag); atras.querySelector('.rolaS').scrollTop = atras._q.y || 0; this.desenha(atras); } this.pag.style.transform = `translateX(${d}px)`; atras.style.transform = `translateX(${-24 + 24 * d / this.larg}%)`; });
+    const solta = (ev) => {
+      if (x0 == null || ev.pointerId !== id) return; x0 = id = null; if (!atras) return; const a = atras, p = this.pag, W = this.larg, v = ev.type === 'pointerup' ? m.v(ev.timeStamp) : 0, vai = ev.type === 'pointerup' && Gesto.pousa(d, v) > W * 0.5, de = d, ate = vai ? W : 0; atras = null;
+      const fim = () => { if (vai) { p.remove(); this.P[this._aba].pop(); this.assume(a); } else { a.remove(); p.style.transform = ''; } }; if (this.quieto) return fim();
+      Gesto.solta(p, (x) => ({ transform: `translateX(${x}px)` }), de, ate, v, { resposta: 0.32, fica: vai }).onfinish = fim; if (!vai) p.style.transform = ''; Gesto.solta(a, (x) => ({ transform: `translateX(${-24 + 24 * x / W}%)` }), de, ate, v, { resposta: 0.32, fica: true });
     };
     el.addEventListener('pointerup', solta); el.addEventListener('pointercancel', solta);
   }
@@ -126,31 +132,34 @@ class Secao {
     if (!d) return; const E = this.livro.E, parado = this.c.props.parado, caixa = this.el.getBoundingClientRect(), refaz = d._refaz ||= () => { if (d._pede || !d.isConnected) return; d._pede = true; requestAnimationFrame(() => { d._pede = false; um(); }); };
     const um = () => {
       const L = [...d.querySelectorAll('canvas[data-fig]:not([data-ok]),canvas[data-corpo]:not([data-ok])')].map((t) => [t, t.getBoundingClientRect()]).filter(([t, r]) => parado || r.top < caixa.bottom + 200 && r.bottom > caixa.top - 200).sort((a, b) => a[1].top - b[1].top); let gasto = performance.now();
-      for (const [t] of L) { const ok = t.dataset.corpo ? this.c.corpos(t, this.corpos.get(t.dataset.corpo) || d._corpos?.get(t.dataset.corpo), refaz) : this.c.mini(t, E[t.dataset.fig] || this.ex(t.dataset.fig), refaz, +t.dataset.l, false, +t.dataset.w, !!t.dataset.p); if (!ok) return; t.dataset.ok = 1; t._antes = 0; if (!parado && performance.now() - gasto > 9) { refaz(); return; } }
+      for (const [t] of L) { const q = t.dataset.corpo && (this.corpos.get(t.dataset.corpo) || d._corpos?.get(t.dataset.corpo)); if (q && !parado && !d._viu && !this.c._fotos?.has(this.c.chaveCorpo(q))) { requestAnimationFrame(() => requestAnimationFrame(() => { d._viu = true; um(); })); return; }   /* a body not drawn yet does not hold the page back */
+        const ok = t.dataset.corpo ? this.c.corpos(t, q, refaz) : this.c.mini(t, E[t.dataset.fig] || this.ex(t.dataset.fig), refaz, +t.dataset.l, false, +t.dataset.w, !!t.dataset.p); if (!ok) return; t.dataset.ok = 1; t._antes = 0; if (!parado && performance.now() - gasto > 9) { refaz(); return; } }
     };
     this.filme(d); d._corpos = new Map(this.corpos); d.querySelector('.rolaS')?.addEventListener('scroll', refaz, { passive: true }); um();
   }
   /* the movement itself, for as long as it is on the screen */
   filme(d) {
     const T = [...d.querySelectorAll('canvas[data-filme1]')]; if (!T.length || d._filme) return; d._filme = true; const esc = this.c.props.escuro, parado = this.quieto; let t0 = 0;
-    const quadro = (t) => { d._filme = d.isConnected; if (!d.isConnected) return; if (!t0) t0 = t; let falta = false; T.forEach((x) => { if (!x.isConnected) return; const e = this.ex(x.dataset.filme1), r = Catalogo.receita(e.linha), v = x.getBoundingClientRect(), fora = v.bottom < 0 || v.top > innerHeight; if (fora && x.dataset.ok) return; if (Figura.mostra(x, r, parado ? Catalogo.pose(e.linha) : Boneco.momento(r, (t - t0) / 1000), { W: x.clientWidth || this.larg, H: x.clientHeight || 230, margem: 0.05, fresta: 2, pe: 0, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.c.somaFig(e, e.kg) : [], cinto: { placas: e.cinto ? this.c.noCinto(e.kg) : [], giro: 0 }, kg: this.c.quilos(e.kg), refaz: () => parado && requestAnimationFrame(quadro) })) x.dataset.ok = 1; else falta = true; }); if (!parado) requestAnimationFrame(quadro); };
+    const quadro = (t) => { d._filme = d.isConnected; if (!d.isConnected) return; if (d.closest('[inert]') && !parado) { requestAnimationFrame(quadro); return; } if (!t0) t0 = t; let falta = false; T.forEach((x) => { if (!x.isConnected) return; const e = this.ex(x.dataset.filme1), r = Catalogo.receita(e.linha), v = x.getBoundingClientRect(), fora = v.bottom < 0 || v.top > innerHeight; if (fora && x.dataset.ok) return; if (Figura.mostra(x, r, parado ? Catalogo.pose(e.linha) : Boneco.momento(r, (t - t0) / 1000), { W: x.clientWidth || this.larg, H: x.clientHeight || 230, margem: 0.05, fresta: 2, pe: 0, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', tom: esc ? 'escuro' : 'claro', placas: e.barra != null ? this.c.somaFig(e, e.kg) : [], cinto: { placas: e.cinto ? this.c.noCinto(e.kg) : [], giro: 0 }, kg: this.c.quilos(e.kg), refaz: () => parado && requestAnimationFrame(quadro) })) x.dataset.ok = 1; else falta = true; }); if (!parado) requestAnimationFrame(quadro); };
     if (this.c.props.parado) quadro(0); else requestAnimationFrame(quadro);
   }
   /* ---- what comes over a page ---- */
   /* a few questions in a row stay in one sheet, which takes the size of each answer */
   fluxo(nome, e = {}) { const faz = () => { const V = Fluxos[nome](this, e); V.e = e; V.re = faz; this.folha(V); }; faz(); }
   folha(V) {
-    const tinha = this.fo, h = tinha?.offsetHeight; this.c.toque(6); const d = document.createElement('section'); d.className = 'folha folhaS ' + (V.cls || ''); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', V.titulo); d._V = V;
+    const tinha = this.fo, h = tinha?.offsetHeight, y = tinha ? Math.max(0, Gesto.onde(tinha)) : 0; this.c.toque(6); const d = document.createElement('section'); d.className = 'folha folhaS ' + (V.cls || ''); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', V.titulo); d._V = V;
     d.innerHTML = `<span class="alca" aria-hidden="true"></span><h2>${V.titulo}</h2>${V.sub ? `<p class="sobS">${V.sub}</p>` : ''}${V.html || ''}${V.botao ? this.botao(V.botao[0], V.botao[1], V.botao[2] || 'cheio') : ''}${V.link ? `<div class="links depois"><button type="button" class="segunda toca" data-a="${V.link[1]}">${V.link[0]}</button></div>` : ''}`;
     if (!tinha) { this._foco = document.activeElement; this.veu = document.createElement('button'); this.veu.type = 'button'; this.veu.className = 'veu'; this.veu.dataset.a = 'fecha'; this.veu.setAttribute('aria-label', this.t('Fechar')); this.el.appendChild(this.veu); this.pag.inert = this.docaEl.inert = true; } else { tinha.remove(); }
-    this.el.appendChild(d); this.fo = d; if (tinha && !this.quieto) { d.style.animation = 'none'; const n = d.offsetHeight; d.animate([{ height: h + 'px', overflow: 'hidden' }, { height: n + 'px', overflow: 'hidden' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); }
+    this.el.appendChild(d); this.fo = d; if (tinha && !this.quieto) { d.style.animation = 'none'; const n = d.offsetHeight; if (y > 1) Gesto.solta(d, (q) => ({ transform: `translateY(${q}px)` }), y, 0); d.animate([{ height: h + 'px', overflow: 'hidden' }, { height: n + 'px', overflow: 'hidden' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); }
     this.puxa(d); V.depois?.(d); this.desenha2(d); d.tabIndex = -1; (d.querySelector('[autofocus]') || d).focus({ preventScroll: true });
   }
   desenha2(d) { const q = d; q._corpos = this.corpos; this.desenha(q); }
-  puxa(f) { const a = f.querySelector('.alca'); let y0 = null, d = 0, t0 = 0; a.addEventListener('pointerdown', (ev) => { y0 = ev.clientY; d = 0; t0 = performance.now(); try { a.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } f.style.animation = 'none'; }); a.addEventListener('pointermove', (ev) => { if (y0 == null) return; d = Math.max(0, ev.clientY - y0); f.style.transform = `translateY(${d}px)`; }); const s = () => { if (y0 == null) return; y0 = null; if (d > 90 || d / (performance.now() - t0) > 0.5 && d > 24) this.fecha(); else f.animate({ transform: [f.style.transform, 'none'] }, { duration: 240, easing: 'ease-out' }).onfinish = () => { f.style.transform = ''; }; }; a.addEventListener('pointerup', s); a.addEventListener('pointercancel', s); }
+  puxa(f) { Gesto.folha(f, f.querySelector('.alca'), { veu: () => this.fo === f ? this.veu : null, quieto: () => this.quieto, fecha: (v) => { this._solto = v; this.fecha(); this._solto = 0; } }); }
+  /* the page behind answers again in the instant the sheet begins to leave */
   fecha(ja) {
     const f = this.fo, v = this.veu; if (!f) return; if (!ja && f._V.antes?.() === false) return; this.fo = this.veu = null; if (this.pag) this.pag.inert = false; if (this.docaEl) this.docaEl.inert = false; if (this._foco?.isConnected) this._foco.focus({ preventScroll: true });
-    if (ja || this.quieto) { f.remove(); v.remove(); return; } f.inert = true; v.animate({ opacity: [1, 0] }, { duration: 220, fill: 'forwards' }); f.animate({ transform: [f.style.transform || 'none', 'translateY(110%)'] }, { duration: 260, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = () => { f.remove(); v.remove(); };
+    if (ja || this.quieto) { f.remove(); v.remove(); return; } const y = Math.max(0, Gesto.onde(f)), claro = +getComputedStyle(v).opacity; f.inert = v.inert = true; f.style.pointerEvents = v.style.pointerEvents = 'none'; f.style.animation = v.style.animation = 'none';
+    v.animate({ opacity: [claro, 0] }, { duration: 220, easing: 'ease-out', fill: 'forwards' }); Gesto.solta(f, (q) => ({ transform: `translateY(${q}px)` }), y, f.offsetHeight + 8, this._solto || 0, { resposta: 0.3, fica: true }).onfinish = () => { f.remove(); v.remove(); };
   }
   avisa(txt, desfaz, rot) {
     this._av?.remove(); clearTimeout(this._at); const d = this._av = document.createElement('div'); d.className = 'avisoS'; d.setAttribute('role', 'status'); d.innerHTML = `<span>${txt}</span>${desfaz ? `<button type="button" class="toca">${rot || this.t('Desfazer')}</button>` : ''}`; if (desfaz) d.querySelector('button').onclick = () => { d.remove(); desfaz(); };

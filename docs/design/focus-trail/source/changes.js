@@ -14,10 +14,10 @@ class QuandoMuda {
   livro(el, linha) {
     const raiz = el.parentNode, s = this.est(), e = this.lista()[s.ex], quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (el.firstChild) return;
     const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); [...raiz.children].forEach((c) => { if (c !== el) c.inert = true; });
-    let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = fim; };
-    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.curto(e).toLowerCase(), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
+    let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else this.desce(el).onfinish = fim; };
+    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.dito(e), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
       escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else { this.herda(x, e); this.troca(x.id); } }); } });
-    if (!quieto) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' }); cx.querySelector('.sai')?.focus({ preventScroll: true });
+    if (!quieto) this.ergue(el); cx.querySelector('.sai')?.focus({ preventScroll: true });
   }
   curto(e) { return this.ingles ? Idioma.curto(e.nome) : e.nome.replace(/ livre\b| \d+°/g, '').split(/ com | na (?:máquina|polia|barra)| no (?:Smith|landmine|GHD)| pegadas? | em pé| sentad[oa]| unilateral| ajoelhad[oa]/)[0]; }
   muda2(plano, id, volta, { diz, ...m } = {}) {
@@ -100,13 +100,13 @@ class QuandoMuda {
     }
     if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] || s.hoje ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
       ...(e.noLugar ? [linha('Voltar para ' + this.curto(this.ficha(e.noLugar)), () => this.troca(e.noLugar), { classe: 'opcao comFoto', foto: foto(this.ficha(e.noLugar)), e: this.ficha(e.noLugar), sub: 'o exercício do seu treino' })] : []),
-      ...(prox && !s.dor[e.id] ? [linha(this.curto(prox) + ' primeiro', () => this.depois(), { classe: 'opcao comFoto', foto: foto(prox), e: prox, sub: 'e ' + this.curto(e).toLowerCase() + ' logo depois' })] : []),
+      ...(prox && !s.dor[e.id] ? [linha(this.curto(prox) + ' primeiro', () => this.depois(), { classe: 'opcao comFoto', foto: foto(prox), e: prox, sub: 'e ' + this.dito(e) + ' logo depois' })] : []),
       ...(trocas.length ? [separa('Ou trocar por'), ...trocas] : [])], link: ['Pular hoje', () => this.pula(e.id, 'pulado')], link2: ['Ver todos', () => { this.toque(8); this.sai(); this.setState({ folha: null, livro: true }); }] };
     if (s.folha === 'dor') return { ...vazio, titulo: 'Melhor parar este exercício.', texto: 'Anotei, e lembro você na próxima vez. Se a dor for forte ou não passar, procure um profissional de saúde.', linhas: [
       ...(trocas.length ? [linha('Trocar por outro exercício', () => this.abre('trocar'))] : []), ...(prox ? [linha('Ir para ' + this.curto(prox), () => this.pula(e.id, 'dor'))] : []), linha('Encerrar o treino', () => this.abre('encerrar'))], link: ['Vou continuar', fecha], link2: ['Não era nada', () => { const d = { ...s.dor }; delete d[e.id]; this._base.dor = {}; this.setState({ dor: d, folha: null }); }] };
     if (s.folha === 'tempo') {
       const c = this.cabe(s.min), passo = c.tudo > 36 ? 10 : 5, foi = s.min != null, fora = c.L.filter((x, i) => !c.r[i] && !x.k);
-      return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.curto(x.e).toLowerCase()).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
+      return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.dito(x.e)).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
         linhas: c.L.filter((x) => x.k < x.e.n).map((x) => { const i = x.i; return linha(this.curto(x.e), () => {}, { classe: 'opcao plano' + (c.r[i] || x.k ? '' : ' some'), pips: Array.from({ length: x.e.n }, (_, j) => ({ classe: 'pip ' + (j < x.k ? 'sim' : 'nao') + (j >= x.k + c.r[i] ? ' corta' : '') })) }); }),
         chips: [1, 2, 3, 4, 5, 6].map((v) => ({ rot: String(v * passo), aria: v * passo + ' minutos', classe: 'chip toca so' + (s.min === v * passo ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ min: v * passo }); } })), unidade: 'minutos',
         botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: s.hoje && !s.comecou ? null : ['Encerrar agora', () => this.abre('encerrar', { motivo: 'Sem tempo' })] };
@@ -118,7 +118,7 @@ class QuandoMuda {
     }
     if (s.folha === 'notas') return { ...vazio, titulo: 'Notas', campos: true, botao: ['Pronto', fecha] };
     if (s.folha === 'encerrar') {
-      const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
+      const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.dito(x)), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
       return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? (T === 1 ? ' e já conta' : ' e já contam') + ' para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => { this.toque(8); this.passa({ ...this.zera(), hoje: true, comecou: null }); }], link: T ? ['Encerrar sem salvar', () => this.apaga()] : null };
     }
     return this.folhasHoje(s, L, e, { linha, foto, fecha, vazio }) || vazio;
@@ -127,29 +127,25 @@ class QuandoMuda {
   /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
   arrasta() {
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-pega]').forEach((g) => {
-      if (g._liga) return; g._liga = true; let y0 = 0, R = null, i = 0, j = 0;
+      if (g._liga) return; g._liga = true; let y0 = 0, R = null, i = 0, j = 0, id = null;
       const pos = () => { R.forEach((r, k) => { if (k !== i) r.el.style.transform = k > i && k <= j ? `translateY(${-R[i].h}px)` : k < i && k >= j ? `translateY(${R[i].h}px)` : ''; }); };
       const move = (a, b) => { const P = this.plano().slice(), [x] = P.splice(a, 1); P.splice(b, 0, x); const id = this.lista()[this.est().ex].id; this.setState({ plano: P, ex: P.filter((p) => !p.fora).findIndex((p) => p.id === id) }); };
       const solto = (r) => !!r.el.querySelector('[data-pega]:not([data-pega=""])');
-      g.addEventListener('pointerdown', (ev) => { if (!g.dataset.pega) return; ev.preventDefault(); try { g.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } R = [...g.closest('.linhas').querySelectorAll('.ex')].map((el) => ({ el, y: el.offsetTop, h: el.offsetHeight })); i = j = R.findIndex((r) => r.el.contains(g)); y0 = ev.clientY; R[i].el.classList.add('naMao'); R.forEach((r, k) => { if (k !== i) r.el.classList.add('abre'); }); this.toque(8); });
+      g.addEventListener('pointerdown', (ev) => { if (!g.dataset.pega || R) return; ev.preventDefault(); this._pousa?.(); id = ev.pointerId; try { g.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } R = [...g.closest('.linhas').querySelectorAll('.ex')].map((el) => ({ el, y: el.offsetTop, h: el.offsetHeight })); i = j = R.findIndex((r) => r.el.contains(g)); y0 = ev.clientY; R[i].el.classList.add('naMao'); R.forEach((r, k) => { if (k !== i) r.el.classList.add('abre'); }); this.toque(8); });
       g.addEventListener('pointermove', (ev) => {
-        if (!R) return; const z = g.getBoundingClientRect().width / g.offsetWidth || 1, a = R.findIndex(solto), b = R.length - 1 - [...R].reverse().findIndex(solto), d = Math.max(R[a].y - R[i].y, Math.min(R[b].y + R[b].h - R[i].y - R[i].h, (ev.clientY - y0) / z)), meio = R[i].y + R[i].h / 2 + d, de = j;
+        if (!R || ev.pointerId !== id) return; const z = g.getBoundingClientRect().width / g.offsetWidth || 1, a = R.findIndex(solto), b = R.length - 1 - [...R].reverse().findIndex(solto), d = Math.max(R[a].y - R[i].y, Math.min(R[b].y + R[b].h - R[i].y - R[i].h, (ev.clientY - y0) / z)), meio = R[i].y + R[i].h / 2 + d, de = j;
         R[i].el.style.transform = `translateY(${d}px)`; j = i; for (let k = i + 1; k <= b; k++) if (solto(R[k]) && meio > R[k].y + R[k].h / 2 - R[i].h / 2 + 6) j = k; for (let k = i - 1; k >= a; k--) if (solto(R[k]) && meio < R[k].y + R[k].h / 2 + R[i].h / 2 - 6) j = k; if (de !== j) this.toque(5); pos();
       });
-      const larga = () => {
-        if (!R) return; const Q = R, a = i, b = j, d = b > a ? Q.slice(a + 1, b + 1).reduce((t, r) => t + r.h, 0) : -Q.slice(b, a).reduce((t, r) => t + r.h, 0), el = Q[a].el; R = null; el.classList.add('pousa'); el.style.transform = `translateY(${d}px)`;
-        setTimeout(() => { Q.forEach((r) => { r.el.classList.remove('naMao', 'pousa', 'abre'); r.el.style.transform = ''; }); if (a !== b) { this.toque(10); move(a, b); } }, 230);
+      const larga = (ev) => {
+        if (!R || ev.pointerId !== id) return; const Q = R, a = i, b = ev.type === 'pointerup' ? j : i, d = b > a ? Q.slice(a + 1, b + 1).reduce((t, r) => t + r.h, 0) : -Q.slice(b, a).reduce((t, r) => t + r.h, 0), el = Q[a].el; R = null; el.classList.add('pousa'); el.style.transform = `translateY(${d}px)`;
+        if (a === b) Q.forEach((r) => { if (r.el !== el) r.el.style.transform = ''; }); this._pousa = () => { clearTimeout(t); this._pousa = null; Q.forEach((r) => { r.el.classList.remove('naMao', 'pousa', 'abre'); r.el.style.transform = ''; }); if (a !== b) { this.toque(10); move(a, b); } }; const t = setTimeout(this._pousa, 230);
       };
       g.addEventListener('pointerup', larga); g.addEventListener('pointercancel', larga);
       g.addEventListener('keydown', (ev) => { const d = { ArrowUp: -1, ArrowDown: 1 }[ev.key]; if (!d || !g.dataset.pega) return; ev.preventDefault(); const l = [...g.closest('.linhas').querySelectorAll('.ex')], a = l.findIndex((x) => x.contains(g)), v = l[a + d]?.querySelector('[data-pega]'); if (v?.dataset.pega) { move(a, a + d); v.focus(); } });
     });
     /* a sheet has a handle: it follows the finger down and leaves, or goes back to its place */
     document.querySelectorAll('[data-raiz="' + this._id + '"] .folha > .alca').forEach((a) => {
-      if (a._liga) return; a._liga = true; const f = a.parentNode; let y0 = 0, d = 0, t0 = 0, mao = false;
-      a.addEventListener('pointerdown', (ev) => { mao = true; d = 0; y0 = ev.clientY; t0 = performance.now(); try { a.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } f.style.transition = 'none'; });
-      a.addEventListener('pointermove', (ev) => { if (!mao) return; const z = f.getBoundingClientRect().width / f.offsetWidth || 1; d = (ev.clientY - y0) / z; f.style.translate = `0 ${d > 0 ? d : d / 6}px`; });
-      const larga = (ev) => { if (!mao) return; mao = false; if (ev.type === 'pointerup' && (d > 90 || d > 24 && d / (performance.now() - t0) > 0.45)) { this.toque(6); f.previousElementSibling.click(); return; } f.style.transition = 'translate .45s var(--mola)'; f.style.translate = ''; };
-      a.addEventListener('pointerup', larga); a.addEventListener('pointercancel', larga);
+      if (a._liga) return; a._liga = true; const f = a.parentNode; Gesto.folha(f, a, { veu: () => f.previousElementSibling, quieto: () => this.quieto(), fecha: (v) => { this.toque(6); this._solto = v; f.previousElementSibling.click(); this._solto = 0; } });
     });
     /* the notes: plain fields, written straight into the session */
     document.querySelectorAll('[data-raiz="' + this._id + '"] [data-campo]').forEach((c) => { const s = this.est(), e = this.lista()[s.ex], [de, id] = c.dataset.campo.split('.'); if (document.activeElement !== c) c.value = de === 'ex' ? s.nota[e.id] ?? e.nota ?? '' : de === 'dia' ? s.notaDia || '' : de === 'data' ? s.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : this.num(s.pesoCorpo); if (c._liga) return; c._liga = true; c.addEventListener('input', () => { const t = this.est(), x = this.lista()[t.ex]; this.setState(de === 'ex' ? { nota: { ...t.nota, [x.id]: c.value } } : de === 'dia' ? { notaDia: c.value } : de === 'data' ? { data: c.value } : { pesoCorpo: parseFloat(c.value.replace(',', '.')) || t.pesoCorpo }); }); });

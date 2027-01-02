@@ -55,6 +55,8 @@ const Cena = (() => {
       while (T.length > ok && T[T.length - 1].x >= this.entrada + this.R[T[T.length - 1].kg]) T.pop();
       return ev;
     }
+    /* where everything is: two pictures with the same places are the same picture */
+    onde() { return [this.cl * 40, this.tem.length, ...this.tem.map((p) => p.x)]; }
     parada() { let x = 0; return this.cl === (this.claro ? 1 : 0) && this.tem.length === this.alvo.length && this.tem.every((p, i, T) => { const u = i === T.length - 1, b = p.kg === this.alvo[i] && (u && this.longe ? this.longe === this.falta * this.curso(p) && Math.abs(p.x - x - this.longe) < 2 : p.x === x) && p.v === 0; x += this.E[p.kg]; return b; }); }
     desenha(c) {
       const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
@@ -96,6 +98,7 @@ const Cena = (() => {
       if (this.extra.x < 0 || this.extra.x > GAVETA) { this.extra.x = Math.max(0, Math.min(GAVETA, this.extra.x)); this.extra.v = 0; }      /* metal on metal: nothing goes past */
       return ev;
     }
+    onde() { return [this.fora.x, this.y.x, this.extra.x]; }
     parada() { return this.fora.x === 0 && this.y.x === this.furo(this.n) && this.y.v === 0 && this.extra.x === (this.mais ? 0 : GAVETA); }
     desenha(c) {
       const p3 = (a, b, z) => olha(eixo[0] * a + lado[0] * b, eixo[1] * a + lado[1] * b, z), topo = PLACAS * PLACA;
@@ -120,6 +123,7 @@ const Cena = (() => {
     fixa(kg) { this.quer(kg); this.c.x = this.q; this.c.v = this.v = 0; }
     quer(kg) { this.q = Math.max(0, this.P.indexOf(kg)) * PASSO; }
     passo(dt) { empurra(this.c, this.q, 5200, 1900, 0, dt); return 0; }
+    onde() { return [this.c.x]; }
     parada() { return this.c.x === this.q && this.c.v === 0; }
     nome(k) { return (this.lb ? 'lb-' : 'halter-') + this.P[k] + (k && k === this.de ? '-ponta' : ''); }
     desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(this.P.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }

@@ -14,8 +14,9 @@ const Idioma = (() => {
     return null;
   };
   const solto = (t) => { falta.add(t); return numeros(t); }, parte = (t) => um(t) ?? (t.includes(', ') ? t.split(', ').map((x) => um(x) ?? solto(x)).join(', ') : solto(t));
+  const meu = new Set();
   const en = (t) => {
-    if (t === ',') return '.'; const c = t.replace(/\u00a0/g, ' '), s = c.trim(); if (!s) return t; if (visto.has(t)) return visto.get(t);
+    if (t === ',') return '.'; if (meu.has(t.trim())) return t;   /* what the person wrote stays as they wrote it */ const c = t.replace(/\u00a0/g, ' '), s = c.trim(); if (!s) return t; if (visto.has(t)) return visto.get(t);
     let r = um(s); if (r == null && / Por quê\?$/.test(s)) r = (um(s.slice(0, -9)) ?? solto(s.slice(0, -9))) + ' ' + (um('Por quê?') ?? 'Why?'); if (r == null) { const P = s.split(/(?<=[.?!])\s+(?=[A-ZÀ-Ú0-9])/); if (P.length > 1) r = P.map(parte).join(' '); } if (r == null) r = parte(s);
     r = c.match(/^\s*/)[0] + r.replace(/(\d) (?=(?:lb|kg|km|reps?|m|s|min)\b)/g, '$1\u00a0') + c.match(/\s*$/)[0];   /* a number stays with its unit */ if (visto.size > 4000) visto.clear(); visto.set(t, r); return r;
   };
@@ -32,5 +33,5 @@ const Idioma = (() => {
     r.passo = e.ajuda ? 10 : 5; if (e.corpo > 1) r.corpo = c(e.corpo, 1); r.kg = e.ajuda ? c(e.kg, 10) : v(e.kg); r.hist = (e.hist || []).map(e.ajuda ? (x) => c(x, 10) : v); if (e.ultima) r.ultima = { ...e.ultima, kg: v(e.ultima.kg) }; if (e.aquec) r.aquec = e.aquec.map((x) => ({ ...x, kg: v(x.kg) })); if (e.minimo) r.minimo = v(e.minimo);
     if (e.forca != null) r.forca = e.forca * peso(r) / peso(e); return r;
   };
-  return { en, lb, tudo, curto, libras, falta, LB };
+  return { meu, en, lb, tudo, curto, libras, falta, LB };
 })();

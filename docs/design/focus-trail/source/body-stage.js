@@ -27,7 +27,7 @@ class CorpoNoPalco {
     };
     if (c.pose !== alvo && !parado) {                                                                      /* a clean cut between two poses: the body never slides through the floor */
       if (this._corta) return; this._corta = true;
-      t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in' }).onfinish = () => { this._corta = false; const q = this._quadro; if (!this._corpo || !q.corpo || !q.e || q.e.id !== this._corpo.ex) return; this._corpo.pose = q.e.id + '.' + (q.corpo === 'descansa' ? 'descansa' : 'faz'); this._corpo.t0 = null; pinta(); const z = document.querySelector('[data-cena="' + q.cid + '"]'); z?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); roda(); };
+      t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out' }).onfinish = () => { this._corta = false; const q = this._quadro; if (!this._corpo || !q.corpo || !q.e || q.e.id !== this._corpo.ex) return; this._corpo.pose = q.e.id + '.' + (q.corpo === 'descansa' ? 'descansa' : 'faz'); this._corpo.t0 = null; pinta(); const z = document.querySelector('[data-cena="' + q.cid + '"]'); z?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); roda(); };
       return;
     }
     c.pose = alvo; if (novo && c.de) { const a = t.style.opacity; this.parada(t, this.chaveUm(e, s.kg, s.W), pinta); t.style.opacity = a; } else pinta(); roda();

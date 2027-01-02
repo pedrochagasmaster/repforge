@@ -22,7 +22,7 @@ const Livro = (() => {
     for (let w = 0; w < 6; w++) CAI.forEach((d, i) => { if (!(w === 2 && i === 3 || w === 4 && i === 1)) sessao(ANTES + (w * 7 + d) * DIA, i, w, 6, w); });
     const M = [4, 3, 3, 2], feitas = [0, 0, 0, 0];
     for (let w = 0; w < 4; w++) CAI.forEach((d, i) => { const t = BLOCO + (w * 7 + d) * DIA; if (t < HOJE && !(w === 2 && i === 3)) sessao(t, i, feitas[i]++, M[i], null); });
-    L.sort((a, b) => a.t - b.t);
+    L.sort((a, b) => a.t - b.t); if (c.props.treino === 'um') L.splice(0, L.findIndex((q) => q.t >= BLOCO)), L.splice(1);   /* ?treino=um: one session and one of everything */
     /* a workout that was just finished is the newest page of the book */
     const s = c.est(); if (s.salvo && s.feitos) { const D = c.lista().filter((x) => (s.feitos[x.id] || []).length); if (D.length) L.push({ t: HOJE, dia: s.dia ?? SEMANA.dia, w: null, ex: D.map((e) => ({ e, sets: s.feitos[e.id].map((q) => ({ kg: q.kg, reps: Math.floor(q.reps), sobra: typeof q.sobra === 'number' ? q.sobra : null, km: q.km })), nota: e.nota || '' })), min: 52, nota: '', peso: null, nova: true }); }
     L.forEach((q) => { q.k = q.t; });
