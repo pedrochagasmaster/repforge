@@ -17,6 +17,8 @@ const Passagem = (() => {
   const anima = (raiz, f, rumo = 1) => {
     const n = mede(raiz, true), E = suave(), T = 560, tinta = getComputedStyle(raiz).getPropertyValue('--tinta').trim(), sobra = raiz.querySelector('.fantasmas');
     if (f.papel && n.papel && Math.abs(f.papel.y - n.papel.y) > 0.5) raiz.querySelector('.papel').animate([{ top: f.papel.y - n.papel.y + 'px', bottom: n.papel.y + n.papel.h - f.papel.y - f.papel.h + 'px' }, { top: '0px', bottom: '0px' }], { duration: T, easing: E, pseudoElement: '::before' });
+    /* while the paper grows, what is written on it does not show above its edge */
+    if (f.papel && n.papel && f.papel.y - n.papel.y > 8 && !f.pips.some((p) => p.y < f.papel.y)) raiz.querySelector('.papel').animate([{ clipPath: `inset(${f.papel.y - n.papel.y + 8}px -60px -60px)` }, { clipPath: 'inset(-12px -60px -60px)' }], { duration: T, easing: E });
     if (!f.pips.length && f.papel && n.papel && f.papel.y - n.papel.y > 8) raiz.querySelector('.linhaPips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 440 });   /* new dots wait for the sheet to reach them */
     /* reps keep their identity; the ones still in you come from the answer you touched */
     const feitas = raiz.querySelectorAll(n.grade ? '.pip.vez' : '.papel .pip,.pips .pip'), mesmo = f.passo.split('.')[0] === raiz.dataset.passo.split('.')[0];
@@ -39,7 +41,8 @@ const Passagem = (() => {
       if (a) {
         botao.animate([{ clipPath: `inset(0 ${Math.max(0, b.x + b.w - a.x - a.w)}px 0 ${Math.max(0, a.x - b.x)}px round 26px)` }, { clipPath: 'inset(0 0 0 0 round 30px)' }], { duration: T, easing: E });
         botao.animate([{ backgroundColor: tinta }, { backgroundColor: tinta, offset: 0.25 }, {}], { duration: 460, easing: 'ease-out' });
-        f.clones.forEach((k, i) => { if (i === f.escolha) { k.lastElementChild.style.visibility = 'hidden'; k.style.cssText = 'background:none;color:var(--chao)'; some(k, f.chips[i], {}, 200); } else some(k, f.chips[i], { transform: 'scale(.86)' }, 150); });
+        f.clones.forEach((k, i) => { if (i === f.escolha) { k.lastElementChild.style.visibility = 'hidden'; k.style.cssText = 'background:none;color:var(--chao)'; some(k, f.chips[i], {}, 200); } else some(k, f.chips[i], { transform: 'scale(.86)' }, 120); });
+        raiz.querySelectorAll('.papel .fala,.papel .vozP').forEach((x) => x.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 400 }));   /* the answers leave, and then the next load is said in their place */
       }
       botao.firstElementChild?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 400 });
     }

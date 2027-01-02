@@ -1,14 +1,21 @@
 # Focus: every set is a prediction about you
 
-**Date:** 2027-01-01\
+**Date:** 2027-01-02\
 **Status:** Exploration for owner review, not an approved implementation specification. The app's screens are unchanged.\
-**Scope:** A whole workout: Today, the Focus screen, the summary and sharing
+**Scope:** Every screen of the app: the workout (Today, Focus, the summary, sharing), Progress, History, Program and its
+editor, creating a program, the first opening, and Settings
 
-Open [the prototype](prototype.html) from a static server at the repository root. Add `?inicio=hoje` to start on Today and
-go through a whole workout, up to the summary and the picture to share. Its workouts and calculations are examples. It has
-four workouts: the default, `?treino=corpo` for movements with no load, `?treino=longo` for a warm-up, eight sets and a test
-set, and `?treino=metas` for the two other progressions. `?idioma=en` and `?unidade=lb` change the language and the unit.
-`?exercicio=` with an English name from the catalog, such as `?exercicio=Goblet squat`, opens the workout on that exercise.
+Open [the prototype](prototype.html) from a static server at the repository root. Add `?inicio=hoje` to start on Today, go
+through a whole workout and use the four tabs. Its workouts and calculations are examples.
+
+| In the address | What it opens |
+| --- | --- |
+| `?inicio=s-progresso`, `s-historico`, `s-treino`, `s-ajustes`, `s-criar`, `s-entrada` | One of the other sections |
+| `?treino=corpo`, `longo`, `metas` | Movements with no load; a warm-up, eight sets and a test set; the two other progressions |
+| `?treino=pior`, `um` | The worst data a person could have; one session and one of everything |
+| `?exercicio=Goblet squat` | The workout on that exercise, by its English name in the catalog |
+| `?idioma=en`, `?unidade=lb`, `?escuro=1` | English, pounds, the dark theme |
+
 [The exercises page](exercises.html) shows all 1,345 exercises, with search and movement. Both load their pictures from
 `parts/`.
 
@@ -24,11 +31,13 @@ loop at a time, says one thing and offers one main action.
 
 1. **Predict.** "Você deve aguentar 8. Pare na 7." It explains the effort target without a term to learn.
 2. **Ask.** After "Feito", the screen shows the reps and asks how many were left.
-3. **React.** "3 reps além do previsto. A próxima sobe para 105 kg." The lifter sees that their answer did something.
+3. **React.** "3 reps além do previsto.", over the next load and the plates to put on. The lifter sees that their answer did
+   something.
 4. **Show the plan.** The exercise ends with the next session's load, beside the loads that led to it.
 
 One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
-the sets and the sessions. Orange marks the rest running, reps beyond the prediction and the next step.
+the sets and the sessions. Orange is heat: the rest that is left, reps beyond the prediction, the muscle at work and the next
+step.
 
 ## Two planes
 
@@ -38,10 +47,15 @@ plates, so the surfaces are flat again and only the load looks real.
 
 - **No borders, bevels, gradients or painted materials.** The sheet has one faint ambient shadow. Depth comes from what
   passes behind what.
-- **One sheet, always in the same place.** The sentence, its reason and the main action are together, and the main button
-  never moves. A secondary action sits above it.
+- **One sheet, always in the same place.** The sentence and the main action are together, and the main button never moves. The
+  reason behind the sentence opens with "?".
 - **One number, always in the same place.** Load, reps, time and next load take turns in one position at one size.
-- **The row of sets needs no box.** Done is a black capsule, current is a white one, and the ones to come are plain text.
+- **The load is large and rides on the sheet.** It runs off the left edge, as a bar does when you stand beside it.
+- **The row of sets needs no box.** Done has a check, current is a white capsule, and the ones to come are plain text. After a
+  set, a small pencil on it corrects it.
+
+This is the result of eight scored rounds. [The screen before them](render/28-focus-baseline.webp) and
+[after them](render/29-focus-after-the-climb.webp).
 
 ## The weight is in the movement
 
@@ -54,17 +68,22 @@ From one step to the next, things become other things instead of being replaced:
   the reps still left come out of the answer.
 - The white marker slides from the set that is done to the next one, and the sheet changes height with a spring.
 - When an exercise ends, its load leaves to one side and the next one comes in from the other.
-- With reduced motion the steps change at once.
+- With reduced motion the steps only fade.
 
-## Rest is a ruler of time
+## Rest is heat going down
 
-A ring around the time looked like one more plate, and a steel wheel was one more object. Rest is now a row of marks with
-no housing, in the space above the number.
+A ring around the time looked like one more plate. A row of marks above the number was one more thing to read. Rest is now
+the ground itself: after a set it fills with orange behind the load, and the level goes down as the time runs out.
 
-- One mark is 5 seconds. Orange marks are the rest still to go, and they run out toward the point in the middle.
-- Drag it to change the rest. The marks rise under the thumb, and it stops on the nearest 5 seconds. The −30 and +30
-  buttons move the same ruler, and so do the arrow keys when it has focus.
-- It opens from the middle when a set ends and closes when the rest is over.
+- **Three things move together:** the clock, the level and the plate that is new. The plate starts at the end of the sleeve
+  and is home when the time is up.
+- Drag the level to change the rest. It stops on the nearest 5 seconds. The −30 and +30 buttons move the same level, and so do
+  the arrow keys when it has focus. Tapping the number pauses it.
+- Half-minute marks sit on the right edge, and the level never crosses the number.
+- The large numbers on the sheet are the next load and reps, over the plates to put on.
+
+Every reviewer asked the same question about a still picture of it: what is the orange level? In motion it goes down with the
+clock. Whether people read it at once needs a test with them.
 
 ## Draw the load, not the exercise
 
@@ -83,7 +102,7 @@ see is the load, and loads are few objects.
 | Kettlebell | 57 | The figure holding it |
 | Belt, or help from a band or a partner | 30 | The figure |
 | Bands, sleds, vests, loose plates and rare items | 98 | The figure holding it |
-| No load: bodyweight, time or distance | 241 | The figure, in black |
+| No load: bodyweight, time or distance | 241 | The figure |
 
 The counts come from each movement's equipment and metrics in `assets/exercise-catalog.json`. A movement that allows several
 kinds of equipment is counted once, under the first. In six timed holds with a bar or dumbbells the figure is on the stage.
@@ -94,7 +113,8 @@ where the real one would. Seven plates in two colors make every load. Enamel is 
 where hands go, and the pictures are in `parts/`.
 
 - The view is one side of the bar, large, because one side is what the lifter loads.
-- Plates that were not on the bar at the start of the exercise are orange.
+- Plates that were not on the bar at the start of the exercise are orange, or bone over the orange of the rest. The sheet
+  shows every plate as a disc, with the new one in that color.
 - A stack shows the pin and the numbers on its plates. Real stacks differ, so the numbers are an example.
 - Dumbbells stay on their rack, sized by weight, and the view walks along it.
 
@@ -132,7 +152,8 @@ The page draws the parts on a canvas and moves them with a small simulation inst
 - **Mass shows.** Heavier plates start and move more slowly. Iron meets iron and stops: no bounce, no overshoot. On
   phones that support it, contact gives a short vibration that grows with the mass.
 - **Changing your mind is safe.** A tap in mid-movement turns the parts around from where they are.
-- **The object keeps its place** on the screen before the set, while confirming and during rest.
+- **The object keeps its place** on the screen before the set, while confirming and during rest. A plate that the next set
+  needs comes down the sleeve as the rest runs out.
 - With reduced motion the load changes at once.
 
 `node source/scene.test.mjs source/scene.js` runs hundreds of random and interrupted changes and checks every frame
@@ -281,8 +302,8 @@ Ten figures still go 16 to 18 mm into the floor, inside that tolerance.
 
 241 movements use no load. The screen keeps its shape, and two rules replace the plates:
 
-- **What is black is the load.** With nothing to lift but yourself, the figure takes the stage in black. Hang a
-  plate from a belt and the plate is black again, while the body goes back to its light color.
+- **The body is the load.** With nothing to lift but yourself, the figure takes the stage alone, in clay, with the working
+  muscle in orange. Hang a plate from a belt and the plate is there too.
 - **A dot is the unit of effort.** It is worth 1 rep, 5 seconds, 5 meters or 1 minute, everywhere on the screen. The
   question follows it: "Quantos segundos sobraram?" offers 0, 5, 10, 15, 20 and 25+.
 
@@ -290,8 +311,8 @@ What each kind of movement does:
 
 - **Reps.** The number is the reps, and there are no − and + buttons because there is nothing to adjust. The body shows
   one rep when the exercise begins, sits down when the set ends and gets back into position for the next one.
-- **Time.** "Começar" gives 5 seconds to get into position. Then the screen counts, the dots fill by themselves and the
-  muscle warms from black to orange. The whole screen is the stop button, because the lifter is on the floor. Dots past
+- **Time.** "Começar" gives 5 seconds to get into position. Then the screen counts, the dots fill by themselves and the heat
+  rises behind the body. The whole screen is the stop button, because the lifter is on the floor. Dots past
   the prediction are orange. For one side at a time, the dots come in two groups.
 - **Distance.** The load is adjusted as usual, and the dots are meters.
 - **A machine that helps.** The stack shows the help. Less help is progress, so the line of sessions still goes up.
@@ -338,7 +359,7 @@ to the list. That list was then redrawn in eight rounds, each one scored by a re
 - **"Ajustar" has the three changes of the day:** less time, another order, another day.
 - **"Começar" slides the sheet down** until it is the sheet of Focus, and going back slides it up again. The bodies are drawn
   while the page is read or the rest runs, so both taps answer at once.
-- **During a rest,** the time is the largest thing on the page, with its ruler under it. "+30 s" works from here. Finished
+- **During a rest,** the time is the largest thing on the page, with a bar of it under it. "+30 s" works from here. Finished
   exercises get a check.
 - **When the workout is done,** the page has its record or best set, its totals, what each exercise does next time, and the
   next workout.
@@ -395,8 +416,7 @@ esta imagem sai do seu celular."
 | See the session | A tap on the exercise, or "Ver a sessão" on Today |
 | Share: six cards, backgrounds, photo, editor, formats | The share sheet |
 
-Progress, History, Program, Settings, the full profile, the block review and the setup of a first program are not redrawn.
-Their buttons say so in the prototype.
+The other sections are [further down](#progress).
 
 ## When something changes
 
@@ -435,7 +455,7 @@ The other functions have no button of their own until the moment they make sense
 - **An hour without a set** changes the number to the minutes since the last one and offers to end the workout.
 - **A set that was not saved** stays hollow in the row, because filled means recorded. The numbers stay on the screen.
 
-![Changing exercise, typing reps and dragging an exercise, frame by frame](render/12-change-steps.webp)
+![Changing exercise, and typing reps, frame by frame; numbers are milliseconds](render/12-change-steps.webp)
 
 Changing exercise slides the whole floor, so one load leaves as the other arrives and they never cross. Going back slides
 the other way.
@@ -457,7 +477,7 @@ the other way.
 ![The strip over the library, the rest ending there, a question waiting, the lock screen, automatic rest off](render/20-rest-elsewhere.webp)
 
 Leaving the Focus screen turns it into a strip at the bottom of the screen that comes next, and the load travels to it. The
-strip has the load, the time, the next set and "+30", with the same ruler along its edge. Tapping it brings the load back to the
+strip has the load, the time, the next set and "+30", with the time left along its edge. It sits above the tabs. Tapping it brings the load back to the
 stage. It also says when it is time for the set, when an answer is missing and when the exercise is done.
 
 - **Screen locked or another app in front.** The clock catches up on return. At zero there is a short two-tone sound and one
@@ -476,7 +496,9 @@ predictions use the same strength, rounded to what that gym can load.
 
 Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese. The
 owner has approved the sentences of Focus, Today, the summary and sharing in both languages. Two English ones came later, to
-fill gaps that the test found: "{a} of {b} workouts this week." and "Since March 5." Exercise names come from the catalog. The
+fill gaps that the test found: "{a} of {b} workouts this week." and "Since March 5." The other sections use the app's own
+sentences. The few new words they needed are in [source/phrases-sections.txt](source/phrases-sections.txt) and wait for
+approval. Exercise names come from the catalog. The
 test opens every situation in English and fails on any text that is not in the list.
 
 ## When Taurifer does not know yet
@@ -489,8 +511,7 @@ answer turns into the prediction.
 
 - **"Os dois lados juntos ou um de cada vez?"**, whether a load was per hand or both together, and how much a stack goes
   up by are each one tap. "Mudar resposta" stays until the set is done.
-- **Bodyweight** takes the place of the load, because it is the load. The body turns black, and the plate goes on the belt
-  after the answer.
+- **Bodyweight** takes the place of the load, because it is the load. The plate goes on the belt after the answer.
 - **"Agora não"** always works. The lifter trains without a prediction, and that first set already helps.
 - **On Manual, the lifter picks the load.** The dots show the range, 10 filled and 5 hollow for "10 a 15", and nothing
   predicts the next load. "Quero previsão" turns it on, with a way back.
@@ -517,18 +538,18 @@ rest says what "···" is for and lights the button. There are no balloons and 
 - **Coming back** after a break, the next day, from another tab, from an older plan or to a workout that did not open uses
   the same sheet. It says what is safe first, and the main button is the likely choice.
 
-![Answering the bodyweight, erasing a workout and bringing it back, frame by frame](render/15-answer-and-erase-steps.webp)
+![Answering the bodyweight, erasing a workout and bringing it back, frame by frame; numbers are milliseconds](render/15-answer-and-erase-steps.webp)
 
 ### Where each function of today went
 
 | Today | Here |
 | --- | --- |
-| Suggested load and reps, target effort, "Por quê?" | The number, the dots and one sentence |
+| Suggested load and reps, target effort, "Por quê?" | The number, the dots, one sentence and "?" |
 | Type a value, voice input | Tap the number |
 | Log a set, reps left, effort in words, "Não sei" | "Feito", then one question |
-| Correct a set | "Corrigir série 1", or the list of sets |
+| Correct a set | The pencil on the set just done, or the list of sets |
 | Partial reps, slow last rep, mark a warm-up | A link that appears at that moment |
-| Rest, ±30 s, pause, end | The ruler, its number, and starting the next set |
+| Rest, ±30 s, pause, end | The level of heat, its number, and starting the next set |
 | Rest after leaving the screen | The strip, with the same time and load |
 | End-of-rest sound and notification | The same, with the plates in the text |
 | Automatic rest off | The next set at once, with "Descansar 2:00" |
@@ -538,7 +559,7 @@ rest says what "···" is for and lights the button. There are no balloons and 
 | Warm-up steps, skip warm-up, test set | The same screen, one step at a time |
 | Swap, restore the original, skip, pain | "O que mudou?" and the way back |
 | Add a set | "Quero mais uma série" |
-| Repeat the last sets | "Por quê?", then "Fazer igual à última vez" |
+| Repeat the last sets | "?", then "Fazer igual à última vez" |
 | Trim after fatigue | Offered before the first set; "Estou com pouco tempo" at any time |
 | Setup note, "in place of" | Under the exercise name, before the first set |
 | History, record, exercise note | Tap the exercise name |
@@ -559,6 +580,118 @@ rest says what "···" is for and lights the button. There are no balloons and 
 is what the lifter said. Equipment, schedule and recovery are not, so the weekly review no longer has them for skipped
 exercises.
 
+## Progress
+
+![The trend, strength, volume, records, the week's review, one exercise, the profile, one session only](render/30-progress.webp)
+
+- **It opens with one sentence:** "10 de 12 exercícios subiram de carga." The picture behind it is every exercise of the block,
+  leaving from the same point. The one that rose most is named.
+- **Then what to do about it:** the strength of each exercise, records, what needs attention and the sets of the week.
+- **Volume is a body.** Muscles are as warm as the sets they got, and each one has its count against the plan. Tap a muscle to
+  see where its sets came from.
+- **The review starts with the change,** if there is one: the exercise that is stuck beside the one that could replace it. The
+  two weeks, the block and each exercise come after. When the block ends, it becomes the door to the next one, with every
+  option of today.
+- **One page for each exercise.** Today there are two, one from Progress and one from everywhere else, with different contents.
+  Here it is the same page: the movement, the next load and its reason, the chart, records, sessions and notes.
+- **The profile is a ring with one ray for each exercise.** The better Taurifer knows it, the longer the ray.
+- With one session there is no trend, and the page says so.
+
+## History
+
+![The month, a session, every set, and deleting a session](render/31-history.webp)
+
+- **The month is the page.** Filled days were trained, rings are planned, and each week ends with how many of its workouts were
+  done. Swipe to change month.
+- **A session has its body,** the sets with their loads, what changed since the last time, and the notes and bodyweight of that
+  day, which the app only exports today.
+- **Editing is the same page with every number open.** Nothing is saved before the button says so. Deleting asks first, because
+  it has no way back.
+
+## Program
+
+![The program, fewer days, a recovery week, a link, the count of volume, a trainer's update, text, no program](render/32-program.webp)
+
+- **The days stand side by side,** each one the body of what it trains. Touch one and it comes forward with its exercises and
+  their next loads.
+- **The end of the block, fewer days and a recovery week** are sheets with one question, then the change, then a yes.
+- **A trainer's update shows only what changes,** old against new.
+
+![The editor, one exercise, its rest, its load step, alternatives, a note, weeks, and adding from the library](render/33-editor.webp)
+
+- **Editing is the same page with handles.** Tap an exercise for its three numbers. Everything else is a line that says how it is
+  now and opens to change it.
+- **Each touch is one step back,** and only "Concluir" puts the changes in place.
+- **The library is the one of Focus,** with every figure.
+
+## Creating a program
+
+![Where it comes from, the goal, the days, where you train, muscles, the program proposed, pasted text, and matching exercises](render/34-create.webp)
+
+- **One question on each page,** and the answer already moves on. The six that are needed come first. The ten that are optional
+  say so, and "Montar meu treino" is always there.
+- **The bodies line up as you answer.** At "Quantos dias por semana você pode treinar?" there is one for each day, and they warm
+  up when the program is ready.
+- **What you get is edited with the same hands** as the program you train with.
+- Building by hand, a file, pasted text and an assistant lead to the same place.
+
+## The first opening, and Settings
+
+![The first page, a program received, an expired link, installing, Settings, rest, a backup, and choosing between two copies](render/35-first-opening-settings.webp)
+
+- **The first page shows the real thing:** the figure, the sentence and one button. How it works, in five moments, uses pieces of
+  the screens themselves.
+- **A program received** shows who sent it and its days before anything changes.
+- **Settings begins with what the phone keeps** and the copy that is missing. Each line says how it is now. What needs explaining
+  explains itself under it.
+
+### Where each function of these sections went
+
+| In the app | Here |
+| --- | --- |
+| "Neste bloco", block week, button for the review | The sentence, the picture and the week at the top, which opens the review |
+| Recent records, needs attention, sets by muscle, profile line | The same blocks, in that order |
+| Strength, volume and records pages, with their filters | The same pages |
+| Review: weeks, one change, causes, block, results | The change first, then the rest |
+| Next block: recovery, repeat, schedule, less volume, editor | "Seu próximo bloco", on the review of a finished block |
+| Exercise page and chart page | One page |
+| Profile, stages, test sets, calibration | The ring, then one page for each exercise |
+| Calendar, sessions, search, CSV, the book of every set | The month, the search and download buttons, "Todas as séries" |
+| Session: share, edit, delete | The buttons of its page |
+| Program: days, next loads, progression, volume sheet, text, link | The page of the program, and a sheet for each |
+| Sending sessions to a trainer, their update, its preview | A card on the program, and the update page |
+| Editor: days, sets, ranges, rest, weeks, alternatives, details, JSON, undo | The days in a row, one page for each exercise, and a sheet for each choice |
+| Library, filters, preview, custom exercise | The library of Focus |
+| Create: 16 questions, by hand, file, paste, assistant, matching | One page each |
+| Program proposed: block, days, rest days, over time, restore | The proposal page |
+| Landing, received links and their errors | The first page, and one page for each error |
+| Install, transfer, recovery between two copies, app that did not open | A sheet, and pages with nothing else to touch |
+| Every setting, backup, import, erase, guides, privacy | Settings |
+
+The questions, the proposal and the text reader are examples. They show the screens, and do not run the app's generator or its
+importer.
+
+**Not carried over:** the credit for the exercise animations, because the figures are drawn here. Some of the longer texts
+about privacy and install transfer, and some secondary lines of the landing page, are left out of the prototype. They would
+have to return before this could ship.
+
+## Touch, and the worst data
+
+These screens went through [a published set of interface skills](https://github.com/emilkowalski/skills) by Emil Kowalski: motion,
+gestures, interruptions, layout shift, mobile, performance and breaking the interface on purpose.
+
+- **A finger can catch anything that moves.** A sheet or a page keeps the speed of the finger, can be stopped halfway and returned,
+  and goes where the movement was going. Swiping from the left edge goes back.
+- **Every button answers the press,** nothing important waits for an animation, and with reduced motion things fade.
+- **Nothing moves by itself after a page loads,** not even when the font arrives.
+- **A still screen does no work.** Bodies are drawn after the sheet that holds them opens, one in each frame.
+
+![Long names, other alphabets, eight plates and eight sets, on Today, Focus, the rest and the summary; the program, its editor and Progress; a small phone](render/36-worst-case.webp)
+
+`?treino=pior` fills the prototype with names of 80 letters, words with no space, other alphabets, 997,5 kg, eight plates and
+eight sets. What broke is fixed. Three choices are left: long names end in "…", long words break without a hyphen, and a missing
+session opens an empty page.
+
 ## Helpful at each moment
 
 ![Changing the load, fatigue, a first time, and a first prediction](render/2-helpful.webp)
@@ -570,10 +703,10 @@ exercises.
 
 ## Nothing to learn or remember
 
-- The row of sets only informs. With four sets or fewer, nothing in it responds to a tap, so the lifter cannot get lost
-  between sets. With more, it opens the list and nothing else.
-- Reps are corrected where they are confirmed, right after the set. If a mistake shows up later, "Corrigir série 1" is
-  written on the screen and opens that same step.
+- With four sets or fewer, the row of sets only informs, except for the pencil on the set just done, so the lifter cannot get
+  lost between sets. With more, it also opens the list.
+- Reps are corrected where they are confirmed, right after the set. If a mistake shows up later, the pencil on that set opens
+  the same step.
 - The reps have no buttons before the set, because the lifter only knows them afterwards.
 
 ## Limits to keep
@@ -584,18 +717,19 @@ exercises.
 
 ## Not covered yet
 
-Large text still needs drawing in this language, also on Today and the summary. An earlier study,
-[details.html](details.html), has a version of it. On Today, some variants of the trainer's update are not drawn: a shorter
-or longer block, a moved recovery week, an update during a workout, and a whole new program. The same goes for more than 120
-sessions to send, and nothing new to send. They would reuse the sheets drawn here. The notice that the profile now follows
-other exercises is missing too.
+Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it. On
+Today, some variants of the trainer's update are not drawn: a shorter or longer block, a moved recovery week, an update during a
+workout, and a whole new program. The same goes for more than 120 sessions to send, and nothing new to send. They would reuse
+the sheets drawn here. The notice that the profile now follows other exercises is missing too.
 
-Not checked: a real phone and a screen reader. The save failure, the second tab, the unreadable workout and the lock-screen
+Not checked: a real phone and a screen reader. The speed was measured on a computer with no graphics chip, where drawing
+four bodies takes almost a second; a phone should be faster, and that has to be confirmed. The save failure, the second tab, the unreadable workout and the lock-screen
 notification are drawn, not produced by real ones. Several numbers are examples: the lifter's history, the minutes per set and the
 first loads on the catalog's exercises, which the app would compute for each person.
 
-`source/` holds Today and the summary (`today.js`, `today-methods.js`, `today.css`), the card to share (`share-card.js`),
-the scene, the camera, the body on the stage, the ruler, the steps, the changes, the questions, the progressions, the strip,
+`source/` holds Today and the summary (`today.js`, `today-methods.js`, `today.css`), the card to share (`share-card.js`), the
+other sections (`sections*`, `section-*.js`), the gestures, the worst-case data,
+the scene, the camera, the body on the stage, the steps, the changes, the questions, the progressions, the strip,
 the two languages and the two units, the exercise library with its mannequin and its two painters, and the object models.
 The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds its table after the
 catalog changes. The prototype carries its own copy of the code. The renders need Blender's Python module, NumPy, Pillow and

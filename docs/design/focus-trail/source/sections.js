@@ -17,7 +17,7 @@ class Secao {
   get alt() { return this.el.clientHeight || 844; }
   get larg() { return this.el.clientWidth || 390; }
   get livro() { return Livro.le(this.c); }
-  get corre() { const s = this.c.est(); return !!s.comecou && !s.salvo; }
+  get corre() { const s = this.c.est(); return !!s.fora || !!s.comecou && !s.salvo; }
   /* an exercise by its name in the catalog, or by its id in the program */
   ex(id) { const i = Catalogo.linha(id); return i != null ? this.c.daLinha(i) : this.c.ficha(id); }
   /* ---- words ---- */
