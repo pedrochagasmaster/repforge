@@ -660,7 +660,6 @@ Nenhum treino ainda | No program yet
 Comece escolhendo um treino. | Start by choosing a program.
 A partir dele eu planejo cada sessão e cada carga. | From it I plan every session and every load.
 Configurar um treino | Set up a program
-Figura sentada | Seated figure
 Por que essa carga | Why this load
 Trocar por outro | Swap for another
 pulado hoje | skipped today
