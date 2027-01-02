@@ -22,12 +22,14 @@ const Cena = (() => {
 
   /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
   class Barra {
-    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; this.claro = false; this.cl = 0; }
+    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; this.claro = false; this.cl = 0; this.falta = null; this.longe = 0; }
+    /* the rest, told by the plate that is new: it comes down the sleeve while the time runs, and reaches its place when there is none left */
+    curso(p) { return Math.max(0, MANGA - 42 - this.E[p.kg] - this.tem.slice(0, -1).reduce((t, q) => t + this.E[q.kg], 0)); }
     haste() { return this.torre ? 'torre' : this.w ? 'w' : 'reta'; }                                     /* a machine has an arm for the plates, not a bar */
     nome(p, clara) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? clara ? '-clara' : '-laranja' : '-preta'); }
     maos(kg) { return maos(this.lb ? kg * 0.4536 : kg); }
     pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
-    fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += this.E[kg]; return p; }); }
+    fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += this.E[kg]; return p; }); const u = this.tem[this.tem.length - 1]; if (u?.nova && this.falta != null) { this.longe = this.falta * this.curso(u); u.x += this.longe; } }
     quer(L) { this.alvo = L.slice(); }
     passo(dt) {
       this.cl = this.claro ? Math.min(1, this.cl + dt / 0.4) : Math.max(0, this.cl - dt / 0.4);
@@ -37,7 +39,7 @@ const Cena = (() => {
         const kg = A[ok], u = T[ok - 1], x0 = this.entrada + this.R[kg];
         if (!u || u.x + this.E[u.kg] + 60 < x0) { T.push({ kg, nova: this.pinta(kg, A.slice(0, ok + 1).filter((p) => p === kg).length), x: x0, v: 0 }); ok++; }
       }
-      const seat = []; T.forEach((p) => { seat.push(assento); assento += this.E[p.kg]; });
+      const seat = []; T.forEach((p) => { seat.push(assento); assento += this.E[p.kg]; }); { const u = T[T.length - 1], q = T.length === A.length && ok === T.length && u?.nova && this.falta != null ? this.falta * this.curso(u) : 0, perto = Math.abs(u ? u.x - seat[T.length - 1] - this.longe : 0) < 2; this.longe += Math.max(-dt * 420, Math.min(dt * 420, (q - this.longe) * Math.min(1, dt * 8))); if (Math.abs(q - this.longe) < 0.3) this.longe = q; if (T.length) { seat[T.length - 1] += this.longe; if (perto && u.v === 0 && this.longe) u.x = seat[T.length - 1]; } }
       for (let i = T.length - 1; i >= 0; i--) {                                                       /* the outermost first: it opens the way */
         const p = T[i], m = this.maos(p.kg), prox = T[i + 1];
         if (i < ok) continue;
@@ -53,7 +55,7 @@ const Cena = (() => {
       while (T.length > ok && T[T.length - 1].x >= this.entrada + this.R[T[T.length - 1].kg]) T.pop();
       return ev;
     }
-    parada() { let x = 0; return this.cl === (this.claro ? 1 : 0) && this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
+    parada() { let x = 0; return this.cl === (this.claro ? 1 : 0) && this.tem.length === this.alvo.length && this.tem.every((p, i, T) => { const u = i === T.length - 1, b = p.kg === this.alvo[i] && (u && this.longe ? this.longe === this.falta * this.curso(p) && Math.abs(p.x - x - this.longe) < 2 : p.x === x) && p.v === 0; x += this.E[p.kg]; return b; }); }
     desenha(c) {
       const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
         c.save(); c.beginPath(); const [ex, ey] = olha(de, 0, 0), [fx, fy] = olha(1000, 0, 0); let ini;
