@@ -11220,6 +11220,7 @@ function progressWeekPrescriptions(){
 function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,hardRir:+state.settings.hardRir,
   blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,
+  mesocycleStatus:state.programMeta?.mesocycleStatus||null,
   weekPrescriptions:progressWeekPrescriptions(),
   plannedVolumeHistory:isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)
     ?cloneSnapshot(state.programMeta.plannedVolumeHistory):null}}

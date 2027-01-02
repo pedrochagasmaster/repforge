@@ -295,6 +295,17 @@
     return d || null;
   }
 
+  /** Whether a block is closed as of `today`: explicitly completed, archived on or before
+   *  `today`, or past its prescribed calendar duration.
+   * @param {any} meta @param {any} norm @param {string | null} today */
+  function isBlockCompleted(meta, norm, today) {
+    if (meta?.mesocycleStatus === "completed") return true;
+    const archivedEnd = blockArchiveEnd(meta);
+    if (archivedEnd && today && archivedEnd <= today) return true;
+    const days = norm?.started && today ? calendarDayDistance(norm.started, today) : NaN;
+    return Number.isFinite(days) && days >= norm.weeks * 7;
+  }
+
   /** Shared execution boundary for a block's logged evidence.
    *  Modern blocks (`blockId` present) use `blockId` provenance from `started` through
    *  archival/transition end (or `now` while live), so extended blocks include sessions
@@ -344,9 +355,12 @@
         completedSessions: 0, plannedWorkingSets: norm.plannedWorkingSetsPerWeek, completedWorkingSets: 0,
         status: "not-started", outcome: undefined };
     }
-    if (days >= norm.weeks * 7) {
-      return { week: norm.weeks, start: null, end: null, plannedSessions: 0, completedSessions: 0,
-        plannedWorkingSets: 0, completedWorkingSets: 0, status: "complete", outcome: undefined };
+    if (isBlockCompleted(meta, norm, today)) {
+      const archivedEnd = blockArchiveEnd(meta);
+      const elapsedAsOf = archivedEnd && archivedEnd < today ? archivedEnd : today;
+      return { week: elapsedWeekOf(norm.started, elapsedAsOf, norm.weeks) || norm.weeks, start: null, end: null,
+        plannedSessions: 0, completedSessions: 0, plannedWorkingSets: 0, completedWorkingSets: 0,
+        status: "complete", outcome: undefined };
     }
     const elapsedWeek = Math.floor(days / 7) + 1;
     const start = addDays(norm.started, (elapsedWeek - 1) * 7);
@@ -576,17 +590,21 @@
     const facts = normalizeEvidenceRecords(meta?.evidenceRecords, { scope: "current-block" })
       .filter((fact) => fact.scope === "current-block");
     const sufficient = facts.filter((f) => f && f.evidenceState === "sufficient" && OUTCOMES.includes(f.outcome));
+    const archivedEnd = blockArchiveEnd(meta);
+    const elapsedAsOf = archivedEnd && today && archivedEnd < today ? archivedEnd : today;
     const base = {
       start: norm.started,
       totalWeeks: norm.weeks,
-      elapsedWeek: elapsedWeekOf(norm.started, today, norm.weeks),
+      elapsedWeek: elapsedWeekOf(norm.started, elapsedAsOf, norm.weeks),
       observedOutcomes: sufficient.map((f) => ({ exerciseId: String(f.exerciseId ?? ""), outcome: f.outcome })),
       hasSufficientEvidence: sufficient.length > 0,
     };
     if (!norm.started) return { ...base, lifecycle: "no-block", end: null, structuralActions: [], actionOrder: [], nextBlock: null };
-    const end = addDays(norm.started, norm.weeks * 7 - 1);
-    const days = calendarDayDistance(norm.started, today);
-    const isComplete = meta?.mesocycleStatus === "completed" || (Number.isFinite(days) && days >= norm.weeks * 7);
+    const plannedEnd = addDays(norm.started, norm.weeks * 7 - 1);
+    const isComplete = isBlockCompleted(meta, norm, today);
+    const end = isComplete && archivedEnd && archivedEnd < plannedEnd
+      ? (today && today < archivedEnd ? today : archivedEnd)
+      : plannedEnd;
     if (!isComplete) return { ...base, lifecycle: "active-block", end, structuralActions: [], actionOrder: [], nextBlock: null };
     // "repeat" is the neutral continue path: always available at a completed
     // boundary, never performance-derived. progress/review are gated on
@@ -715,24 +733,27 @@
           periodStatus: "not-started", evidenceState: "insufficient", reason: "not-started" };
       }
       const beyondBlock = days >= norm.weeks * 7;
+      const archivedEnd = blockArchiveEnd(meta);
+      const closed = beyondBlock || isBlockCompleted(meta, norm, today);
       const weekIndex = Math.min(Math.max(0, Math.floor(days / 7)), norm.weeks - 1);
       const start = addDays(norm.started, weekIndex * 7);
       const end = addDays(start, 6);
-      const rows = scopedRows(log, start, end, meta);
-      const completedRows = completedHardRows(log, start, end, meta?.hardRir, meta);
+      const weekRowEnd = archivedEnd && archivedEnd < end ? archivedEnd : end;
+      const rows = archivedEnd && archivedEnd < start ? [] : scopedRows(log, start, weekRowEnd, meta);
+      const completedRows = rows.filter((row) => isHardWorkingRow(row, meta?.hardRir));
       const rx = weekPrescription(meta, weekIndex);
       return {
         scope,
         period: { start, end, elapsedNumberedWeeks: 1, plannedSessions: rx?.plannedSessions ?? norm.plannedSessionsPerWeek,
           plannedWorkingSets: rx?.plannedWorkingSets ?? norm.plannedWorkingSetsPerWeek,
-          weekNumber: weekIndex + 1, periodStatus: beyondBlock ? "complete" : "in-progress" },
+          weekNumber: weekIndex + 1, periodStatus: closed ? "complete" : "in-progress" },
         start, end,
         completedSessions: countSessions(rows),
         completedWorkingSets: completedRows.length,
         completedRows,
         plannedSessions: rx?.plannedSessions ?? norm.plannedSessionsPerWeek,
         plannedWorkingSets: rx?.plannedWorkingSets ?? norm.plannedWorkingSetsPerWeek,
-        periodStatus: beyondBlock ? "complete" : "in-progress",
+        periodStatus: closed ? "complete" : "in-progress",
         evidenceState: completedRows.length > 0 ? "sufficient" : "insufficient",
         reason: completedRows.length > 0 ? null : "untested",
       };
@@ -749,22 +770,28 @@
         start: norm.started, end: null, completedSessions: 0, completedWorkingSets: 0, completedRows: [], plannedSessions: 0, plannedWorkingSets: 0,
         periodStatus: "not-started", evidenceState: "insufficient", reason: "not-started" };
     }
-    const complete = days >= norm.weeks * 7;
-    const elapsed = Math.min(Math.floor(days / 7) + 1, norm.weeks);
-    const start = norm.started;
-    const bounds = evidenceBounds("current-block", { ...meta, started: norm.started, mesocycleLengthWeeks: norm.weeks }, today);
+    const scopedMeta = { ...meta, started: norm.started, mesocycleLengthWeeks: norm.weeks };
+    const bounds = evidenceBounds("current-block", scopedMeta, today);
+    const archivedEnd = blockArchiveEnd(scopedMeta);
     const plannedEnd = bounds.plannedEnd || addDays(norm.started, norm.weeks * 7 - 1);
-    const rowEnd = complete ? bounds.end : today;
-    const rows = scopedRows(log, start, rowEnd, meta);
+    const complete = isBlockCompleted(scopedMeta, norm, today);
+    const elapsedAsOf = archivedEnd && archivedEnd < today ? archivedEnd : today;
+    const elapsed = elapsedWeekOf(norm.started, elapsedAsOf, norm.weeks) || 1;
+    const start = norm.started;
+    const rows = blockEvidenceRows(log, scopedMeta, today);
     let latestRowDate = null;
     for (const row of rows) {
       if (!isWorkingRow(row)) continue;
       const d = isoDate(row.date);
       if (d && (!latestRowDate || d > latestRowDate)) latestRowDate = d;
     }
-    const end = complete
-      ? (bounds.extended && latestRowDate && latestRowDate > plannedEnd ? latestRowDate : plannedEnd)
-      : today;
+    const end = !complete
+      ? today
+      : archivedEnd && archivedEnd < plannedEnd
+        ? (today < archivedEnd ? today : archivedEnd)
+        : (bounds.extended && latestRowDate && latestRowDate > plannedEnd
+            ? latestRowDate
+            : (today < plannedEnd ? today : plannedEnd));
     let plannedWorkingSets = 0, plannedSessions = 0;
     const history = validPlannedVolumeHistory(meta?.plannedVolumeHistory) &&
       meta.plannedVolumeHistory.throughWeek <= elapsed ? meta.plannedVolumeHistory : null;
@@ -778,7 +805,7 @@
       plannedWorkingSets += rx?.plannedWorkingSets ?? norm.plannedWorkingSetsPerWeek;
       plannedSessions += rx?.plannedSessions ?? norm.plannedSessionsPerWeek;
     }
-    const completedRows = completedHardRows(log, start, rowEnd, meta?.hardRir, meta);
+    const completedRows = rows.filter((row) => isHardWorkingRow(row, meta?.hardRir));
     const completed = completedRows.length;
     return {
       scope,
