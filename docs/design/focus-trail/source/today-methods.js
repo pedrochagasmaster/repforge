@@ -17,7 +17,7 @@ class HojeMetodos {
   duracao(L) { return Hoje.perto(Math.round(L.reduce((t, e) => t + this.dura(e, e.n), 0) / 60)); }
   /* From Hoje into the workout: the same figure comes closer. Back from it: nothing stops, the clock goes on. */
   entraFoco(m = {}) {
-    const s = this.est(), L = this.lista(), novo = !s.comecou; this.toque(12); this.som(); const e = L[novo ? Math.max(0, this.seguinte(L, { ...s, ex: -1 })) : s.ex]; this._heroi = null; this._espera = Date.now() + 500;
+    const s = this.est(), L = this.lista(), novo = !s.comecou; this.toque(12); this.som(); const e = L[novo ? Math.max(0, this.seguinte(L, { ...s, ex: -1 })) : s.ex]; this._heroi = null; this.tocou(500);
     if (novo && this.temLente(e) && !this.quieto()) this._lente = { ex: e.id, kg: e.kg, fase: 'longe', h: 0, t0: 1e7, entra: 640, sai: null, de: Catalogo.pose(e.linha) };   /* one move: the person of the list grows, finishes the rep, and the camera arrives at the load */
     if (novo) { this._corpo = null; this._vindo = true; }
     this.passa({ hoje: false, olha: null, comecou: s.comecou || Date.now(), folha: null, ...(novo ? { ex: L.indexOf(e) } : {}), ...m });
