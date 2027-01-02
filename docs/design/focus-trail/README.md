@@ -319,28 +319,33 @@ pictures, never a body sliding through the floor.
 
 ![Today, the first workout, a workout in progress, done; an exercise, little time, the week, another day](render/23-today.webp)
 
-Today is the page of the day, as in the app: the date, where the block is, the workout with its loads, and one button. An
-earlier version opened on one exercise, with the figure and the load on a stage. The owner found it a copy of Focus, so Today
-went back to the list, now with the figures, the surfaces and the type of Focus.
+Today is the page of the day, as in the app: where the block is, the workout with its loads, and one button. An earlier
+version opened on one exercise, with the figure and the load on a stage. The owner found it a copy of Focus, so Today went back
+to the list. That list was then redrawn in eight rounds, each one scored by a reviewer who had not seen the others.
+[The page before those rounds](render/26-today-baseline.webp) and [after them](render/27-today-after-the-climb.webp).
 
-- **The block is a map of its workouts.** There is one dot for each, grouped by week. Filled is done, hollow is planned, and
-  today has the orange ring. Recovery weeks have smaller dots. Tap it to see the week.
-- **Each row is one prediction.** It has the person doing the exercise with today's load, the load, the reps of each set and
-  what was done last time. An arrow marks only what changes today. The table of targets and its tally are gone.
-- **The sentence over the list** says the same in words: "Agachamento sobe 2,5 kg hoje."
-- **Tap an exercise** to see its last time, its record and why that load. Swap, skip and note are on the same sheet, so nothing
+- **The body says what today is.** It stands beside the name of the workout, with today's muscles in orange. During the workout
+  the muscles start pale, and each one heats as its sets are done. The week sheet has one body for each day.
+- **The ground says which moment it is.** It is cream before the workout. During it, the ground is an ember that warms with the
+  sets, and when the workout is done it is at full fire. The ember and the fire are the same in both themes.
+- **The first exercise is larger,** because it is the next thing to do. The others are one row each: the person with today's
+  load, the load, the reps of each set and what was done last time. An arrow marks only what changes today.
+- **The sentence under the name** says the same in words: "Agachamento sobe 2,5 kg hoje."
+- **Bars are workouts, dots are sets.** "Semana 4 de 6" has one bar for each workout of the week. Filled is done, hollow is
+  planned, and today is orange. Tap it to see the week and the block.
+- **Tap an exercise** to see its last time, its record and why that load. Swap, note and skip are on the same sheet, so nothing
   depends on touching and holding. A skipped exercise stays in the list, and a tap brings it back.
-- **"Trocar dia", "Menos tempo" and "Mudar a ordem"** are where they apply: beside the day, and under the list.
-- **"Começar" continues the same picture.** The person in the first row grows from the list to the floor of Focus. The body
-  gets darker on the way, because there it is the load. Going back returns it to its row. The first picture is drawn while the
-  page is read, so the tap answers at once.
-- **During a workout,** a card on top has the sets done, the rest still running, the next set and "Voltar ao treino". "+30"
-  works from here. The list marks the exercise of now and fills the dots of each set.
-- **When the workout is done,** the page has its totals, what each exercise does next time, and the next workout.
-- **The bull's ring** is how well Taurifer knows today's exercises. It opens a short list, and the full profile after it.
+- **"Ajustar" has the three changes of the day:** less time, another order, another day.
+- **"Começar" slides the sheet down** until it is the sheet of Focus, and going back slides it up again. The bodies are drawn
+  while the page is read or the rest runs, so both taps answer at once.
+- **During a rest,** the time is the largest thing on the page, with its ruler under it. "+30 s" works from here. Finished
+  exercises get a check.
+- **When the workout is done,** the page has its record or best set, its totals, what each exercise does next time, and the
+  next workout.
+- **The bull opens** how well Taurifer knows today's exercises, then the full profile and the settings.
 
-What is not about today's workout waits in one card over the day: last week, or sessions to send to a trainer. Only one
-appears at a time. It can be dismissed, and it opens its own sheet. A trainer's update opens its sheet straight from the link.
+What is not about today's workout waits in one card at the top of the sheet: last week, or sessions to send to a trainer. Only
+one appears at a time. It can be dismissed, and it opens its own sheet. A trainer's update opens its sheet straight from the link.
 
 ## The summary
 
@@ -372,15 +377,15 @@ esta imagem sai do seu celular."
 | In the app | Here |
 | --- | --- |
 | Prescription table, verdict tally, first time | The list with loads and arrows, and the sentence over it |
-| Block week, progress of the block | The map of dots, then "Semana 4 de 6" |
+| Block week, progress of the block | "Semana 4 de 6" and its bars, then the week sheet |
 | Estimate explanation | "Por que essa carga", on the exercise |
 | Touch and hold, row menu | A tap on the exercise |
-| Choose another day, see the next one | "Trocar dia", or "Próximo treino" and "Fazer outro treino" when done |
-| Live card, resume, rest bar, "+30s" | The card on top during a workout |
+| Choose another day, see the next one | "Ajustar", or "Próximo treino" and "Fazer outro treino" when done |
+| Live card, resume, rest bar, "+30s" | The top of the page during a workout, and "Voltar ao treino" |
 | Recovery week, no program | Their own sentence and, with no program, one button |
-| Last week's card | One card, then "Semana passada" |
+| Last week's card | One card on the sheet, then "Semana passada" |
 | Trainer: update, sessions to send, code and link | A card for the sessions to send, and a sheet for each |
-| Profile ring and first evidence | The ring around the bull, then a short list |
+| Profile ring and first evidence | The bull, then a short list |
 | Record, records by lift, since week 1 | The number of the day, and each exercise's line |
 | Sets, load moved or reps, minutes, week | The three totals, and the bar at the top |
 | Every lift, outcome and next target | "Na próxima vez" |
@@ -470,9 +475,9 @@ add-on, and dumbbells go by 5 from 5 to 75. Each one has its own model, with its
 predictions use the same strength, rounded to what that gym can load.
 
 Every sentence has an English version in [source/phrases.txt](source/phrases.txt), one per line beside the Portuguese. The
-owner has approved the sentences of the Focus screen in both languages. **Those of Today, the summary and sharing wait for
-approval:** they are the last four parts of that file, from "# Hoje" on. Exercise names come from the catalog. A test opens
-every situation in English and fails on any text that is not in the list.
+owner has approved the sentences of Focus, Today, the summary and sharing in both languages. Two English ones came later, to
+fill gaps that the test found: "{a} of {b} workouts this week." and "Since March 5." Exercise names come from the catalog. The
+test opens every situation in English and fails on any text that is not in the list.
 
 ## When Taurifer does not know yet
 

@@ -726,6 +726,7 @@ novo | new
 de {a} para {b} séries | from {a} to {b} sets
 no lugar de cadeira flexora | instead of seated hamstring curl
 {a} treinos para enviar a Rafael | {a} workouts to send to Rafael
+Desde 5 de março. | Since March 5.
 {a} treinos desde 5 de março. | {a} workouts since March 5.
 Enviar para Rafael | Send to Rafael
 Vai | Goes

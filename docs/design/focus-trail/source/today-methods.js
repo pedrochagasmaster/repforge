@@ -7,7 +7,8 @@ class HojeMetodos {
   /* a recovery week: one set less, and two more reps left in each */
   recupera(e) { return { ...e, n: Math.max(1, e.n - 1), folga: (e.folga || 1) + 2, kg: e.ultima && e.passo ? e.ultima.kg : e.kg, recupera: true }; }
   /* what a day trains, the most trained first */
-  musculos(L) { const C = new Map(); L.forEach((e) => Catalogo.receita(e.linha).musculos.forEach((x) => C.set(x, (C.get(x) || 0) + 1))); return [...C.keys()].sort((a, b) => C.get(b) - C.get(a) || (a < b ? -1 : 1)); }
+  // the body of a day leaves the glutes in clay, so the muscles that name the day lead; they light up during their own exercise
+  musculos(L, tudo) { const C = new Map(); L.forEach((e) => Catalogo.receita(e.linha).musculos.forEach((x) => C.set(x, (C.get(x) || 0) + 1))); if (!tudo && C.size > 1) C.delete('gluteo'); return [...C.keys()].sort((a, b) => C.get(b) - C.get(a) || (a < b ? -1 : 1)); }
   /* in a list a short name is enough, unless two of the day would read the same */
   breve(x, L) { const c = this.curto(x); return L.some((y) => y.id !== x.id && this.curto(y) === c) ? x.nome : Hoje.maiu(c); }
   /* a record is a star on the picture; a better day is an arrow */
@@ -26,7 +27,7 @@ class HojeMetodos {
   embreve(t) { this.avisa(t + ' ainda não foi redesenhado.'); }
   /* the body while the workout runs: each muscle is as hot as the share of its sets that is done, and the one at work glows on top */
   corposAgora(L, s) {
-    const T = (x) => (s.feitos[x.id] || []).length, x = L[s.exReal ?? s.ex], j = T(x) >= x.n ? this.seguinte(L, s, x.id) : -1, todos = this.musculos(L), agora = this.musculos([j >= 0 ? L[j] : x]), calor = {};
+    const T = (x) => (s.feitos[x.id] || []).length, x = L[s.exReal ?? s.ex], j = T(x) >= x.n ? this.seguinte(L, s, x.id) : -1, todos = this.musculos(L, true), agora = this.musculos([j >= 0 ? L[j] : x], true), calor = {};
     todos.forEach((q) => { const E = L.filter((e) => Catalogo.receita(e.linha).musculos.includes(q)); if (q !== 'gluteo' || agora.includes(q)) calor[q] = E.reduce((t, e) => t + Math.min(e.n, T(e)), 0) / E.reduce((t, e) => t + e.n, 0); });
     const q = { corpo: todos, pose: this.costas(agora) ? 'vira' : 'pernas', palco: 'noite', W: 300, H: 370 }; return [{ cid: this._id + 'corpo', ...q, calor }, { cid: this._id + 'brilho', ...q, calor: { ...calor, ...Object.fromEntries(agora.map((y) => [y, 1])) } }];
   }
