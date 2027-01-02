@@ -5522,7 +5522,7 @@ class Component extends DCLogic {
     cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); this.mexe(Math.max(1, Math.min(600, s.resto + p))); });
   }
   casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', corta: 'hidden', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === '+' ? '.62em' : c === ':' ? '.32em' : '.27em', y: '0em', corta: 'visible', itens: [c] }); }
-  toque(ms) { try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
+  toque(ms) { this._toquei = null; try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
   avisa(t) { clearTimeout(this._a); this.sai(); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2600); }
   /* a sheet leaves the way it came */
   sai() {
@@ -5535,8 +5535,7 @@ class Component extends DCLogic {
   tocou(ms) { const v = globalThis.event; this._toquei = { ate: (v?.timeStamp || performance.now()) + ms, x: v?.clientX ?? 0, y: v?.clientY ?? 0 }; }
   repetiu() { const q = this._toquei, v = globalThis.event; return !!q && (v?.timeStamp || performance.now()) < q.ate && Math.hypot((v?.clientX ?? q.x) - q.x, (v?.clientY ?? q.y) - q.y) < 70; }
   registrar() {
-    this.tocou(350);
-    this._quando = Date.now(); this.toque(18); this.som();
+    this._quando = Date.now(); this.toque(18); this.som(); this.tocou(350);
     const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg), g = f.length === e.n - 1 ? s.prova[e.id] : null, fd = this.fechaDescanso(s, e);
     this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: g || p.reps, sobra: g ? 0 : null, ...(g ? { palpite: g } : {}) }]) }, kg: null, conf: f.length, modo: 'conferir', acabou: null, passou: 0, pausa: false, ...fd, resto: s.semDesc ? null : fd.padrao?.[e.id] ?? this.folga(e), total: fd.padrao?.[e.id] ?? this.folga(e) });
   }
@@ -5558,7 +5557,7 @@ class Component extends DCLogic {
   }
   muda(p) { const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id].slice(); f[s.conf] = { ...f[s.conf], ...p }; return { ...s.feitos, [e.id]: f }; }
   responde(v) {
-    this.toque(10); this._toquei = null;
+    this.toque(10);
     const s = this.est(), e = this.lista()[s.ex], fim = s.feitos[e.id].length >= e.n;
     this.passa({ feitos: this.muda({ sobra: v }), modo: fim ? 'fecho' : s.resto ? 'descanso' : 'antes', kg: null }, typeof v === 'number' ? v : null);
   }
