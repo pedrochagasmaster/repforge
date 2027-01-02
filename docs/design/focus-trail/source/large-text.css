@@ -9,7 +9,7 @@
 /* the set just done has no room for its words, but it can still be corrected */
 .foco .serie.so>span{font-size:0}.foco .serie.so.edita>span::after{margin-left:0;width:18px;height:18px;vertical-align:0}
 .foco.letra .sobN{padding:0 16px;text-wrap:balance;line-height:1.28}
-.foco.letra .redondo.tempo{font-size:calc(16px + 9px*var(--g))!important}
+.foco.letra .redondo.seg30{font-size:calc(16px + 9px*var(--g))!important}
 .foco.letra .monte{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}.foco.letra .monte .mais{position:absolute}
 .foco.letra .nova{width:auto;min-width:calc(34px + 16px*var(--g));height:calc(34px + 16px*var(--g));margin:0;padding:0 2px;box-sizing:border-box}
 .foco.letra .acao{height:auto;min-height:60px}.foco.letra .principal{height:auto;min-height:60px;padding:8px 18px;line-height:1.2;text-wrap:balance}
