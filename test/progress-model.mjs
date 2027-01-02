@@ -364,4 +364,422 @@ assert.equal(futureWeek.status, "not-started", "future program start reports wee
 assert.equal(futureThisWeek.periodStatus, "not-started", "future program start reports this-week volume not-started");
 assert.equal(futureBlock.periodStatus, "not-started", "future program start reports block-to-date volume not-started");
 
+// Issue #1106: Next-block evidence thresholds, action ordering, and recovery priority.
+{
+  assert.equal(model.NEXT_BLOCK_THRESHOLDS.minSessions, 2);
+  assert.equal(model.NEXT_BLOCK_THRESHOLDS.minComparableLifts, 2);
+
+  const nbProgram = [
+    { id: "bench", day: "Day 1", sets: 3, primary: "Chest" },
+    { id: "squat", day: "Day 2", sets: 3, primary: "Quads" },
+    { id: "row", day: "Day 3", sets: 3, primary: "Back" },
+  ];
+  const nbMeta = { started: "2026-08-03", mesocycleLengthWeeks: 4, mesocycleStatus: "completed", blockId: "blk-1" };
+  const nbNow = "2026-08-31T12:00:00";
+
+  // Active block remains strictly read-only.
+  const activeReview = model.buildReviewCheckpoint(nbProgram, { ...nbMeta, mesocycleStatus: "active" }, [], "2026-08-17T12:00:00");
+  assert.equal(activeReview.lifecycle, "active-block");
+  assert.deepEqual(activeReview.structuralActions, []);
+  assert.deepEqual(activeReview.actionOrder, []);
+  assert.equal(activeReview.nextBlock, null);
+
+  // Sparse data (no sessions): ineligible, explains limitation, repeat first, recovery last, new-program offered.
+  const noSessions = model.buildReviewCheckpoint(nbProgram, { ...nbMeta, evidenceRecords: [] }, [], nbNow);
+  assert.equal(noSessions.nextBlock.eligible, false);
+  assert.equal(noSessions.nextBlock.limitationReason, "no-sessions");
+  assert.equal(noSessions.nextBlock.recoveryPriority, false);
+  assert.equal(noSessions.actionOrder[0], "repeat", "sparse data puts literal repeat first, not recovery");
+  assert.ok(noSessions.actionOrder.includes("new-program"), "Review offers creating a new program");
+  assert.equal(noSessions.actionOrder.at(-1), "recovery-week", "recovery is still available without false priority");
+  assert.ok(!noSessions.actionOrder.includes("generate-next-block"));
+
+  // Missing effort records: ineligible with missing-effort limitation.
+  const missingEffort = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "insufficient", evidenceCount: 2, reason: "missing-effort" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 2, reason: "missing-effort" },
+    ],
+  }, [], nbNow);
+  assert.equal(missingEffort.nextBlock.eligible, false);
+  assert.equal(missingEffort.nextBlock.limitationReason, "missing-effort");
+
+  // Incomparable history: ineligible with incomparable-data limitation.
+  const incomparable = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "insufficient", evidenceCount: 2, reason: "changed-load" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 2, reason: "incompatible-exposure" },
+    ],
+  }, [], nbNow);
+  assert.equal(incomparable.nextBlock.eligible, false);
+  assert.equal(incomparable.nextBlock.limitationReason, "incomparable-data");
+
+  // Only 1 comparable lift in a 3-lift program: below threshold -> sparse-data.
+  const oneLift = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 3, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 1, reason: "single-observation" },
+    ],
+  }, [], nbNow);
+  assert.equal(oneLift.nextBlock.eligible, false);
+  assert.equal(oneLift.nextBlock.limitationReason, "sparse-data");
+
+  // Single-exercise program meets threshold with 1 comparable lift (>= 2 sessions).
+  const singleProgram = model.buildReviewCheckpoint([{ id: "bench", day: "Day 1", sets: 3, primary: "Chest" }], {
+    ...nbMeta,
+    evidenceRecords: [{ exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 2, outcome: "improved" }],
+  }, [], nbNow);
+  assert.equal(singleProgram.nextBlock.eligible, true);
+  assert.equal(singleProgram.actionOrder[0], "generate-next-block");
+
+  // Mixed results meeting threshold: generate-next-block is primary, recovery NOT prioritized from one decline.
+  const mixed = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "row", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryQualifyingPatterns: ["knee-dominant"],
+    stalledCount: 0,
+    recurringFatigue: false,
+  }, [], nbNow);
+  assert.equal(mixed.nextBlock.eligible, true);
+  assert.equal(mixed.nextBlock.recoveryPriority, false, "single primary pattern decline never prioritizes recovery");
+  assert.equal(mixed.actionOrder[0], "generate-next-block");
+  assert.equal(mixed.actionOrder.at(-1), "recovery-week");
+  assert.ok(mixed.actionOrder.includes("new-program"));
+  assert.ok(mixed.actionOrder.includes("repeat"));
+
+  // Clear multi-pattern decline/fatigue gives recovery priority while keeping generate-next-block available.
+  const fatigued = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "row", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryNegativePatterns: ["knee-dominant", "horizontal press"],
+    recoveryQualifyingPatterns: ["knee-dominant", "horizontal press"],
+    stalledCount: 1,
+    recurringFatigue: true,
+  }, [], nbNow);
+  assert.equal(fatigued.nextBlock.eligible, true);
+  assert.equal(fatigued.nextBlock.recoveryPriority, true);
+  assert.equal(fatigued.nextBlock.recoveryReason, "multi-pattern-decline");
+  assert.equal(fatigued.actionOrder[0], "recovery-week");
+  assert.equal(fatigued.actionOrder[1], "generate-next-block");
+
+  // Regression cases for tightened recovery prioritization (Requirement 3):
+  // 1. Two declines concentrated in ONE pattern + a stable (maintained) exercise in another pattern -> NO recovery priority.
+  const onePatternTwoDeclines = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "incline", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryNegativePatterns: ["horizontal press"],
+    recoveryQualifyingPatterns: ["horizontal press", "knee-dominant"],
+    stalledCount: 0,
+    recurringFatigue: false,
+  }, [], nbNow);
+  assert.equal(onePatternTwoDeclines.nextBlock.recoveryPriority, false,
+    "two declines in one pattern plus a stable exercise in another must not prioritize recovery");
+  assert.equal(onePatternTwoDeclines.actionOrder[0], "generate-next-block");
+  assert.ok(onePatternTwoDeclines.actionOrder.includes("recovery-week"), "recovery remains manually accessible");
+
+  // 2. Single decline alongside several maintained exercises -> NO recovery priority.
+  const singleDeclineMaintained = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+      { exerciseId: "rdl", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryNegativePatterns: ["horizontal press"],
+    recoveryQualifyingPatterns: ["horizontal press", "knee-dominant", "hip/hinge"],
+    stalledCount: 0,
+    recurringFatigue: false,
+  }, [], nbNow);
+  assert.equal(singleDeclineMaintained.nextBlock.recoveryPriority, false,
+    "single decline with maintained patterns must not prioritize recovery");
+  assert.ok(singleDeclineMaintained.actionOrder.includes("recovery-week"));
+
+  // 3. Genuine multi-pattern deterioration (without recurring fatigue) -> recovery priority via multi-pattern-decline.
+  const multiPatternDecline = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "declined" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    // Squat stalled with sufficient evidence -> independently supported negative evidence in knee-dominant.
+    recoveryNegativePatterns: ["horizontal press", "knee-dominant"],
+    recoveryQualifyingPatterns: ["horizontal press", "knee-dominant"],
+    stalledCount: 1,
+    recurringFatigue: false,
+  }, [], nbNow);
+  assert.equal(multiPatternDecline.nextBlock.recoveryPriority, true);
+  assert.equal(multiPatternDecline.nextBlock.recoveryReason, "multi-pattern-decline");
+  assert.equal(multiPatternDecline.actionOrder[0], "recovery-week");
+
+  // 4. Missed sessions without performance deterioration -> NO recovery priority.
+  const missedNoDecline = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 2, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 2, outcome: "maintained" },
+    ],
+    recoveryNegativePatterns: [],
+    recoveryQualifyingPatterns: ["knee-dominant"],
+    stalledCount: 0,
+    recurringFatigue: false,
+  }, [
+    { session: "m1", date: "2026-08-03", blockId: "blk-1", exerciseId: "bench", load: 80, reps: 8, rir: 2, work: true },
+    { session: "m2", date: "2026-08-17", blockId: "blk-1", exerciseId: "bench", load: 82.5, reps: 8, rir: 2, work: true },
+  ], nbNow);
+  assert.equal(missedNoDecline.nextBlock.recoveryPriority, false,
+    "missed sessions without deterioration must not prioritize recovery");
+  assert.equal(missedNoDecline.actionOrder[0], "generate-next-block");
+  assert.ok(missedNoDecline.actionOrder.includes("recovery-week"));
+
+  // 5. Recurring fatigue with adequate supporting evidence -> recovery priority via recurring-fatigue.
+  const recurringFatigueSupported = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 4, outcome: "maintained" },
+    ],
+    recoveryNegativePatterns: [],
+    recoveryQualifyingPatterns: ["horizontal press", "knee-dominant"],
+    stalledCount: 0,
+    recurringFatigue: true,
+  }, [], nbNow);
+  assert.equal(recurringFatigueSupported.nextBlock.recoveryPriority, true);
+  assert.equal(recurringFatigueSupported.nextBlock.recoveryReason, "recurring-fatigue");
+  assert.equal(recurringFatigueSupported.actionOrder[0], "recovery-week");
+
+  // 6. Sparse or incomparable evidence (even if recurringFatigue flag is set) -> NO recovery priority, recovery still accessible.
+  const sparseFatigue = model.buildReviewCheckpoint(nbProgram, {
+    ...nbMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "insufficient", evidenceCount: 0, reason: "untested" },
+      { exerciseId: "squat", evidenceState: "insufficient", evidenceCount: 0, reason: "untested" },
+    ],
+    recoveryNegativePatterns: [],
+    recoveryQualifyingPatterns: [],
+    recurringFatigue: true,
+  }, [], nbNow);
+  assert.equal(sparseFatigue.nextBlock.eligible, false);
+  assert.equal(sparseFatigue.nextBlock.limitationReason, "no-sessions",
+    "untested program records with zero sessions still report no-sessions");
+  assert.equal(sparseFatigue.nextBlock.recoveryPriority, false,
+    "sparse evidence never prioritizes recovery");
+  assert.ok(sparseFatigue.actionOrder.includes("recovery-week"));
+}
+
+// Extended-block regression fixture (Requirement 2): 7 prescribed weeks, 21 planned sessions,
+// 227 planned working sets, 22 completed sessions over 10 calendar weeks (5 after planned end).
+{
+  const extPath = path.join(root, "test/fixtures/extended-block-v1.json");
+  const ext = JSON.parse(fs.readFileSync(extPath, "utf8"));
+  const extNow = `${ext.anchorDate}T12:00:00`;
+
+  const bounds = model.evidenceBounds("current-block", ext.meta, extNow);
+  assert.equal(bounds.start, ext.meta.started);
+  assert.equal(bounds.plannedEnd, ext.expected.plannedEnd);
+  assert.equal(bounds.extended, true);
+
+  const blockRows = model.blockEvidenceRows(ext.log, ext.meta, extNow);
+  assert.ok(blockRows.every((r) => r.blockId === ext.meta.blockId), "never includes foreign or legacy rows");
+  assert.ok(blockRows.every((r) => r.date >= ext.meta.started), "never includes pre-start rows");
+  assert.equal(new Set(blockRows.map((r) => r.session)).size, ext.expected.completedSessions,
+    "all 22 sessions (17 in-calendar + 5 post-calendar) belong to the reviewed block");
+
+  const vol = model.buildVolumeEvidence("block-to-date", ext.program, ext.meta, ext.log, extNow);
+  assert.equal(vol.period.plannedSessions, ext.expected.plannedSessions, "prescribed 21 planned sessions are preserved");
+  assert.equal(vol.period.plannedWorkingSets, ext.expected.plannedWorkingSets, "prescribed 227 planned working sets are never inflated");
+  assert.equal(vol.completedSessions, ext.expected.completedSessions, "all 22 completed sessions count toward block-to-date volume");
+  assert.equal(vol.period.plannedEnd, ext.expected.plannedEnd);
+  assert.equal(vol.period.end, ext.expected.actualExecutionEnd, "period end reflects actual extended execution date");
+
+  const benchSeries = model.buildStrengthEvidence("current-block", "bench", ext.log, { ...ext.meta, asOf: ext.anchorDate });
+  assert.equal(benchSeries.evidenceCount, ext.expected.benchPoints, "strength series includes post-calendar bench sessions");
+  assert.equal(benchSeries.latest.value, ext.expected.benchLatestLoad, "latest bench load comes from session 22 after planned end");
+
+  const prs = model.buildPREvidence("current-block", ext.log, { ...ext.meta, asOf: ext.anchorDate })
+    .filter((p) => p.exerciseId === "bench");
+  assert.equal(prs.at(-1).value, ext.expected.benchLatestLoad, "current-block PRs include session 22");
+
+  const checkpoint = model.buildReviewCheckpoint(ext.program, {
+    ...ext.meta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 8, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 7, outcome: "improved" },
+      { exerciseId: "ohp", evidenceState: "sufficient", evidenceCount: 7, outcome: "improved" },
+    ],
+  }, ext.log, extNow);
+  assert.equal(checkpoint.lifecycle, "block-complete");
+  assert.equal(checkpoint.nextBlock.eligible, true);
+  assert.equal(checkpoint.nextBlock.completedSessions, 22);
+  assert.equal(checkpoint.nextBlock.plannedSessions, 21);
+  assert.equal(checkpoint.nextBlock.adherenceRatio, 1, "adherence remains capped at 100%");
+
+  // Archival boundary stops attribution cleanly even for rows carrying the same blockId after completedAt.
+  const archivedMeta = { ...ext.meta, completedAt: "2026-08-01T12:00:00.000Z" };
+  const archivedRows = model.blockEvidenceRows(ext.log, archivedMeta, extNow);
+  assert.equal(new Set(archivedRows.map((r) => r.session)).size, 20, "archival boundary excludes sessions after completedAt");
+  const archivedVol = model.buildVolumeEvidence("block-to-date", ext.program, archivedMeta, ext.log, extNow);
+  assert.equal(archivedVol.completedSessions, 20, "extended block volume matches blockEvidenceRows at archival boundary");
+  assert.equal(archivedVol.periodStatus, "complete");
+  assert.equal(archivedVol.period.plannedSessions, ext.expected.plannedSessions);
+  assert.equal(archivedVol.period.plannedWorkingSets, ext.expected.plannedWorkingSets);
+
+  // Legacy backup without blockId preserves the original 7-week calendar boundary (17 sessions, no post-calendar leakage).
+  const legacyMeta = { ...ext.meta };
+  delete legacyMeta.blockId;
+  const legacyLog = ext.log.filter((r) => r.blockId === ext.meta.blockId).map(({ blockId, ...rest }) => rest);
+  const legacyVol = model.buildVolumeEvidence("block-to-date", ext.program, legacyMeta, legacyLog, extNow);
+  assert.equal(legacyVol.completedSessions, ext.expected.inCalendarSessions,
+    "legacy backup without blockId preserves the original 7-week calendar boundary");
+  assert.equal(legacyVol.period.plannedSessions, ext.expected.plannedSessions);
+  assert.equal(legacyVol.period.plannedWorkingSets, ext.expected.plannedWorkingSets);
+}
+
+// Completion boundary consistency across early completion, normal completion, and extended completion.
+{
+  const prog = [
+    { id: "bench", day: "Day 1", sets: 4, primary: "Chest" },
+    { id: "squat", day: "Day 2", sets: 4, primary: "Quads" },
+    { id: "row", day: "Day 3", sets: 3, primary: "Back" },
+  ];
+  const mkSession = (session, date, blockId, load = 80) => [
+    { session, date, exerciseId: "bench", day: "Day 1", load, reps: 8, rir: 1, rirMeasured: true, work: true, ...(blockId ? { blockId } : {}) },
+    { session, date, exerciseId: "squat", day: "Day 2", load: load + 20, reps: 8, rir: 1, rirMeasured: true, work: true, ...(blockId ? { blockId } : {}) },
+  ];
+
+  // 1. Early completion before prescribed end: exact owner reproduction.
+  //    Starts 2026-10-25, 7 prescribed weeks (plannedEnd 2026-12-12), completedAt 2026-11-15,
+  //    mesocycleStatus completed, evaluated 2026-11-21, with 7 sessions <= completedAt and 3 after.
+  const earlyBlockId = "blk-early-2026";
+  const earlyMeta = {
+    started: "2026-10-25",
+    mesocycleLengthWeeks: 7,
+    blockId: earlyBlockId,
+    completedAt: "2026-11-15T18:00:00.000Z",
+    mesocycleStatus: "completed",
+  };
+  const earlyDates = [
+    "2026-10-26", "2026-10-28", "2026-10-30",
+    "2026-11-02", "2026-11-05", "2026-11-09", "2026-11-15",
+  ];
+  const postCutoffDates = ["2026-11-16", "2026-11-18", "2026-11-20"];
+  const earlyLog = [
+    ...earlyDates.flatMap((d, i) => mkSession(`early-${i + 1}`, d, earlyBlockId, 70 + i * 2.5)),
+    ...postCutoffDates.flatMap((d, i) => mkSession(`post-${i + 1}`, d, earlyBlockId, 100 + i * 5)),
+  ];
+  const evalEarly = "2026-11-21T12:00:00";
+
+  const earlyRows = model.blockEvidenceRows(earlyLog, earlyMeta, evalEarly);
+  assert.equal(new Set(earlyRows.map((r) => r.session)).size, 7,
+    "early completion: blockEvidenceRows returns 7 sessions on/before completedAt");
+
+  const earlyVol = model.buildVolumeEvidence("block-to-date", prog, earlyMeta, earlyLog, evalEarly);
+  assert.equal(earlyVol.completedSessions, 7,
+    "early completion: buildVolumeEvidence(block-to-date) matches blockEvidenceRows (7 sessions, excludes post-completedAt rows)");
+  assert.equal(earlyVol.completedWorkingSets, 14,
+    "early completion: hard working sets exclude post-completedAt rows");
+  assert.equal(earlyVol.periodStatus, "complete",
+    "early completion: periodStatus is complete");
+  assert.equal(earlyVol.period.periodStatus, "complete",
+    "early completion: period.periodStatus is complete");
+  assert.equal(earlyVol.period.end, "2026-11-15",
+    "early completion: period.end respects archival cutoff");
+  assert.equal(earlyVol.period.plannedEnd, "2026-12-12",
+    "early completion: period.plannedEnd preserves original prescribed end");
+
+  // Evaluating later (after original plannedEnd) stays frozen at completedAt with zero drift.
+  const earlyVolLater = model.buildVolumeEvidence("block-to-date", prog, earlyMeta, earlyLog, "2026-12-30T12:00:00");
+  assert.equal(earlyVolLater.completedSessions, 7);
+  assert.equal(earlyVolLater.periodStatus, "complete");
+  assert.equal(earlyVolLater.period.end, "2026-11-15");
+  assert.equal(earlyVolLater.period.elapsedNumberedWeeks, earlyVol.period.elapsedNumberedWeeks,
+    "early completion: elapsed weeks stay frozen at completedAt when evaluated later");
+  assert.equal(earlyVolLater.plannedSessions, earlyVol.plannedSessions);
+  assert.equal(earlyVolLater.plannedWorkingSets, earlyVol.plannedWorkingSets);
+
+  // Sibling readers (this-week, strength, PRs, review checkpoint, week status) all honor the early archival cutoff.
+  // Week 4 starts on 2026-11-15 (day 21), so only the 2026-11-15 session counts; the 3 post-completedAt sessions are excluded.
+  const earlyThisWeek = model.buildVolumeEvidence("this-week", prog, earlyMeta, earlyLog, evalEarly);
+  assert.equal(earlyThisWeek.periodStatus, "complete", "early completion: this-week volume reports complete");
+  assert.equal(earlyThisWeek.completedSessions, 1,
+    "early completion: this-week keeps the 2026-11-15 session and excludes the 3 post-completedAt sessions");
+
+  const earlyStrength = model.buildStrengthEvidence("current-block", "bench", earlyLog, earlyMeta);
+  assert.equal(earlyStrength.evidenceCount, 7, "early completion: strength series excludes post-completedAt sessions");
+  assert.equal(earlyStrength.latest.value, 85, "early completion: strength latest load comes from 2026-11-15, not post-cutoff");
+
+  const earlyPRs = model.buildPREvidence("current-block", earlyLog, earlyMeta).filter((p) => p.exerciseId === "bench");
+  assert.equal(earlyPRs.at(-1).value, 85, "early completion: PRs exclude post-completedAt sessions");
+
+  const earlyReview = model.buildReviewCheckpoint(prog, {
+    ...earlyMeta,
+    evidenceRecords: [
+      { exerciseId: "bench", evidenceState: "sufficient", evidenceCount: 7, outcome: "improved" },
+      { exerciseId: "squat", evidenceState: "sufficient", evidenceCount: 7, outcome: "improved" },
+    ],
+  }, earlyLog, evalEarly);
+  assert.equal(earlyReview.lifecycle, "block-complete");
+  assert.equal(earlyReview.end, "2026-11-15", "early completion: review checkpoint end respects completedAt");
+  assert.equal(earlyReview.nextBlock.completedSessions, 7, "early completion: next-block evaluation sees 7 sessions");
+
+  const earlyWeekStatus = model.buildWeekStatus(prog, earlyMeta, earlyLog, evalEarly);
+  assert.equal(earlyWeekStatus.status, "complete", "early completion: week status reports complete");
+
+  // Early archival via completedAt alone (without explicit mesocycleStatus) and legacy backup without blockId.
+  const archivedOnlyVol = model.buildVolumeEvidence("block-to-date", prog,
+    { started: "2026-10-25", mesocycleLengthWeeks: 7, blockId: earlyBlockId, completedAt: "2026-11-15" }, earlyLog, evalEarly);
+  assert.equal(archivedOnlyVol.completedSessions, 7);
+  assert.equal(archivedOnlyVol.periodStatus, "complete");
+
+  const legacyEarlyLog = earlyLog.map(({ blockId, ...rest }) => rest);
+  const legacyEarlyVol = model.buildVolumeEvidence("block-to-date", prog,
+    { started: "2026-10-25", mesocycleLengthWeeks: 7, completedAt: "2026-11-15", mesocycleStatus: "completed" }, legacyEarlyLog, evalEarly);
+  assert.equal(legacyEarlyVol.completedSessions, 7, "early completion: legacy backup without blockId also respects completedAt");
+  assert.equal(legacyEarlyVol.periodStatus, "complete");
+  assert.equal(legacyEarlyVol.period.end, "2026-11-15");
+
+  // 2. Normal completion at the prescribed 7-week end (2026-10-25 -> 2026-12-12).
+  const normalBlockId = "blk-normal-2026";
+  const normalMeta = {
+    started: "2026-10-25",
+    mesocycleLengthWeeks: 7,
+    blockId: normalBlockId,
+    completedAt: "2026-12-12T20:00:00.000Z",
+    mesocycleStatus: "completed",
+  };
+  const normalLog = [];
+  for (let w = 0; w < 7; w++) {
+    for (let d = 0; d < 3; d++) {
+      const date = new Date(Date.UTC(2026, 9, 25 + w * 7 + d * 2)).toISOString().slice(0, 10);
+      normalLog.push(...mkSession(`norm-${w}-${d}`, date, normalBlockId, 70 + w * 2.5));
+    }
+  }
+  normalLog.push(...mkSession("norm-after", "2026-12-14", normalBlockId, 110));
+  const evalNormal = "2026-12-18T12:00:00";
+
+  const normalRows = model.blockEvidenceRows(normalLog, normalMeta, evalNormal);
+  const normalVol = model.buildVolumeEvidence("block-to-date", prog, normalMeta, normalLog, evalNormal);
+  assert.equal(new Set(normalRows.map((r) => r.session)).size, 21, "normal completion: blockEvidenceRows counts all 21 in-block sessions");
+  assert.equal(normalVol.completedSessions, 21, "normal completion: buildVolumeEvidence matches blockEvidenceRows (21 sessions)");
+  assert.equal(normalVol.periodStatus, "complete");
+  assert.equal(normalVol.period.end, "2026-12-12");
+  assert.equal(normalVol.period.plannedEnd, "2026-12-12");
+  assert.equal(normalVol.plannedSessions, 21);
+  assert.equal(normalVol.plannedWorkingSets, 77);
+}
+
 console.log("PASS: progress evidence model matrix");

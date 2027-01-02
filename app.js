@@ -3470,8 +3470,9 @@ function volumeMapFromRows(rows,program){const m=new Map();
 function buildBlockReview(programMeta,program,log,hardRir=programMeta?.hardRir??state?.settings?.hardRir){
   const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
   const started=programMeta?.started||null,ended=today(),blockId=String(programMeta?.blockId??"").trim();
+  const bounds=started?RepForgeProgressModel.evidenceBounds("current-block",programMeta,ended):{start:null,end:ended};
   const inBlock=row=>(!blockId||String(row?.blockId??"").trim()===blockId)
-    &&(!started||row.date&&(String(row.date)>=started&&String(row.date)<=ended));
+    &&(!bounds.start||row.date&&(String(row.date)>=bounds.start&&(!bounds.end||String(row.date)<=bounds.end)));
   const plannedSessions=total&&days.length?total*days.length:0;
   const blockRows=(log||[]).filter(inBlock);
   const completedSessions=new Set(blockRows.filter(isWork).map(r=>r.session)).size;
@@ -3772,14 +3773,156 @@ async function evaluateWeeklyAdaptations(){
   }catch{}finally{weeklyEvaluationPending=false}
 }
 
+/** @type {Record<string, string>} */
+const REVIEW_PRIMARY_PATTERN_MAP=Object.freeze({
+  squat:"knee-dominant","knee-dominant":"knee-dominant","knee dominant":"knee-dominant",
+  press:"horizontal press","horizontal push":"horizontal press","horizontal press":"horizontal press",
+  incline_press:"horizontal press","incline press":"horizontal press",
+  hinge:"hip/hinge","hip hinge":"hip/hinge","hip/hinge":"hip/hinge",
+});
+/** @param {any} exercise @param {any} slot */
+function reviewPrimaryPatternFor(exercise,slot){
+  const index=rawExerciseCatalog?.uuidIndex||{};
+  const exId=slot?.exerciseId||exercise?.libraryId;
+  const rawEntry=exId?rawExerciseCatalog?.exercises?.find((/** @type {any} */ e)=>e.id===exId):null;
+  const ids=[...(slot?.movementPatternIds||[]),...(rawEntry?.movementPattern||[]),...(libraryEntry(exId)?.movementPattern||[])];
+  for(const id of ids){
+    const name=String(index[id]?.name||"").trim().toLowerCase();
+    if(REVIEW_PRIMARY_PATTERN_MAP[name])return REVIEW_PRIMARY_PATTERN_MAP[name];
+  }
+  const token=String(exercise?.pattern||"").trim().toLowerCase();
+  return REVIEW_PRIMARY_PATTERN_MAP[token]||null;
+}
+/** @param {any} [meta] */
+function reviewBlockLogRows(meta=state.programMeta||{}){
+  const Model=RepForgeProgressModel;
+  const scopedMeta={...meta,blockId:meta.blockId??snapshotBlockId(state)};
+  return Model.blockEvidenceRows(readLogRows(),scopedMeta);
+}
+/** Anchor weekly fatigue inspection on the end of the block's actual execution window
+ *  so extended blocks and delayed Review visits still attribute late-block fatigue accurately.
+ * @param {any[]} blockRows */
+function reviewFatigueAnchorDate(blockRows){
+  let latest=null;
+  for(const row of blockRows||[]){
+    if(!isWork(row))continue;
+    const d=String(row?.date||"").slice(0,10);
+    if(d&&(!latest||d>latest))latest=d;
+  }
+  return latest?shiftDate(weekStart(latest),7):today();
+}
+/** @param {any[]} records */
+function reviewRecoverySignals(records){
+  const meta=state.programMeta||{},definition=meta.programDefinition;
+  const blockRows=reviewBlockLogRows(meta);
+  const negativePatterns=new Set();
+  const qualifyingPatterns=new Set();
+  const sufficient=records.filter((/** @type {any} */ r)=>r.evidenceState==="sufficient");
+  let stalledCount=0;
+  const currentProg=/** @type {any} */ (prog);
+  const stalledKeys=new Set();
+  for(const ex of currentProg.exercises){
+    if(isStalled(sessionsForLog(ex,blockRows))){
+      stalledCount++;
+      stalledKeys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
+    }
+  }
+  for(const rec of sufficient){
+    if(rec.outcome!=="maintained"&&rec.outcome!=="declined")continue;
+    const ex=currentExerciseForLiftKey(rec.exerciseId);
+    const slot=ex?canonicalPrescriptionSlot(ex,definition)?.slot:null;
+    const pattern=reviewPrimaryPatternFor(ex,slot);
+    if(!pattern)continue;
+    qualifyingPatterns.add(pattern);
+    // Only independently supported negative evidence (decline, or a sufficient maintained lift
+    // that also stalled across 3+ sessions) enters recoveryNegativePatterns.
+    if(rec.outcome==="declined"||stalledKeys.has(rec.exerciseId)){
+      negativePatterns.add(pattern);
+    }
+  }
+  const recentPatterns=weeklyPatterns(reviewFatigueAnchorDate(blockRows),state);
+  const recurringFatigue=recentPatterns.some((/** @type {any} */ p)=>p.pattern==="recurring_fatigue");
+  return{
+    recoveryNegativePatterns:[...negativePatterns],
+    recoveryQualifyingPatterns:[...qualifyingPatterns],
+    stalledCount,
+    recurringFatigue,
+  };
+}
+/** @param {number[]} values */
+function reviewMedianNumber(values){
+  const nums=values.filter((/** @type {number} */ v)=>Number.isFinite(v)).sort((/** @type {number} */ a,/** @type {number} */ b)=>a-b);
+  if(!nums.length)return null;
+  const mid=Math.floor(nums.length/2);
+  return nums.length%2?nums[mid]:(nums[mid-1]+nums[mid])/2;
+}
+/** @param {any} checkpoint */
+function buildNextBlockEvidence(checkpoint){
+  const Model=RepForgeProgressModel,meta=state.programMeta||{};
+  const definition=meta.programDefinition;
+  const currentProg=/** @type {any} */ (prog);
+  const records=reviewObservedOutcomes();
+  const byKey=new Map(records.map((/** @type {any} */ r)=>[r.exerciseId,r]));
+  const blockRows=reviewBlockLogRows(meta);
+  const volume=Model.buildVolumeEvidence("block-to-date",currentProg.toJSON(),progressEvidenceMeta(),readLogRows(),today());
+  const fatigueDays=new Set(weeklyPatterns(reviewFatigueAnchorDate(blockRows),state).filter((/** @type {any} */ p)=>p.pattern==="recurring_fatigue").map((/** @type {any} */ p)=>p.day));
+  const slots=[];
+  const trainingDays=(definition?.days||[]).filter((/** @type {any} */ d)=>d.kind==="training");
+  for(const d of trainingDays){
+    for(const slot of d.slots||[]){
+      const ex=currentProg.exercises.find((/** @type {any} */ item)=>(item.slotId||item.id)===slot.id)||currentProg.find(slot.id);
+      const liftId=ex?(exerciseLiftKey(ex)||`slot:${ex.id}`):`slot:${slot.id}`;
+      const recRecord=byKey.get(liftId)||null;
+      const exRows=ex?blockRows.filter((/** @type {any} */ r)=>isWork(r)&&liftKey(r)===liftId):[];
+      const rirs=exRows.map((/** @type {any} */ r)=>r.rirMeasured===false||r.rir==null||r.rir===""?NaN:+r.rir);
+      const sessions=ex?sessionsForLog(ex,blockRows):[];
+      const rec=ex?recommendation(ex,{savedHistoryOnly:true}):null;
+      const latestRow=exRows.length?exRows.slice().sort(compareLogChronology).at(-1):null;
+      const latestLoadKg=latestRow&&Number(latestRow.load)>0?Number(latestRow.load):null;
+      const hasAnchor=!!((rec&&rec.load!=null&&rec.status!=="new"&&rec.status!=="manual")||latestLoadKg!=null);
+      const direction=rec?.status==="add"?"up":rec?.status==="reduce"?"down":rec?.status==="hold"?"hold":null;
+      slots.push({
+        slotId:slot.id,exerciseId:slot.exerciseId,
+        outcome:recRecord?.outcome||null,
+        evidenceState:recRecord?.evidenceState||"insufficient",
+        evidenceCount:recRecord?.evidenceCount||0,
+        reason:recRecord?.reason||null,
+        stalled:isStalled(sessions),
+        medianRir:reviewMedianNumber(rirs),
+        hasStartingLoadAnchor:hasAnchor,
+        recommendedLoadKg:rec&&Number.isFinite(rec.load)?rec.load:null,
+        latestLoadKg,
+        loadStepDirection:direction,
+        recurringFatigue:fatigueDays.has(d.name),
+      });
+    }
+  }
+  const plannedMap=currentProg.volume();
+  const elapsedWeeks=Math.max(1,volume.period?.elapsedNumberedWeeks||meta.mesocycleLengthWeeks||6);
+  const completedMap=volumeMapFromRows(volume.completedRows||[],currentProg.toJSON());
+  const muscleNames=new Set([...plannedMap.keys(),...completedMap.keys()]);
+  const muscles=[...muscleNames].map(name=>({
+    muscle:name,planned:volEff(plannedMap,name)*elapsedWeeks,completed:volEff(completedMap,name),
+  }));
+  const nb=checkpoint?.nextBlock||{};
+  return{
+    eligible:nb.eligible===true,
+    limitationReason:nb.limitationReason||null,
+    completedSessions:volume.completedSessions,
+    plannedSessions:volume.period?.plannedSessions||volume.plannedSessions||0,
+    adherenceRatio:nb.adherenceRatio??null,
+    slots,muscles,
+  };
+}
+
 function renderReview(){const el=$("#reviewPanel");if(!el)return;
   if(!state.programMeta?.started){el.innerHTML=`<p class="lede">${esc(t("review.no_start"))}</p>`;return}
   const Model=RepForgeProgressModel;
   const meta=state.programMeta||{},records=reviewObservedOutcomes();
+  const recoverySignals=reviewRecoverySignals(records);
   const checkpoint=Model.buildReviewCheckpoint(prog.toJSON(),
-    {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
-     mesocycleStatus:meta.mesocycleStatus,evidenceRecords:records,
-     recoveryEligible:true},
+    {...progressEvidenceMeta(),mesocycleStatus:meta.mesocycleStatus,
+     evidenceRecords:records,...recoverySignals},
     readLogRows(),today());
   const life=mesocycleLifecycle(meta);
   const weekLine=life.isComplete?t("meso.complete"):life.isFinalWeek&&life.current!=null?t("meso.week_ready",{n:life.current,total:life.total}):t("review.week_of",{n:life.current??"—",total:life.total});
@@ -3793,6 +3936,7 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
   const weeklyFacts=checkpoint.lifecycle==="active-block"
     ?weekReviewHtml(shiftDate(weekStart(today()),-7),"last")+weekReviewHtml(today(),"current"):"";
   if(reviewFlow){renderReviewFlow(el);return}
+  disposeReviewProposalEditor();
   const adaptation=checkpoint.lifecycle==="active-block"?weeklyAdaptationHtml():"";
   el.innerHTML=weeklyFacts+adaptation+`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
     `<p><b>${esc(weekLine)}</b></p>`+
@@ -3807,21 +3951,57 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
 // representation-derived. Insufficient lifts never enter this list.
 function reviewObservedOutcomes(){
   return strengthEvidenceRecords("current-block")}
-// Structural actions appear only at a completed boundary (Plan 056/P5). Each
-// kind renders only when its production flow is wired in this packet; the
-// eligibility contract itself lives in progress-model.js.
-const REVIEW_ACTION_LABELS={repeat:"review.action.repeat","schedule-repair":"review.action.schedule_repair",
-  "reduce-volume":"review.action.reduce_volume","recovery-week":"review.action.recovery_week","guided-edit":"review.action.guided_edit"};
+// Structural actions appear only at a completed boundary (Plan 056/P5).
+// Action priority and evidence thresholds live in progress-model.js.
+/** @type {Record<string, string>} */
+const REVIEW_ACTION_LABELS={
+  "generate-next-block":"review.action.generate_next_block",
+  repeat:"review.action.repeat",
+  "new-program":"review.action.new_program",
+  "schedule-repair":"review.action.schedule_repair",
+  "reduce-volume":"review.action.reduce_volume",
+  "recovery-week":"review.action.recovery_week",
+  "guided-edit":"review.action.guided_edit",
+};
+/** @param {any} checkpoint */
 function renderReviewActions(checkpoint){
-  const kinds=checkpoint.structuralActions.filter(k=>REVIEW_ACTION_LABELS[k]);
-  if(!kinds.length)return "";
-  return `<p class="section-label">${esc(t("review.actions.label"))}</p><div class="review__actions">`+
-    kinds.map(k=>`<button type="button" class="review__action" data-review-action="${k}"><span>${esc(t(REVIEW_ACTION_LABELS[k]))}</span><span class="chevron" aria-hidden="true"></span></button>`).join("")+`</div>`}
+  const order=(checkpoint.actionOrder||checkpoint.structuralActions||[]).filter((/** @type {string} */ k)=>REVIEW_ACTION_LABELS[k]);
+  if(!order.length)return "";
+  const nb=checkpoint.nextBlock||{};
+  const primaryKind=nb.recoveryPriority?"recovery-week":nb.eligible?"generate-next-block":null;
+  const secondary=order.filter((/** @type {string} */ k)=>k!==primaryKind&&k!=="new-program");
+  const hasNew=order.includes("new-program");
+  let lead="";
+  if(primaryKind==="recovery-week"){
+    const reasonKey=nb.recoveryReason==="recurring-fatigue"
+      ?"review.recovery.priority_reason.recurring_fatigue"
+      :"review.recovery.priority_reason.multi_pattern_decline";
+    lead=`<div class="review__primary" data-review-primary="recovery-week">`+
+      `<p class="lede review__primary-sub">${esc(t(reasonKey))}</p>`+
+      `<button type="button" class="btn btn--cta review__primary-cta" data-review-action="recovery-week">${esc(t(REVIEW_ACTION_LABELS["recovery-week"]))}</button></div>`;
+  }else if(primaryKind==="generate-next-block"){
+    lead=`<div class="review__primary" data-review-primary="generate-next-block">`+
+      `<button type="button" class="btn btn--cta review__primary-cta" data-review-action="generate-next-block">${esc(t(REVIEW_ACTION_LABELS["generate-next-block"]))}</button>`+
+      `<p class="lede review__primary-sub">${esc(t("review.next_block.primary_sub"))}</p></div>`;
+  }else{
+    const reason=nb.limitationReason||"sparse-data";
+    lead=`<p class="lede review__limitation" data-review-limitation="${esc(reason)}">${esc(t(`review.limitation.${reason}`))}</p>`;
+  }
+  const rows=secondary.map((/** @type {string} */ k)=>`<button type="button" class="review__action" data-review-action="${k}"><span>${esc(t(REVIEW_ACTION_LABELS[k]))}</span><span class="chevron" aria-hidden="true"></span></button>`).join("");
+  const fresh=hasNew
+    ?`<p class="section-label review__fresh-label">${esc(t("review.fresh.label"))}</p>`+
+      `<div class="review__actions"><button type="button" class="review__action review__action--sub" data-review-action="new-program">`+
+      `<span class="review__action-body"><span>${esc(t("review.action.new_program"))}</span>`+
+      `<small class="review__action-sub">${esc(t("review.action.new_program_sub"))}</small></span>`+
+      `<span class="chevron" aria-hidden="true"></span></button></div>`
+    :"";
+  return `<p class="section-label">${esc(t("review.actions.label"))}</p>${lead}<div class="review__actions">${rows}</div>${fresh}`}
 function bindReviewActions(){
   $$("[data-review-action]").forEach(b=>b.onclick=()=>{
     const kind=b.dataset.reviewAction;
-    if(kind==="repeat")finishBlockAndStart("repeat");
-    // Schedule, volume and recovery flows land with their own packets.
+    if(kind==="generate-next-block")void startNextBlockProposal();
+    else if(kind==="new-program")void startFreshProgramFromReview();
+    else if(kind==="repeat")finishBlockAndStart("repeat");
     else if(kind==="schedule-repair")startScheduleRepair?.();
     else if(kind==="reduce-volume")startVolumeReduction?.();
     else if(kind==="recovery-week")startRecoveryWeek?.();
@@ -3831,23 +4011,84 @@ function bindReviewActions(){
 // the exact Plan 052 sibling proposal (rendered from its own diff and
 // confirmed by hash) or the exact-program guided fallback, which stages a
 // setup draft and never archives. Cancel leaves the program untouched.
+/** @type {any} */
 let reviewFlow=null;
+/** @type {{ editor: any, seq: number }} */
+const reviewProposalState={editor:null,seq:0};
 /* Leaving Review and coming back rebuilds these buttons while a commit waits
    for the storage lock, so the in-flight fact outlives any one button. */
 let reviewCommitInFlight=false;
+function disposeReviewProposalEditor(){
+  reviewProposalState.editor?.dispose?.();
+  reviewProposalState.editor=null;
+}
 /* The days question opens on the program's current days per week (owner, 2026-10-25); the minutes question opens empty. */
-const scheduleDiagnosisTarget=kind=>kind==="fewer_days"?String(days().length||""):"";
-function startScheduleRepair(){reviewFlow={stage:"diagnosis",action:"schedule-repair",kind:"fewer_days",target:scheduleDiagnosisTarget("fewer_days")};renderReview()}
-function startGuidedEdit(){reviewFlow={stage:"diagnosis",action:"guided-edit",kind:"fewer_days",target:scheduleDiagnosisTarget("fewer_days")};renderReview()}
-function startVolumeReduction(){reviewFlow={stage:"volume-question",action:"reduce-volume"};renderReview()}
-function startRecoveryWeek(){reviewFlow={stage:"recovery-question",action:"recovery-week",answer:null};renderReview()}
+const scheduleDiagnosisTarget=(/** @type {string} */ kind)=>kind==="fewer_days"?String(days().length||""):"";
+function startScheduleRepair(){disposeReviewProposalEditor();reviewFlow={stage:"diagnosis",action:"schedule-repair",kind:"fewer_days",target:scheduleDiagnosisTarget("fewer_days")};renderReview()}
+function startGuidedEdit(){disposeReviewProposalEditor();reviewFlow={stage:"diagnosis",action:"guided-edit",kind:"fewer_days",target:scheduleDiagnosisTarget("fewer_days")};renderReview()}
+function startVolumeReduction(){disposeReviewProposalEditor();reviewFlow={stage:"volume-question",action:"reduce-volume"};renderReview()}
+function startRecoveryWeek(){disposeReviewProposalEditor();reviewFlow={stage:"recovery-question",action:"recovery-week",answer:null};renderReview()}
+async function startFreshProgramFromReview(){
+  disposeReviewProposalEditor();
+  const res=await finishBlockAndStart("onboarding");
+  if(!res?.deferred&&!res?.committed){
+    toast(t(res?.draftConflict||res?.code==="active_workout_draft"?"review.error.active_workout":"review.error.failed"));
+  }
+}
+async function startNextBlockProposal(){
+  disposeReviewProposalEditor();
+  const seq=++reviewProposalState.seq;
+  const Model=RepForgeProgressModel,meta=state.programMeta||{},records=reviewObservedOutcomes();
+  const currentProg=/** @type {any} */ (prog);
+  const checkpoint=Model.buildReviewCheckpoint(currentProg.toJSON(),
+    {...progressEvidenceMeta(),mesocycleStatus:meta.mesocycleStatus,
+     evidenceRecords:records,...reviewRecoverySignals(records)},
+    readLogRows(),today());
+  const evidence=buildNextBlockEvidence(checkpoint);
+  const res=await repforgeProgramTransitionAdapter.proposeNextBlock({evidence});
+  if(seq!==reviewProposalState.seq)return;
+  if(res?.ok){
+    reviewFlow={stage:"next-block-preview",action:"next-block",proposal:res.proposal,plan:res.plan,edited:false,editDocument:null,editRevision:0};
+    renderReview();return;
+  }
+  reviewFlow={stage:"error",action:"next-block",code:res?.code||"next_block_unavailable"};
+  renderReview();
+}
 async function closeReviewFlow(){
+  reviewProposalState.seq++;
+  disposeReviewProposalEditor();
   if(reviewFlow?.stage==="staged"){
     const cleared=await clearSetupDraft();
     if(!cleared?.ok){reviewFlow={stage:"error",code:cleared?.conflict?"save_conflict":"save_failed"};renderReview();return}}
   reviewFlow=null;renderReview()}
+/** @param {HTMLElement} el @param {any} flow */
+function renderReviewFlowError(el,flow){
+  const stale=flow.stale===true||String(flow.code||"").includes("stale")||String(flow.code||"").includes("mismatch");
+  const copy=flow.applied===true?"toast.program_save_failed":stale?"review.error.stale":"review.error.failed";
+  el.innerHTML=`<p class="review__error" role="alert">${esc(t(copy))}</p>`+
+    `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-restart>${esc(t("review.error.retry"))}</button>`+
+    `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
+  const restart=/** @type {HTMLButtonElement | null} */ (el.querySelector("[data-flow-restart]"));if(restart)restart.onclick=flow.applied===true
+    // The program already changed: a new flow would reduce it a second time.
+    ?()=>submitReviewProposal(flow,restart)
+    :async()=>{
+      if(stale){
+        restart.disabled=true;
+        const refreshed=await refreshPersistenceHead();
+        if(reviewFlow!==flow)return;
+        if(refreshed?.conflict||!refreshed?.head){restart.disabled=false;return}
+        applyAcceptedSnapshot(cloneSnapshot(state),refreshed.head)}
+      if(flow.action==="reduce-volume")startVolumeReduction();
+      else if(flow.action==="recovery-week")startRecoveryWeek();
+      else if(flow.action==="next-block")void startNextBlockProposal();
+      else startScheduleRepair()};
+  if(restart&&flow.applied===true)restart.disabled=reviewCommitInFlight;
+  bindFlowCancel(el);
+}
 function renderReviewFlow(el){
   const flow=reviewFlow||{};
+  if(flow.stage==="next-block-preview")return renderNextBlockPreview(el,flow);
+  if(flow.stage==="next-block-edit")return renderNextBlockEditor(el,flow);
   if(flow.stage==="preview")return renderSiblingPreview(el,flow);
   if(flow.stage==="volume-question"){
     el.innerHTML=`<p class="section-label">${esc(t("review.volume.title"))}</p><p>${esc(t("review.volume.question"))}</p>`+
@@ -3873,27 +4114,7 @@ function renderReviewFlow(el){
       reviewFlow=null;startOnboarding("settings",{userInitiated:true});
       if(entryState?.step==="editor"&&entryState?.result?.preview){clearEntryUiNotice();openEntryDraftEditor()}};
     bindFlowCancel(el);return}
-  if(flow.stage==="error"){
-    const stale=flow.stale===true||String(flow.code||"").includes("stale")||String(flow.code||"").includes("mismatch");
-    const copy=flow.applied===true?"toast.program_save_failed":stale?"review.error.stale":"review.error.failed";
-    el.innerHTML=`<p class="review__error" role="alert">${esc(t(copy))}</p>`+
-      `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-restart>${esc(t("review.error.retry"))}</button>`+
-      `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
-    const restart=$("[data-flow-restart]",el);if(restart)restart.onclick=flow.applied===true
-      // The program already changed: a new flow would reduce it a second time.
-      ?()=>submitReviewProposal(flow,restart)
-      :async()=>{
-        if(stale){
-          restart.disabled=true;
-          const refreshed=await refreshPersistenceHead();
-          if(reviewFlow!==flow)return;
-          if(refreshed?.conflict||!refreshed?.head){restart.disabled=false;return}
-          applyAcceptedSnapshot(cloneSnapshot(state),refreshed.head)}
-        if(flow.action==="reduce-volume")startVolumeReduction();
-        else if(flow.action==="recovery-week")startRecoveryWeek();
-        else startScheduleRepair()};
-    if(restart&&flow.applied===true)restart.disabled=reviewCommitInFlight;
-    bindFlowCancel(el);return}
+  if(flow.stage==="error")return renderReviewFlowError(el,flow);
   if(flow.stage==="done"){
     el.innerHTML=`<p class="review__staged" role="status">${esc(t(flow.doneKey||"review.done.committed"))}</p>`+
       `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.close"))}</button></div>`;
@@ -4011,6 +4232,219 @@ function carryPreviewLines(carry,before,after){
       :t("review.preview.carry.over_limit",{movement,details})})}
 function cycleSets(slot,cycleIndex){
   return slot?.prescriptionsByCycle?.find(cycle=>cycle.cycleIndex===cycleIndex)?.sets.length??0}
+/** @param {any} definition @param {string} slotId @param {string} exerciseId */
+function nextBlockSlotLabel(definition,slotId,exerciseId){
+  const slot=(definition?.days||[]).flatMap((/** @type {any} */ d)=>d.slots||[]).find((/** @type {any} */ item)=>item.id===slotId);
+  return definitionMovementLabel(slot||{exerciseId})}
+/** @param {any} before @param {any} after */
+function nextBlockEffortDiffLines(before,after){
+  const training=(/** @type {any} */ def)=>(def?.days||[]).filter((/** @type {any} */ d)=>d.kind==="training").flatMap((/** @type {any} */ d)=>d.slots||[]);
+  const rirOf=(/** @type {any} */ slot)=>{
+    const cycle=(slot.prescriptionsByCycle||[]).find((/** @type {any} */ c)=>!(c.sets||[]).every((/** @type {any} */ s)=>s.provenance?.deload));
+    const vals=(cycle?.sets||[]).map((/** @type {any} */ s)=>s.rir).filter((/** @type {any} */ v)=>Number.isFinite(v));
+    if(!vals.length)return null;
+    vals.sort((/** @type {number} */ a,/** @type {number} */ b)=>a-b);
+    return vals[Math.floor(vals.length/2)];
+  };
+  const afterById=new Map(training(after).map((/** @type {any} */ slot)=>[slot.id,slot]));
+  const lines=[];
+  for(const slot of training(before)){
+    const next=afterById.get(slot.id);
+    if(!next||next.exerciseId!==slot.exerciseId)continue;
+    const b=rirOf(slot),a=rirOf(next);
+    if(b!==null&&a!==null&&b!==a){
+      lines.push(t("review.next_block.change.effort_edit",{movement:definitionMovementLabel(next),before:fmt(b),after:fmt(a)}));
+    }
+  }
+  return lines;
+}
+/** @param {any} before @param {any} after @param {any} flow */
+function nextBlockChangeLines(before,after,flow){
+  const plan=flow.plan||{};
+  if(flow.edited){
+    const lines=[...definitionPreviewLines(before,after),...nextBlockEffortDiffLines(before,after)];
+    return lines.length?lines:[t("review.next_block.no_structural_changes")];
+  }
+  const lines=[];
+  for(const change of plan.volumeChanges||[]){
+    const movement=nextBlockSlotLabel(after,change.slotId,change.exerciseId);
+    lines.push(t(`review.next_block.change.volume.${change.reason}`,{movement,before:change.beforeSets,after:change.afterSets}));
+  }
+  for(const change of plan.effortChanges||[]){
+    const movement=nextBlockSlotLabel(after,change.slotId,change.exerciseId);
+    lines.push(t(`review.next_block.change.effort.${change.reason}`,{movement,before:fmt(change.beforeRir),after:fmt(change.afterRir)}));
+  }
+  if(!lines.length)lines.push(t("review.next_block.no_structural_changes"));
+  return lines;
+}
+/** @param {any} plan */
+function nextBlockAssessmentLines(plan){
+  const a=plan?.assessment||{};
+  const exWord=(/** @type {number} */ n)=>t(n===1?"program.editor.exercise_word":"program.editor.exercises_word");
+  const lines=[];
+  if((plan?.keptWorking||[]).length){
+    const n=plan.keptWorking.length;
+    lines.push(t("review.next_block.kept_working",{n,word:exWord(n)}));
+  }
+  if(a.startingLoads){
+    lines.push(t(`review.next_block.assess.loads.${a.startingLoads.status}`,{
+      carried:a.startingLoads.carriedCount,carriedWord:exWord(a.startingLoads.carriedCount),
+      unanchored:a.startingLoads.unanchoredCount,
+    }));
+  }
+  if(a.effortTargets){
+    lines.push(t(`review.next_block.assess.effort.${a.effortTargets.status}`,{
+      adjusted:a.effortTargets.adjustedCount,adjustedWord:exWord(a.effortTargets.adjustedCount),
+      kept:a.effortTargets.keptCount,
+    }));
+  }
+  if(a.volume){
+    lines.push(t(`review.next_block.assess.volume.${a.volume.status}`,{
+      added:a.volume.addedCount,addedWord:exWord(a.volume.addedCount),
+      trimmed:a.volume.trimmedCount,trimmedWord:exWord(a.volume.trimmedCount),
+    }));
+  }
+  if(a.muscleDistribution){
+    const under=(a.muscleDistribution.underTargetMuscles||[]).slice(0,3).map(muscleLabel).join(", ");
+    const prio=(a.muscleDistribution.prioritizedMuscles||[]).slice(0,3).map(muscleLabel).join(", ");
+    lines.push(t(`review.next_block.assess.muscles.${a.muscleDistribution.status}`,{muscles:prio||under}));
+  }
+  if((plan?.preservedUnsupported||[]).length){
+    lines.push(t("review.next_block.assess.unsupported",{n:plan.preservedUnsupported.length}));
+  }
+  return lines;
+}
+/** @param {HTMLElement} el @param {any} flow */
+function renderNextBlockPreview(el,flow){
+  disposeReviewProposalEditor();
+  const p=flow.proposal||{},plan=flow.plan||{};
+  const before=state.programMeta?.programDefinition,after=p.successor?.programDefinition;
+  const ev=plan.evidence||{};
+  const diffList=(/** @type {string[]} */ items)=>cappedListHtml(items.map((/** @type {string} */ line)=>`<li>${esc(line)}</li>`),6,"review__diff");
+  const changeLines=nextBlockChangeLines(before,after,flow);
+  const flaggedLines=(plan.flagged||[]).map((/** @type {any} */ item)=>{
+    const movement=nextBlockSlotLabel(after,item.slotId,item.exerciseId);
+    const kind=item.flags.includes("stalled")&&item.flags.includes("declined")?"both":item.flags[0]||"declined";
+    return t(`review.next_block.flagged.${kind}`,{movement});
+  });
+  const assessLines=nextBlockAssessmentLines(plan);
+  const editedBadge=flow.edited?`<p class="lede review__lede" data-next-block-edited>${esc(t("review.next_block.edited_note"))}</p>`:"";
+  const flaggedBlock=flaggedLines.length
+    ?`<p class="section-label">${esc(t("review.next_block.flagged.title"))}</p>${diffList(flaggedLines)}`:"";
+  const assessBlock=assessLines.length
+    ?`<p class="section-label">${esc(t("review.next_block.assess.title"))}</p>${diffList(assessLines)}`:"";
+  el.innerHTML=`<p class="section-label">${esc(t("review.next_block.preview_title"))}</p>`+
+    `<p class="lede review__lede">${esc(t("review.next_block.evidence_summary",{sessions:ev.completedSessions||0,lifts:ev.comparableLifts||0}))}</p>`+
+    editedBadge+
+    diffList(changeLines)+
+    flaggedBlock+
+    assessBlock+
+    `<div class="btnrow review__preview-actions review__preview-actions--next">`+
+    `<button type="button" class="btn btn--cta" data-preview-confirm>${esc(t("review.next_block.confirm"))}</button>`+
+    `<button type="button" class="btn btn--steel" data-next-block-edit>${esc(t("review.next_block.edit"))}</button>`+
+    `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
+  const confirm=/** @type {HTMLButtonElement | null} */ (el.querySelector("[data-preview-confirm]"));
+  if(confirm){confirm.disabled=reviewCommitInFlight;confirm.onclick=()=>submitReviewProposal(flow,confirm)}
+  const edit=/** @type {HTMLButtonElement | null} */ (el.querySelector("[data-next-block-edit]"));
+  if(edit){edit.disabled=reviewCommitInFlight;edit.onclick=()=>openNextBlockEditor(flow)}
+  bindCappedLists(el);bindFlowCancel(el);
+}
+/** @param {any} flow */
+function openNextBlockEditor(flow){
+  const successorDef=cloneSnapshot(flow.proposal?.successor?.programDefinition);
+  if(!successorDef)return;
+  const custom=cloneSnapshot(customExercises());
+  const meta={...cloneSnapshot(state.programMeta||{}),programDefinition:successorDef};
+  const program=durableProgramRows(successorDef,custom,meta);
+  flow.editDocument={program,programMeta:meta,customExercises:custom};
+  flow.editRevision=0;
+  flow.stage="next-block-edit";
+  renderReview();
+}
+/** @param {any} flow */
+function createReviewProposalEditorAdapter(flow){
+  return{
+    read(){return{document:cloneSnapshot(flow.editDocument),token:{editRevision:flow.editRevision||0}}},
+    /** @param {{ nextDocument: any, intent: any }} args */
+    async commit({nextDocument,intent}){
+      const baseline=cloneSnapshot(flow.editDocument),document=cloneSnapshot(nextDocument);
+      if(!syncEditorCanonicalIntent(document,baseline,intent,{cycleIndex:Number(intent?.cycleIndex)||1}))
+        return{ok:false,invalid:true,code:"invalid_canonical_editor_intent"};
+      flow.editDocument=document;
+      flow.editRevision=(flow.editRevision||0)+1;
+      return{ok:true,document:cloneSnapshot(document),token:{editRevision:flow.editRevision}};
+    },
+    chooseExercise:editorChooseExercise,
+    t:editorAdapterTranslate,
+    dayLabel:(/** @type {any} */ d)=>dayLabel(d),
+    dayCount:(/** @type {number} */ n)=>editorAdapterTranslate("program.editor.day_count",{n,word:t(n===1?"program.editor.exercise_word":"program.editor.exercises_word")}),
+    exerciseEntry:(/** @type {any} */ id)=>libraryEntry(id),
+    movementLabel:(/** @type {any} */ id)=>libraryName(libraryEntry(id)),
+    exerciseLabel:(/** @type {any} */ exercise)=>exercise?.name,
+    exerciseDisplayLabel:(/** @type {any} */ exercise)=>exerciseDisplayName(exercise),
+    formatNumber:(/** @type {any} */ value)=>fmt(value),
+    ...editorMetricAdapter({cycleIndex:()=>1}),
+    defaultLoadStepKg:()=>{const global=+state.settings.minJump;return Number.isFinite(global)&&global>0?global:2.5},
+    suggestLoads:editorSuggestLoadsPolicy,
+    context:()=>"",
+    status:()=>"",
+    confirm:()=>true,
+    reportIssues:showEditorIssues,
+    reducedMotion:()=>reducedMotion(),
+    announce:announceEditorChange,
+    defaultRestSeconds:()=>normalizeRestSec(state?.settings?.restSec),
+    contextMenu:openRowContextMenu,
+    afterModal:afterModalSettles,
+    layout:"review",
+    sheet:entryAdjustSheet,openSheet:openEntryAdjustSheet,closeSheet:closeEntryAdjustSheet,
+    tile:(/** @type {any} */ id,/** @type {any} */ size)=>exerciseThumb(libraryEntry(id),{size}),
+    nums:monoNums,
+    dayMinutes:(/** @type {any} */ document,/** @type {any} */ d)=>installedEditorDayMinutes(document,d),
+    substitutions:(/** @type {any} */ document,/** @type {any} */ slotId)=>installedEditorSubstitutions(document,slotId),
+  };
+}
+/** @param {any} flow */
+async function finishNextBlockEdit(flow){
+  const seq=++reviewProposalState.seq;
+  const def=flow.editDocument?.programMeta?.programDefinition;
+  const custom=flow.editDocument?.customExercises||customExercises();
+  const res=await repforgeProgramTransitionAdapter.proposeEditedNextBlock({
+    programDefinition:def,customExercises:custom,
+  });
+  if(seq!==reviewProposalState.seq||reviewFlow!==flow)return;
+  if(!res?.ok){
+    flow.editError="review.next_block.edit_invalid";
+    renderReview();return;
+  }
+  disposeReviewProposalEditor();
+  flow.proposal=res.proposal;
+  flow.edited=true;
+  flow.editError=null;
+  flow.stage="next-block-preview";
+  renderReview();
+}
+/** @param {HTMLElement} el @param {any} flow */
+function renderNextBlockEditor(el,flow){
+  disposeReviewProposalEditor();
+  el.innerHTML=`<p class="section-label">${esc(t("review.next_block.edit_title"))}</p>`+
+    `<p class="lede review__lede">${esc(t("review.next_block.edit_sub"))}</p>`+
+    (flow.editError?`<p class="review__error" role="alert">${esc(t(flow.editError))}</p>`:"")+
+    `<div class="review__proposal-editor" id="reviewProposalEditor"></div>`+
+    `<div class="btnrow review__preview-actions review__preview-actions--next">`+
+    `<button type="button" class="btn btn--cta" data-next-block-edit-done>${esc(t("review.next_block.edit_done"))}</button>`+
+    `<button type="button" class="btn btn--steel" data-next-block-edit-back>${esc(t("review.next_block.edit_back"))}</button>`+
+    `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
+  const host=el.querySelector("#reviewProposalEditor");
+  const mountEditor=/** @type {any} */ (window).mountProgramEditor;
+  if(host&&mountEditor){
+    reviewProposalState.editor=mountEditor(host,createReviewProposalEditorAdapter(flow));
+  }
+  const done=/** @type {HTMLButtonElement | null} */ (el.querySelector("[data-next-block-edit-done]"));
+  if(done)done.onclick=()=>void finishNextBlockEdit(flow);
+  const back=/** @type {HTMLButtonElement | null} */ (el.querySelector("[data-next-block-edit-back]"));
+  if(back)back.onclick=()=>{disposeReviewProposalEditor();flow.editError=null;flow.stage="next-block-preview";renderReview()};
+  bindFlowCancel(el);
+}
 function renderSiblingPreview(el,flow){
   const p=flow.proposal||{},change=p.change||{};
   const before=state.programMeta?.programDefinition,after=p.successor?.programDefinition;
@@ -4043,9 +4477,9 @@ async function submitReviewProposal(flow,button){
     acknowledgedDraftRaw:readDraftRaw()})}
   finally{reviewCommitInFlight=false}
   if(persisted?.committed===true&&persisted?.settled===true){
-    const action={"schedule-repair":"schedule_repair","reduce-volume":"reduce_volume","recovery-week":"recovery_week","guided-edit":"guided_edit"}[flow.action];
+    const action={"next-block":"next_block","schedule-repair":"schedule_repair","reduce-volume":"reduce_volume","recovery-week":"recovery_week","guided-edit":"guided_edit"}[flow.action];
     if(action)captureEvent("block_transition_chosen",{action});
-    const doneKey=change.kind==="recovery_week"?"review.recovery.committed":change.kind==="reduce_volume"?"review.volume.committed":"review.done.committed";
+    const doneKey=flow.action==="next-block"?"review.next_block.committed":change.kind==="recovery_week"?"review.recovery.committed":change.kind==="reduce_volume"?"review.volume.committed":"review.done.committed";
     reviewFlow={stage:"done",doneKey};
     day=days()[0]||"Day 1";toast(t(doneKey));render();
   }else{
@@ -10102,6 +10536,61 @@ const repforgeProgramTransitionAdapter = {
     return created?.ok && derived.value.carry ? { ...created, carry: derived.value.carry } : created;
   },
 
+  /** @param {Record<string, any>} [input] */
+  async proposeNextBlock(input = {}) {
+    const Transition = transitionDomain();
+    if (!Transition?.planNextBlock || !Transition?.createReplacementProposal) {
+      return { ok: false, status: "unavailable", code: "transition_domain_unavailable", unavailable: true };
+    }
+    const catalogSnapshot = rawExerciseCatalog;
+    if (!catalogSnapshot) return { ok: false, status: "unavailable", code: "catalog_unavailable", unavailable: true };
+    const predecessor = transitionPredecessor(state);
+    if (!predecessor) return { ok: false, status: "unavailable", code: "program_definition_unavailable", unavailable: true };
+    const planned = Transition.planNextBlock({
+      programDefinition: predecessor.programDefinition,
+      customExerciseDefinitions: predecessor.customExerciseDefinitions,
+      catalogSnapshot,
+      evidence: input.evidence,
+    });
+    if (!planned.ok) return { ...planned, unavailable: planned.status === "unavailable" };
+    const created = await Transition.createReplacementProposal({
+      transitionId: input.transitionId || uid(),
+      createdAt: input.createdAt || new Date().toISOString(),
+      predecessor,
+      successor: {
+        programId: input.successorProgramId || uid(),
+        programDefinition: planned.value.programDefinition,
+        customExerciseDefinitions: planned.value.customExerciseDefinitions,
+      },
+      catalogSnapshot,
+    });
+    return created?.ok ? { ...created, plan: planned.value.plan } : created;
+  },
+
+  /** @param {Record<string, any>} [input] */
+  async proposeEditedNextBlock(input = {}) {
+    const Transition = transitionDomain();
+    if (!Transition?.createReplacementProposal) {
+      return { ok: false, status: "unavailable", code: "transition_domain_unavailable", unavailable: true };
+    }
+    const catalogSnapshot = rawExerciseCatalog;
+    if (!catalogSnapshot) return { ok: false, status: "unavailable", code: "catalog_unavailable", unavailable: true };
+    const predecessor = transitionPredecessor(state);
+    if (!predecessor) return { ok: false, status: "unavailable", code: "program_definition_unavailable", unavailable: true };
+    const customDefs = compilerCustomDefinitions(input.customExercises || customExercises());
+    return Transition.createReplacementProposal({
+      transitionId: input.transitionId || uid(),
+      createdAt: input.createdAt || new Date().toISOString(),
+      predecessor,
+      successor: {
+        programId: input.successorProgramId || uid(),
+        programDefinition: input.programDefinition,
+        customExerciseDefinitions: customDefs,
+      },
+      catalogSnapshot,
+    });
+  },
+
   // Plan 086 slice 3: a program received from a trainer replaces the current one through the same transition as
   // a Review change, with no derived change. Its custom exercises merge into the lifter's own first; a clash of ids
   // gets a fresh id and the received definition follows the remap, as a program file does.
@@ -10553,7 +11042,8 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     return notComparable;
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
-    mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,blockId:snapshotBlockId(state)};
+    mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,blockId:snapshotBlockId(state),
+    completedAt:state.programMeta?.completedAt||null};
   const series=Model.buildStrengthEvidence(scope,key,rows,meta);
   if(series.comparisonConvention!==convention)return notComparable;
   const matches=series.points.map((point,index)=>({point,index})).filter(({point})=>String(point.session)===String(session));
@@ -10567,7 +11057,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
   const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state)};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null};
   const rows=evidenceRows||strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
   const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
@@ -10606,7 +11096,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
 function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
-    blockId:snapshotBlockId(state)};
+    blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null};
   const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[],keys=new Set();
   for(const ex of prog.exercises)keys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
   const rowsByLift=new Map();
@@ -10729,7 +11219,8 @@ function progressWeekPrescriptions(){
   })}
 function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,hardRir:+state.settings.hardRir,
-  blockId:snapshotBlockId(state),
+  blockId:snapshotBlockId(state),completedAt:state.programMeta?.completedAt||null,
+  mesocycleStatus:state.programMeta?.mesocycleStatus||null,
   weekPrescriptions:progressWeekPrescriptions(),
   plannedVolumeHistory:isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)
     ?cloneSnapshot(state.programMeta.plannedVolumeHistory):null}}

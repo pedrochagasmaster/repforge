@@ -8868,6 +8868,7 @@
         "onboarding-recommend/result-existing",
         "progress/guided-repair",
         "progress/recovery-preview",
+        "progress/review-complete",
         "progress/schedule-diagnosis",
         "progress/sibling-lower-frequency",
         "progress/sibling-shorter-session",

@@ -75,7 +75,7 @@
     {
       "file": "app.js",
       "code": "TS2554",
-      "count": 14
+      "count": 13
     },
     {
       "file": "app.js",
@@ -89,12 +89,12 @@
     {
       "file": "app.js",
       "code": "TS7005",
-      "count": 556
+      "count": 553
     },
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2169
+      "count": 2165
     },
     {
       "file": "app.js",
@@ -127,12 +127,12 @@
     {
       "file": "app.js",
       "code": "TS7034",
-      "count": 104
+      "count": 103
     },
     {
       "file": "app.js",
       "code": "TS7053",
-      "count": 66
+      "count": 64
     },
     {
       "file": "calibration-gauge.js",
@@ -852,7 +852,7 @@
     {
       "file": "progress-model.js",
       "code": "TS7006",
-      "count": 140
+      "count": 138
     },
     {
       "file": "progress-model.js",

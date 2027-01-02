@@ -22,6 +22,7 @@ import { openProgressPage } from "./browser.mjs";
  */
 import { readFileSync } from "node:fs";
 import { SHEET, applyInstalledEditor, cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, sheetTap, showEditorDay } from "./fixtures/installed-editor.mjs";
+import { isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { holdLock } from "./lib/locks.mjs";
@@ -497,6 +498,270 @@ function checkCommitted(before, after, durable, label) {
     JSON.stringify(durable.idb?.programMeta?.programDefinition) === JSON.stringify(after.programMeta.programDefinition),
   `${label}: both durable replicas hold the successor definition`);
   checkStructure([after, durable.local, durable.idb], label);
+}
+
+// Issue #1106: History-aware next-block proposal, sparse-data limitation,
+// recovery priority restraint, inline edit + cancel, idempotent confirm on
+// retry, and direct "Create a new program" from Review in pt-BR and English.
+async function seedComparableBlockLog(page, mode = "mixed") {
+  const current = await state(page);
+  const meta = current.programMeta;
+  const def = meta.programDefinition;
+  const trainingDays = def.days.filter((d) => d.kind === "training");
+  const patternNames = await page.evaluate(() => {
+    const index = window.RepForgeExerciseCatalog?.snapshot?.()?.uuidIndex || {};
+    const map = {};
+    for (const [id, obj] of Object.entries(index)) if (obj?.type === "movementPattern") map[id] = String(obj.name || "").trim().toLowerCase();
+    return map;
+  });
+  const canonicalPrimary = (slot) => {
+    const canon = { squat: "knee-dominant", "horizontal push": "horizontal press", "horizontal press": "horizontal press", "incline press": "horizontal press", "hip hinge": "hip/hinge" };
+    for (const id of slot.movementPatternIds || []) {
+      const name = patternNames[id];
+      if (canon[name]) return canon[name];
+    }
+    return null;
+  };
+  const daySlots = trainingDays.flatMap((d) => d.slots.map((slot) => ({
+    day: d.name,
+    slot,
+    canonicalPattern: canonicalPrimary(slot),
+    programRow: current.program.find((r) => (r.slotId || r.id) === slot.id),
+  }))).filter((item) => item.programRow && isWeightRepsSlot(item.slot));
+  if (daySlots.length < 2) throw new Error(`expected >= 2 Weight+Reps slots, got ${daySlots.length}`);
+  const primaryPool = daySlots.filter((item) => item.canonicalPattern);
+  const first = mode === "recovery" && primaryPool.length ? primaryPool[0] : daySlots[0];
+  const second = (mode === "recovery"
+    ? primaryPool.find((item) => item.slot.id !== first.slot.id && item.canonicalPattern !== first.canonicalPattern)
+    : null) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.exerciseId !== first.slot.exerciseId &&
+      item.programRow.primary !== first.programRow.primary) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.exerciseId !== first.slot.exerciseId) ||
+    daySlots[1];
+  const third = daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.id !== second.slot.id &&
+    item.programRow.primary !== first.programRow.primary && item.programRow.primary !== second.programRow.primary) ||
+    daySlots.find((item) => item.slot.id !== first.slot.id && item.slot.id !== second.slot.id) ||
+    null;
+  const rows = [];
+  const baseMs = Date.parse(`${meta.started}T12:00:00.000Z`);
+  const iso = (daysOffset) => new Date(baseMs + daysOffset * 86400000).toISOString().slice(0, 10);
+  const weeks = mode === "missed" ? [0, 14] : [0, 7, 14, 21];
+  const pushSet = (item, session, date, set, load, reps, rir) => {
+    rows.push(metricLogRow(meta, item.programRow, {
+      session, date, day: item.day, set, load, reps, rir,
+      extra: { rirMeasured: true, effortSource: "reps_left" },
+    }));
+  };
+  weeks.forEach((offset, idx) => {
+    const s1 = `nb-s-${idx}-a`;
+    const load1 = mode === "recovery" ? 60 : 60 + idx * 5;
+    const reps1 = mode === "recovery" ? (idx === weeks.length - 1 ? 8 : 10) : 10;
+    const rir1 = mode === "recovery" ? 0 : 2;
+    pushSet(first, s1, iso(offset), 1, load1, reps1, rir1);
+    pushSet(first, s1, iso(offset), 2, load1, reps1, rir1);
+
+    const s2 = `nb-s-${idx}-b`;
+    // Regression at equal load (reps drop from 10 to 8) produces an authoritative "declined" outcome
+    // rather than "changed_load" (which is intentionally treated as not comparable).
+    const load2 = mode === "broad" ? 50 + idx * 5 : 50;
+    const reps2 = mode === "broad" ? 10 : (idx === weeks.length - 1 ? 8 : 10);
+    const rir2 = mode === "broad" ? 2 : 0;
+    pushSet(second, s2, iso(offset + 1), 1, load2, reps2, rir2);
+    pushSet(second, s2, iso(offset + 1), 2, load2, reps2, rir2);
+
+    // Keep third exercise maintained (2 sessions, not stalled across 3+) in mixed mode so only
+    // one movement pattern declines and generate-next-block stays the primary first path.
+    if (third && mode !== "missed" && (mode === "broad" || idx === 0 || idx === weeks.length - 1)) {
+      const s3 = `nb-s-${idx}-c`;
+      pushSet(third, s3, iso(offset + 2), 1, 40, 10, 2);
+    }
+  });
+  const committed = await page.evaluate(async (seededRows) => {
+    const live = window.__repforgeWorkoutDraft.state();
+    const next = JSON.parse(JSON.stringify(live));
+    next.log = seededRows;
+    const result = await window.__repforgeCommitProposedState(next);
+    await window.__repforgeStorage.flush();
+    return { result, logCount: window.__repforgeWorkoutDraft.state().log.length };
+  }, rows);
+  if (committed.logCount !== rows.length) {
+    throw new Error(`seedComparableBlockLog(${mode}) failed to commit ${rows.length} rows: ${JSON.stringify(committed)}`);
+  }
+  return { loggedCount: rows.length, secondSlotId: second.slot.id };
+}
+
+async function checkNextBlockReviewJourneys(browser, errors) {
+  // 1. Active block read-only + sparse data + pt-BR mixed results + edit + cancel + retry confirm + Create new program.
+  {
+    const { context, page } = await freshPage(browser, errors, { locale: "pt-BR" });
+    await seed(page);
+    await openReview(page);
+    check(await page.locator("#reviewPanel [data-review-action]").count() === 0,
+      "pt-BR active-block Review stays read-only with zero structural actions");
+
+    // Finish block with zero logs -> sparse data limitation, repeat first, recovery NOT first, Create new program present.
+    await finishBlock(page);
+    await openReview(page);
+    const sparseInfo = await page.evaluate(() => ({
+      limitation: document.querySelector("#reviewPanel [data-review-limitation]")?.getAttribute("data-review-limitation") || null,
+      actions: [...document.querySelectorAll("#reviewPanel [data-review-action]")].map((b) => ({
+        kind: b.dataset.reviewAction,
+        text: b.textContent.trim(),
+      })),
+    }));
+    check(sparseInfo.limitation === "no-sessions", "sparse pt-BR Review explains the data limitation", sparseInfo);
+    check(sparseInfo.actions[0]?.kind === "repeat", "sparse pt-BR Review puts literal repeat first, not recovery", sparseInfo.actions);
+    check(!sparseInfo.actions.some((a) => a.kind === "generate-next-block"),
+      "sparse pt-BR Review does not offer generate-next-block", sparseInfo.actions);
+    check(sparseInfo.actions.some((a) => a.kind === "new-program" && /Criar novo treino/.test(a.text)),
+      "pt-BR Review offers Criar novo treino directly", sparseInfo.actions);
+    check(sparseInfo.actions.some((a) => a.kind === "recovery-week"),
+      "recovery remains choosable even when not prioritized", sparseInfo.actions);
+
+    // Seed mixed results in the completed block and reload Review.
+    const beforeLog = await seedComparableBlockLog(page, "mixed");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(page, { base: BASE });
+    await openReview(page);
+    const mixedInfo = await page.evaluate(() => ({
+      primary: document.querySelector("#reviewPanel [data-review-primary]")?.getAttribute("data-review-primary") || null,
+      actions: [...document.querySelectorAll("#reviewPanel [data-review-action]")].map((b) => ({
+        kind: b.dataset.reviewAction,
+        text: b.textContent.trim(),
+      })),
+    }));
+    check(mixedInfo.primary === "generate-next-block" && mixedInfo.actions[0]?.kind === "generate-next-block" &&
+      /Gerar meu próximo bloco/.test(mixedInfo.actions[0].text),
+      "pt-BR mixed results make Gerar meu próximo bloco the primary first path", mixedInfo);
+    check(mixedInfo.actions.some((a) => a.kind === "new-program" && /Criar novo treino/.test(a.text)),
+      "pt-BR mixed results also offer Criar novo treino distinctly", mixedInfo);
+
+    // Test Criar novo treino opens onboarding and cancelling leaves active program untouched.
+    const snapshotBeforeFresh = await state(page);
+    await page.locator('[data-review-action="new-program"]').click();
+    await page.locator("#onboarding.view.active").waitFor({ state: "visible", timeout: 10000 });
+    await page.evaluate(() => window.closeOnboarding?.());
+    const snapshotAfterFreshCancel = await state(page);
+    check(snapshotAfterFreshCancel.programMeta.id === snapshotBeforeFresh.programMeta.id &&
+      (snapshotAfterFreshCancel.programHistory || []).length === 0,
+      "cancelling Criar novo treino leaves the active program untouched and unarchived");
+
+    // Open Gerar meu próximo bloco -> preview -> edit -> return to preview -> cancel (no mutation/archive).
+    await openReview(page);
+    await page.locator('[data-review-action="generate-next-block"]').click();
+    await page.locator("[data-preview-confirm]").waitFor({ state: "visible", timeout: 15000 });
+    const previewText = await page.locator("#reviewPanel").innerText();
+    check(/Proposta para o próximo bloco/i.test(previewText) && /Sinalizados para sua revisão/i.test(previewText),
+      "pt-BR next-block preview shows proposal, flagged lifts, and assessment", previewText.slice(0, 400));
+
+    await page.locator("[data-next-block-edit]").click();
+    await page.locator('#reviewProposalEditor [data-role="editor"][data-layout="review"]').waitFor({ state: "visible", timeout: 10000 });
+    const firstRowId = await page.locator('#reviewProposalEditor [data-role="exercise-row"]').first().getAttribute("data-id");
+    await page.locator(`#reviewProposalEditor [data-role="exercise-row"][data-id="${firstRowId}"]`).click();
+    await page.locator(`${SHEET}.is-open [data-pe-sheet="exercise"][data-id="${firstRowId}"]`).waitFor({ state: "visible", timeout: 10000 });
+    await page.locator(`${SHEET} [data-role="sets-step"][data-delta="1"]`).click();
+    await page.waitForFunction(() => {
+      const editor = document.querySelector('#reviewProposalEditor [data-role="editor"][data-layout="review"]');
+      return !!editor && editor.getAttribute("aria-busy") !== "true";
+    }, undefined, { timeout: 10000 });
+    await closeEditorSheet(page);
+    await page.locator("[data-next-block-edit-done]").click();
+    await page.locator("[data-next-block-edited]").waitFor({ state: "visible", timeout: 15000 });
+    const afterEditBeforeConfirm = await state(page);
+    check(afterEditBeforeConfirm.programMeta.id === snapshotBeforeFresh.programMeta.id &&
+      (afterEditBeforeConfirm.programHistory || []).length === 0,
+      "editing the next-block proposal leaves the active program untouched and unarchived");
+
+    // Cancel returns to Review with zero mutation/archive.
+    await page.locator("[data-flow-cancel]").click();
+    await page.locator('[data-review-action="generate-next-block"]').waitFor({ state: "visible", timeout: 10000 });
+    const afterCancel = await state(page);
+    check(afterCancel.programMeta.id === snapshotBeforeFresh.programMeta.id &&
+      (afterCancel.programHistory || []).length === 0 &&
+      JSON.stringify(afterCancel.programMeta.programDefinition) === JSON.stringify(snapshotBeforeFresh.programMeta.programDefinition),
+      "cancelling the next-block preview leaves active program and history untouched");
+
+    // Re-open, confirm with transient IDB fault, retry -> settles with 1 archive, 1 new block, history intact, 1 telemetry event.
+    await spyTransitionTelemetry(page);
+    await page.locator('[data-review-action="generate-next-block"]').click();
+    await page.locator("[data-preview-confirm]").waitFor({ state: "visible", timeout: 15000 });
+    const nextBlockProposal = await page.evaluate(() => window.__repforgeProgressReview.flow().proposal);
+    await failIdbWrites(page);
+    await page.locator("[data-preview-confirm]").click();
+    await page.locator("#reviewPanel .review__error").waitFor({ state: "visible", timeout: 15000 });
+    await page.evaluate(() => window.__clearReviewIdbFailure());
+    await page.locator("[data-flow-restart]").click();
+    await page.locator("#reviewPanel .review__staged").waitFor({ state: "visible", timeout: 15000 });
+    await flush(page);
+    const afterConfirm = await state(page);
+    const confirmEvents = await page.evaluate(() => window.__reviewTransitionEvents);
+    check(afterConfirm.programMeta.id === nextBlockProposal.successor.programId &&
+      afterConfirm.programMeta.blockId !== snapshotBeforeFresh.programMeta.blockId &&
+      afterConfirm.programHistory.length === 1 &&
+      afterConfirm.log.length === beforeLog.loggedCount,
+      "confirming (with retry) preserves history and starts exactly one new block",
+      { archives: afterConfirm.programHistory.length, logs: afterConfirm.log.length, expectedLogs: beforeLog.loggedCount });
+    check(JSON.stringify(confirmEvents) === JSON.stringify([{ name: "block_transition_chosen", properties: { action: "next_block" } }]),
+      "next-block confirmation emits block_transition_chosen(next_block) once", confirmEvents);
+    await context.close();
+  }
+
+  // 2. English mobile + manual/imported program + missed sessions: no auto-swap/deload, confirms cleanly.
+  {
+    const { context, page } = await freshPage(browser, errors, { locale: "en-US" });
+    await seed(page, { manual: true });
+    await finishBlock(page);
+    const logged = await seedComparableBlockLog(page, "missed");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(page, { base: BASE });
+    await openReview(page);
+    const enActions = await page.evaluate(() =>
+      [...document.querySelectorAll("#reviewPanel [data-review-action]")].map((b) => ({ kind: b.dataset.reviewAction, text: b.textContent.trim() })));
+    check(enActions[0]?.kind === "generate-next-block" && /Generate my next block/.test(enActions[0].text),
+      "English manual program with comparable sessions shows Generate my next block first", enActions);
+    check(enActions.some((a) => a.kind === "new-program" && /Create a new program/.test(a.text)),
+      "English Review offers Create a new program", enActions);
+    const beforeManual = await state(page);
+    await page.locator('[data-review-action="generate-next-block"]').click();
+    await page.locator("[data-preview-confirm]").waitFor({ state: "visible", timeout: 15000 });
+    const manualPreview = await page.locator("#reviewPanel").innerText();
+    check(/missed sessions/i.test(manualPreview) && /No automatic deload or swap/i.test(manualPreview),
+      "English missed-sessions preview explains adherence restraint without auto-deload or auto-swap", manualPreview);
+    await page.locator("[data-preview-confirm]").click();
+    await page.locator("#reviewPanel .review__staged").waitFor({ state: "visible", timeout: 15000 });
+    await flush(page);
+    const afterManual = await state(page);
+    check(afterManual.programMeta.id !== beforeManual.programMeta.id &&
+      afterManual.programHistory.length === 1 &&
+      afterManual.log.length === logged.loggedCount &&
+      JSON.stringify(afterManual.programMeta.programDefinition.deloadCycles) === JSON.stringify(beforeManual.programMeta.programDefinition.deloadCycles),
+      "manual program confirms one new block preserving history and without auto-deload");
+    await context.close();
+  }
+
+  // 3. Genuine multi-pattern decline prioritizes recovery while keeping next-block and fresh program accessible.
+  {
+    const { context, page } = await freshPage(browser, errors, { locale: "en-US" });
+    await seed(page);
+    await finishBlock(page);
+    await seedComparableBlockLog(page, "recovery");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(page, { base: BASE });
+    await openReview(page);
+    const recInfo = await page.evaluate(() => ({
+      primary: document.querySelector("#reviewPanel [data-review-primary]")?.getAttribute("data-review-primary") || null,
+      actions: [...document.querySelectorAll("#reviewPanel [data-review-action]")].map((b) => ({
+        kind: b.dataset.reviewAction,
+        text: b.textContent.trim(),
+      })),
+    }));
+    check(recInfo.primary === "recovery-week" && recInfo.actions[0]?.kind === "recovery-week",
+      "multi-pattern decline prioritizes recovery week as the first path", recInfo);
+    check(recInfo.actions.some((a) => a.kind === "generate-next-block") &&
+      recInfo.actions.some((a) => a.kind === "new-program"),
+      "recovery-priority Review still keeps generate-next-block and Create a new program accessible", recInfo);
+    await context.close();
+  }
 }
 
 async function main() {
@@ -1017,6 +1282,7 @@ async function main() {
     await checkNothingChangedFailure(browser, errors);
     await checkConfirmStaysDisabledInFlight(browser, errors, { journalFault: false });
     await checkConfirmStaysDisabledInFlight(browser, errors, { journalFault: true });
+    await checkNextBlockReviewJourneys(browser, errors);
 
     check(errors.length === 0, "no page errors during the Review journeys", errors);
   } catch (error) {

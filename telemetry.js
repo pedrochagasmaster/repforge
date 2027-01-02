@@ -195,7 +195,7 @@
     workout_discarded: event({ stage: values("before_set", "working"), cause: values("program_edit") }, "Workout in progress discarded", "once_per_session"),
     session_summary_viewed: event({}, "Completed-session summary opened", "once_per_session"),
     block_review_viewed: event({ completion: values("early", "partial", "complete", "extended") }, "Block review opened", "repeatable"),
-    block_transition_chosen: event({ action: values("repeat", "schedule_repair", "reduce_volume", "recovery_week", "guided_edit", "new_program") }, "Block transition committed", "repeatable"),
+    block_transition_chosen: event({ action: values("next_block", "repeat", "schedule_repair", "reduce_volume", "recovery_week", "guided_edit", "new_program") }, "Block transition committed", "repeatable"),
     active_program_edited: event({ outcome: values("saved", "discarded_workout") }, "Active program edit saved", "repeatable"),
     settings_changed: event({ setting: values("language", "unit", "rir_mode", "rest_timer", "voice", "notifications", "progression", "theme") }, "Setting changed", "repeatable"),
 

@@ -486,6 +486,390 @@
     return { ok: true, value: next };
   }
 
+  // ---- History-aware next-block proposal (Issue #1106) --------------------
+  // Derives one editable successor ProgramDefinition from the current program
+  // and comparable logged outcomes. Keeps working exercises in place, flags
+  // stalls/declines for review, preserves unsupported/manual prescriptions,
+  // and never auto-substitutes or auto-deloads from missed sessions or a
+  // decline alone. Returns structured codes and counts only (no UI copy).
+  const NEXT_BLOCK_MAX_VOLUME_ADDS = 2;
+  const NEXT_BLOCK_ADD_SET_CEILING = 3;
+  const NEXT_BLOCK_TRIM_SET_FLOOR = 4;
+  const NEXT_BLOCK_SOLID_ADHERENCE = 0.75;
+  const NEXT_BLOCK_LOW_ADHERENCE = 0.6;
+  const NEXT_BLOCK_UNDER_TARGET_RATIO = 0.7;
+
+  /** @param {any} slot @param {Set<number>} deloadSet */
+  function regularCyclesOf(slot, deloadSet) {
+    return (slot.prescriptionsByCycle || []).filter((/** @type {any} */ cycle) =>
+      !deloadSet.has(cycle.cycleIndex) && !(cycle.sets || []).every((/** @type {any} */ set) => set.provenance?.deload === true));
+  }
+
+  /** @param {any} slot @param {Set<number>} deloadSet */
+  function isSupportedNextBlockSlot(slot, deloadSet) {
+    const cycles = regularCyclesOf(slot, deloadSet);
+    if (!cycles.length) return false;
+    return cycles.every((/** @type {any} */ cycle) => Array.isArray(cycle.sets) && cycle.sets.length > 0 && cycle.sets.every((/** @type {any} */ set) =>
+      set.status === "ready" && typeof set.rir === "number" && Number.isFinite(set.rir) && set.rir >= 0 && set.rir <= 6));
+  }
+
+  /** @param {any} slot @param {any} catalog */
+  function slotMuscleTokens(slot, catalog) {
+    const tokens = new Set();
+    const index = catalog?.uuidIndex || {};
+    for (const id of slot.musclePurposeIds || []) {
+      const name = index[id]?.name;
+      if (typeof name === "string" && name.trim()) tokens.add(name.trim().toLowerCase());
+    }
+    if (typeof slot.manualAttribution?.primary === "string" && slot.manualAttribution.primary.trim()) {
+      tokens.add(slot.manualAttribution.primary.trim().toLowerCase());
+    }
+    if (!tokens.size && catalog?.exercises) {
+      const ex = catalog.exercises.find((/** @type {any} */ item) => item.id === slot.exerciseId);
+      for (const id of ex?.primaryFeatureMuscle || []) {
+        const name = index[id]?.name;
+        if (typeof name === "string" && name.trim()) tokens.add(name.trim().toLowerCase());
+      }
+    }
+    return tokens;
+  }
+
+  /** @param {any} slot @param {Set<number>} deloadSet */
+  function medianRirOfSlot(slot, deloadSet) {
+    const cycles = regularCyclesOf(slot, deloadSet);
+    const values = cycles.flatMap((/** @type {any} */ cycle) => cycle.sets.map((/** @type {any} */ set) => set.rir)).filter((/** @type {any} */ v) => Number.isFinite(v));
+    if (!values.length) return null;
+    values.sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
+    return values[Math.floor(values.length / 2)];
+  }
+
+  /** @param {any} slot @param {Set<number>} deloadSet */
+  function easeSlotEffort(slot, deloadSet) {
+    const cycles = regularCyclesOf(slot, deloadSet);
+    const beforeRir = medianRirOfSlot(slot, deloadSet);
+    if (beforeRir === null || beforeRir > 1) return { applied: false };
+    let changed = false;
+    for (const cycle of cycles) {
+      for (const set of cycle.sets) {
+        if (set.rir <= 1) {
+          set.rir = Math.min(3, set.rir + 1);
+          set.provenance = { ...set.provenance, source: "lifter_review" };
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return { applied: false };
+    return { applied: true, beforeRir, afterRir: medianRirOfSlot(slot, deloadSet) };
+  }
+
+  /** @param {any} slot @param {any} day @param {Set<number>} deloadSet @param {any} limits @param {any} compiler @param {any} catalog */
+  function tryAddVolumeSet(slot, day, deloadSet, limits, compiler, catalog) {
+    const cycles = regularCyclesOf(slot, deloadSet);
+    const beforeSets = cycles[0]?.sets?.length || 0;
+    if (beforeSets < 1 || beforeSets > NEXT_BLOCK_ADD_SET_CEILING) return { applied: false, blockedByTime: false };
+    const snapshot = copyJson(slot.prescriptionsByCycle, "prescriptionsByCycle");
+    for (const cycle of cycles) {
+      if (cycle.sets.length >= 8) continue;
+      const last = cycle.sets[cycle.sets.length - 1];
+      const nextIndex = cycle.sets.length + 1;
+      cycle.sets.push({
+        ...copyJson(last, "set"),
+        id: `set-${slot.id}-nb-${cycle.cycleIndex}-${nextIndex}`,
+        cycleIndex: cycle.cycleIndex,
+        setIndex: nextIndex,
+        provenance: { ...copyJson(last.provenance, "provenance"), source: "lifter_review" },
+      });
+    }
+    const overCeiling = cycles.some((/** @type {any} */ cycle) => {
+      const cap = Math.max(limits.ceilingSeconds, limits.baselineSeconds.get(cycle.cycleIndex) || 0);
+      return compiler.estimateDaySeconds(day, cycle.cycleIndex, catalog) > cap;
+    });
+    if (overCeiling) {
+      slot.prescriptionsByCycle = snapshot;
+      return { applied: false, blockedByTime: true };
+    }
+    return { applied: true, blockedByTime: false, beforeSets, afterSets: cycles[0].sets.length };
+  }
+
+  /** @param {any} slot @param {Set<number>} deloadSet */
+  function tryTrimVolumeSet(slot, deloadSet) {
+    if (PROTECTED_ROLE.test(slot.role)) return { applied: false };
+    const cycles = regularCyclesOf(slot, deloadSet);
+    const beforeSets = cycles[0]?.sets?.length || 0;
+    if (beforeSets < NEXT_BLOCK_TRIM_SET_FLOOR) return { applied: false };
+    let changed = false;
+    for (const cycle of cycles) {
+      if (cycle.sets.length >= NEXT_BLOCK_TRIM_SET_FLOOR) {
+        cycle.sets.pop();
+        changed = true;
+      }
+    }
+    return changed ? { applied: true, beforeSets, afterSets: cycles[0].sets.length } : { applied: false };
+  }
+
+  /** @param {any[]} slotSummaries @param {Set<string>} unsupportedIds */
+  function buildStartingLoadAssessment(slotSummaries, unsupportedIds) {
+    let carriedCount = 0;
+    let unanchoredCount = 0;
+    const details = [];
+    for (const entry of slotSummaries) {
+      if (unsupportedIds.has(entry.slotId)) continue;
+      if (entry.hasStartingLoadAnchor) {
+        carriedCount += 1;
+        details.push({
+          slotId: entry.slotId,
+          exerciseId: entry.exerciseId,
+          recommendedLoadKg: Number.isFinite(entry.recommendedLoadKg) ? entry.recommendedLoadKg : null,
+          latestLoadKg: Number.isFinite(entry.latestLoadKg) ? entry.latestLoadKg : null,
+          direction: entry.loadStepDirection || null,
+        });
+      } else {
+        unanchoredCount += 1;
+      }
+    }
+    const status = carriedCount > 0 && unanchoredCount === 0 ? "history_carried"
+      : carriedCount > 0 ? "partial_history" : "preserved";
+    return { status, carriedCount, unanchoredCount, unsupportedCount: unsupportedIds.size, details };
+  }
+
+  /** @param {any[]} muscles */
+  function selectUnderTargetMuscles(muscles) {
+    const valid = (Array.isArray(muscles) ? muscles : []).filter((/** @type {any} */ m) => m && typeof m.muscle === "string" && Number(m.planned) > 0);
+    const under = valid
+      .filter((/** @type {any} */ m) => Number(m.completed) / Number(m.planned) < NEXT_BLOCK_UNDER_TARGET_RATIO)
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => (Number(a.completed) / Number(a.planned)) - (Number(b.completed) / Number(b.planned)) || a.muscle.localeCompare(b.muscle))
+      .map((/** @type {any} */ m) => m.muscle);
+    return { valid, under };
+  }
+
+  /** @param {any} next @param {Set<number>} deloadSet @param {Map<string, any>} summaryBySlot @param {Set<string>} underSet @param {any} catalog */
+  function collectNextBlockCandidates(next, deloadSet, summaryBySlot, underSet, catalog) {
+    const candidates = [];
+    for (const day of next.days) {
+      if (day.kind !== "training") continue;
+      for (const slot of day.slots) {
+        if (!isSupportedNextBlockSlot(slot, deloadSet)) continue;
+        const fact = summaryBySlot.get(slot.id);
+        if (!fact || fact.outcome !== "improved" || fact.stalled || fact.recurringFatigue) continue;
+        const sets = regularCyclesOf(slot, deloadSet)[0]?.sets?.length || 0;
+        if (sets > NEXT_BLOCK_ADD_SET_CEILING) continue;
+        const tokens = slotMuscleTokens(slot, catalog);
+        const hitsUnder = [...tokens].some((token) => underSet.has(token));
+        candidates.push({ day, slot, hitsUnder, isAccessory: /Accessory$/.test(slot.role), tokens });
+      }
+    }
+    candidates.sort((a, b) =>
+      Number(b.hitsUnder) - Number(a.hitsUnder) || Number(a.isAccessory) - Number(b.isAccessory));
+    return candidates;
+  }
+
+  /** @param {any} next @param {Set<number>} deloadSet @param {Map<string, any>} summaryBySlot @param {any} options */
+  function applyNextBlockVolumeAdds(next, deloadSet, summaryBySlot, options) {
+    const { underSet, compiler, catalog, ceilingSeconds, baselineByDay } = options;
+    const volumeChanges = [];
+    const prioritizedMuscles = new Set();
+    const addedDays = new Set();
+    let blockedByTime = false;
+    const candidates = collectNextBlockCandidates(next, deloadSet, summaryBySlot, underSet, catalog);
+    for (const candidate of candidates) {
+      if (volumeChanges.length >= NEXT_BLOCK_MAX_VOLUME_ADDS) break;
+      if (addedDays.has(candidate.day.id)) continue;
+      const limits = { ceilingSeconds, baselineSeconds: baselineByDay.get(candidate.day.id) };
+      const added = tryAddVolumeSet(candidate.slot, candidate.day, deloadSet, limits, compiler, catalog);
+      if (added.blockedByTime) { blockedByTime = true; continue; }
+      if (!added.applied) continue;
+      addedDays.add(candidate.day.id);
+      for (const token of candidate.tokens) if (underSet.has(token)) prioritizedMuscles.add(token);
+      volumeChanges.push({
+        slotId: candidate.slot.id,
+        exerciseId: candidate.slot.exerciseId,
+        beforeSets: added.beforeSets,
+        afterSets: added.afterSets,
+        delta: 1,
+        reason: candidate.hitsUnder ? "improved_under_target_muscle" : "improved_with_headroom",
+      });
+    }
+    return { volumeChanges, prioritizedMuscles: [...prioritizedMuscles], blockedByTime };
+  }
+
+  /** @param {any} next @param {Set<number>} deloadSet @param {Map<string, any>} summaryBySlot */
+  function applyNextBlockVolumeTrims(next, deloadSet, summaryBySlot) {
+    const trims = [];
+    for (const slot of trainingSlots(next)) {
+      if (!isSupportedNextBlockSlot(slot, deloadSet)) continue;
+      const fact = summaryBySlot.get(slot.id);
+      if (!fact || fact.outcome !== "declined" || !fact.recurringFatigue) continue;
+      const trimmed = tryTrimVolumeSet(slot, deloadSet);
+      if (!trimmed.applied) continue;
+      trims.push({
+        slotId: slot.id,
+        exerciseId: slot.exerciseId,
+        beforeSets: trimmed.beforeSets,
+        afterSets: trimmed.afterSets,
+        delta: -1,
+        reason: "declined_with_fatigue",
+      });
+    }
+    return trims;
+  }
+
+  /** @param {any} next @param {Set<number>} deloadSet @param {Map<string, any>} summaryBySlot @param {any} options */
+  function applyNextBlockVolume(next, deloadSet, summaryBySlot, options) {
+    const { lowAdherence, solidAdherence, underSet, compiler, catalog } = options;
+    const ceilingSeconds = Number.isFinite(next.request?.timeCeilingMinutes)
+      ? next.request.timeCeilingMinutes * 60 : Infinity;
+    const baselineByDay = new Map();
+    for (const day of next.days) {
+      if (day.kind !== "training") continue;
+      const map = new Map();
+      for (let cycleIndex = 1; cycleIndex <= next.cycles; cycleIndex += 1) {
+        map.set(cycleIndex, compiler.estimateDaySeconds(day, cycleIndex, catalog));
+      }
+      baselineByDay.set(day.id, map);
+    }
+    const added = solidAdherence
+      ? applyNextBlockVolumeAdds(next, deloadSet, summaryBySlot, { underSet, compiler, catalog, ceilingSeconds, baselineByDay })
+      : { volumeChanges: [], prioritizedMuscles: [], blockedByTime: false };
+    const trims = lowAdherence ? [] : applyNextBlockVolumeTrims(next, deloadSet, summaryBySlot);
+    return {
+      volumeChanges: [...added.volumeChanges, ...trims],
+      prioritizedMuscles: added.prioritizedMuscles,
+      blockedByTime: added.blockedByTime,
+    };
+  }
+
+  /** @param {any} next @param {Set<number>} deloadSet @param {Map<string, any>} summaryBySlot */
+  function analyzeNextBlockSlots(next, deloadSet, summaryBySlot) {
+    const keptWorking = [];
+    const flagged = [];
+    const preservedUnsupported = [];
+    const unsupportedIds = new Set();
+    const effortChanges = [];
+    let supportedCount = 0;
+    for (const slot of trainingSlots(next)) {
+      const fact = summaryBySlot.get(slot.id) || null;
+      const supported = isSupportedNextBlockSlot(slot, deloadSet);
+      if (supported) supportedCount += 1;
+      else {
+        unsupportedIds.add(slot.id);
+        preservedUnsupported.push({ slotId: slot.id, exerciseId: slot.exerciseId });
+      }
+      const isDeclined = fact?.outcome === "declined";
+      const isStalled = fact?.stalled === true;
+      if (isDeclined || isStalled) {
+        const flags = [];
+        if (isStalled) flags.push("stalled");
+        if (isDeclined) flags.push("declined");
+        flagged.push({
+          slotId: slot.id,
+          exerciseId: slot.exerciseId,
+          flags,
+          outcome: fact?.outcome || null,
+          evidenceCount: Number.isInteger(fact?.evidenceCount) ? fact.evidenceCount : 0,
+        });
+        if (supported && Number.isFinite(fact?.medianRir) && fact.medianRir <= 0.5) {
+          const eased = easeSlotEffort(slot, deloadSet);
+          if (eased.applied) {
+            effortChanges.push({
+              slotId: slot.id,
+              exerciseId: slot.exerciseId,
+              beforeRir: eased.beforeRir,
+              afterRir: eased.afterRir,
+              reason: isStalled ? "stalled_near_failure" : "declined_near_failure",
+            });
+          }
+        }
+      } else if (fact?.outcome === "improved" || fact?.outcome === "maintained") {
+        keptWorking.push({ slotId: slot.id, exerciseId: slot.exerciseId, outcome: fact.outcome });
+      }
+    }
+    return { keptWorking, flagged, preservedUnsupported, unsupportedIds, effortChanges, supportedCount };
+  }
+
+  /** @param {any} analysis @param {any} volumeResult @param {any} context */
+  function buildNextBlockPlan(analysis, volumeResult, context) {
+    const { keptWorking, flagged, preservedUnsupported, unsupportedIds, effortChanges, supportedCount } = analysis;
+    const { volumeChanges, prioritizedMuscles, blockedByTime } = volumeResult;
+    const { slotSummaries, evidence, adherenceRatio, lowAdherence, validMuscles, underTargetMuscles } = context;
+    const hasAdds = volumeChanges.some((/** @type {any} */ c) => c.delta > 0);
+    const hasTrims = volumeChanges.some((/** @type {any} */ c) => c.delta < 0);
+    const volumeStatus = hasAdds && hasTrims ? "adjusted"
+      : hasAdds ? "increased"
+      : hasTrims ? "trimmed"
+      : supportedCount === 0 ? "unsupported"
+      : lowAdherence ? "limited_by_adherence"
+      : blockedByTime ? "limited_by_time" : "kept";
+    const muscleStatus = !validMuscles.length ? "unsupported"
+      : lowAdherence && underTargetMuscles.length ? "adherence_gap"
+      : prioritizedMuscles.length ? "rebalanced"
+      : underTargetMuscles.length ? "under_target" : "balanced";
+    const effortStatus = supportedCount === 0 ? "unsupported" : effortChanges.length ? "adjusted" : "kept";
+    return {
+      keptWorking,
+      flagged,
+      volumeChanges,
+      effortChanges,
+      preservedUnsupported,
+      hasChanges: volumeChanges.length > 0 || effortChanges.length > 0,
+      assessment: {
+        startingLoads: buildStartingLoadAssessment(slotSummaries, unsupportedIds),
+        effortTargets: { status: effortStatus, adjustedCount: effortChanges.length, keptCount: supportedCount - effortChanges.length, unsupportedCount: unsupportedIds.size },
+        volume: { status: volumeStatus, addedCount: volumeChanges.filter((/** @type {any} */ c) => c.delta > 0).length, trimmedCount: volumeChanges.filter((/** @type {any} */ c) => c.delta < 0).length, keptCount: supportedCount - volumeChanges.length },
+        muscleDistribution: { status: muscleStatus, underTargetMuscles, prioritizedMuscles },
+      },
+      evidence: {
+        completedSessions: Number.isInteger(evidence.completedSessions) ? evidence.completedSessions : 0,
+        plannedSessions: Number.isInteger(evidence.plannedSessions) ? evidence.plannedSessions : 0,
+        adherenceRatio,
+        comparableLifts: slotSummaries.filter((/** @type {any} */ s) => s.evidenceState === "sufficient").length,
+        improved: slotSummaries.filter((/** @type {any} */ s) => s.outcome === "improved").length,
+        maintained: slotSummaries.filter((/** @type {any} */ s) => s.outcome === "maintained").length,
+        declined: slotSummaries.filter((/** @type {any} */ s) => s.outcome === "declined").length,
+      },
+    };
+  }
+
+  /** @param {any} input */
+  function planNextBlock(input) {
+    /** @type {any} */
+    let copied;
+    try { copied = copyJson(input, "input"); } catch { return resultInvalid("next_block_input_invalid"); }
+    if (!plainRecord(copied) || !plainRecord(copied.evidence)) return resultInvalid("next_block_input_invalid");
+    const catalog = catalogFrom(copied.catalogSnapshot);
+    const custom = Array.isArray(copied.customExerciseDefinitions) ? copied.customExerciseDefinitions : [];
+    /** @type {any} */
+    const current = validateProgramDefinition(copied.programDefinition, custom, catalog);
+    if (!current.ok) return resultInvalid(current.code);
+    const evidence = copied.evidence;
+    if (evidence.eligible !== true) {
+      return unavailable("insufficient_evidence", { reason: String(evidence.limitationReason || "sparse-data") });
+    }
+    const compiler = compilerApi();
+    const next = copyJson(current.value, "programDefinition");
+    const deloadSet = new Set(Array.isArray(next.deloadCycles) ? next.deloadCycles : []);
+    const slotSummaries = Array.isArray(evidence.slots) ? evidence.slots : [];
+    const summaryBySlot = new Map(slotSummaries.map((/** @type {any} */ entry) => [entry.slotId, entry]));
+    const adherenceRatio = Number.isFinite(evidence.adherenceRatio) ? evidence.adherenceRatio : null;
+    const lowAdherence = adherenceRatio !== null && adherenceRatio < NEXT_BLOCK_LOW_ADHERENCE;
+    const solidAdherence = adherenceRatio === null || adherenceRatio >= NEXT_BLOCK_SOLID_ADHERENCE;
+    const { valid: validMuscles, under: underTargetMuscles } = selectUnderTargetMuscles(evidence.muscles);
+    const underSet = new Set(underTargetMuscles.map((/** @type {string} */ m) => m.toLowerCase()));
+    const analysis = analyzeNextBlockSlots(next, deloadSet, summaryBySlot);
+    const volumeResult = applyNextBlockVolume(next, deloadSet, summaryBySlot, {
+      lowAdherence, solidAdherence, underSet, compiler, catalog,
+    });
+    /** @type {any} */
+    const checked = validateProgramDefinition(next, custom, catalog);
+    if (!checked.ok) return resultInvalid("derived_definition_invalid");
+    const plan = buildNextBlockPlan(analysis, volumeResult, {
+      slotSummaries, evidence, adherenceRatio, lowAdherence, validMuscles, underTargetMuscles,
+    });
+    return {
+      ok: true,
+      value: { programDefinition: checked.value, customExerciseDefinitions: custom, plan },
+    };
+  }
+
   function deriveSuccessor(input) {
     let copied;
     try { copied = copyJson(input, "input"); } catch { return resultInvalid("derive_input_invalid"); }
@@ -862,6 +1246,7 @@
     KIND,
     hashProposal,
     fingerprintProgramDefinition,
+    planNextBlock,
     deriveSuccessor,
     carryDraftEdits,
     carryEdits,

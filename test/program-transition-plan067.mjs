@@ -464,5 +464,168 @@ assert.deepEqual(unidentified.value.programDefinition, threeDays);
 
 console.log("PASS Plan 067 canonical program transition contract");
 
+// Issue #1106: deterministic history-aware next-block planner proofs.
+{
+  const trainingDays = (def) => def.days.filter((d) => d.kind === "training");
+  const allSlots = (def) => trainingDays(def).flatMap((d) => d.slots);
+  const firstRegSets = (slot) => slot.prescriptionsByCycle[0].sets.length;
+  const firstRegRir = (slot) => slot.prescriptionsByCycle[0].sets[0].rir;
+
+  const baseSlots = allSlots(base);
+  const slotA = baseSlots[0];
+  const slotB = baseSlots.find((s) => s.id !== slotA.id && s.prescriptionsByCycle[0].sets.length <= 3) || baseSlots[1];
+  const slotC = baseSlots.find((s) => s.id !== slotA.id && s.id !== slotB.id) || baseSlots[2];
+
+  // 1. Sparse / ineligible evidence is refused without proposing changes.
+  const sparse = Transition.planNextBlock({
+    programDefinition: base,
+    customExerciseDefinitions: [],
+    catalogSnapshot,
+    evidence: { eligible: false, limitationReason: "sparse-data", completedSessions: 1, plannedSessions: 28, adherenceRatio: 0.04, slots: [], muscles: [] },
+  });
+  assert.equal(sparse.ok, false);
+  assert.equal(sparse.status, "unavailable");
+  assert.equal(sparse.code, "insufficient_evidence");
+
+  // 2. Mixed results: keeps working lifts, flags stall/decline, eases RIR near failure, adds bounded set, no auto-swap/deload.
+  const mixedSlots = baseSlots.map((slot) => {
+    if (slot.id === slotA.id) {
+      return { slotId: slot.id, exerciseId: slot.exerciseId, outcome: "improved", evidenceState: "sufficient", evidenceCount: 5, stalled: false, medianRir: 2, hasStartingLoadAnchor: true, recommendedLoadKg: 82.5, latestLoadKg: 80, loadStepDirection: "up", recurringFatigue: false };
+    }
+    if (slot.id === slotB.id) {
+      return { slotId: slot.id, exerciseId: slot.exerciseId, outcome: "declined", evidenceState: "sufficient", evidenceCount: 4, stalled: true, medianRir: 0, hasStartingLoadAnchor: true, recommendedLoadKg: 60, latestLoadKg: 62.5, loadStepDirection: "down", recurringFatigue: false };
+    }
+    return { slotId: slot.id, exerciseId: slot.exerciseId, outcome: "maintained", evidenceState: "sufficient", evidenceCount: 4, stalled: false, medianRir: 2, hasStartingLoadAnchor: true, recommendedLoadKg: 50, latestLoadKg: 50, loadStepDirection: "hold", recurringFatigue: false };
+  });
+  const baseWithLowRir = structuredClone(base);
+  const bSlotCopy = allSlots(baseWithLowRir).find((s) => s.id === slotB.id);
+  for (const cycle of bSlotCopy.prescriptionsByCycle) for (const set of cycle.sets) set.rir = 0;
+
+  const mixed = Transition.planNextBlock({
+    programDefinition: baseWithLowRir,
+    customExerciseDefinitions: [],
+    catalogSnapshot,
+    evidence: {
+      eligible: true,
+      completedSessions: 24,
+      plannedSessions: 28,
+      adherenceRatio: 24 / 28,
+      slots: mixedSlots,
+      muscles: [{ muscle: "Chest", planned: 40, completed: 38 }, { muscle: "Back", planned: 40, completed: 24 }],
+    },
+  });
+  assert.equal(mixed.ok, true, `mixed results plan succeeds: ${mixed.code || ""}`);
+  assert.deepEqual(
+    allSlots(mixed.value.programDefinition).map((s) => s.exerciseId),
+    allSlots(baseWithLowRir).map((s) => s.exerciseId),
+    "mixed results never auto-substitute exercises",
+  );
+  assert.deepEqual(mixed.value.programDefinition.deloadCycles, baseWithLowRir.deloadCycles, "mixed results never auto-insert a deload week");
+  assert.ok(mixed.value.plan.keptWorking.some((item) => item.slotId === slotA.id), "working improved exercise is kept");
+  assert.ok(mixed.value.plan.flagged.some((item) => item.slotId === slotB.id && item.flags.includes("stalled") && item.flags.includes("declined")),
+    "stalled and declined exercise is flagged for review");
+  assert.ok(mixed.value.plan.effortChanges.some((c) => c.slotId === slotB.id && c.afterRir > c.beforeRir),
+    "stalled/declined lift near failure gets eased effort target");
+  assert.equal(firstRegRir(allSlots(mixed.value.programDefinition).find((s) => s.id === slotB.id)), 1);
+  assert.equal(mixed.value.plan.assessment.startingLoads.status, "history_carried");
+
+  // 3. Broad improvement with solid adherence: bounded volume progression (<= 2 lifts, <= 1 per day), zero flagged, no deload.
+  const broadSlots = baseSlots.map((slot) => ({
+    slotId: slot.id, exerciseId: slot.exerciseId, outcome: "improved", evidenceState: "sufficient",
+    evidenceCount: 6, stalled: false, medianRir: 2, hasStartingLoadAnchor: true,
+    recommendedLoadKg: 90, latestLoadKg: 87.5, loadStepDirection: "up", recurringFatigue: false,
+  }));
+  const broad = Transition.planNextBlock({
+    programDefinition: base,
+    customExerciseDefinitions: [],
+    catalogSnapshot,
+    evidence: {
+      eligible: true, completedSessions: 26, plannedSessions: 28, adherenceRatio: 26 / 28,
+      slots: broadSlots, muscles: [{ muscle: "Chest", planned: 40, completed: 40 }, { muscle: "Quads", planned: 40, completed: 40 }],
+    },
+  });
+  assert.equal(broad.ok, true);
+  assert.equal(broad.value.plan.flagged.length, 0);
+  assert.ok(broad.value.plan.volumeChanges.length >= 1 && broad.value.plan.volumeChanges.length <= 2,
+    `broad improvement adds bounded volume (got ${broad.value.plan.volumeChanges.length})`);
+  assert.equal(broad.value.plan.assessment.effortTargets.status, "kept");
+  assert.equal(broad.value.plan.assessment.muscleDistribution.status, "balanced");
+
+  // 4. Missed sessions (low adherence < 60%) with a decline: no auto-swap, no auto-deload, no volume increase.
+  const missedSlots = baseSlots.map((slot, index) => ({
+    slotId: slot.id, exerciseId: slot.exerciseId,
+    outcome: index === 0 ? "improved" : index === 1 ? "declined" : "maintained",
+    evidenceState: "sufficient", evidenceCount: 3, stalled: false, medianRir: 2,
+    hasStartingLoadAnchor: true, recommendedLoadKg: 70, latestLoadKg: 70, loadStepDirection: "hold", recurringFatigue: false,
+  }));
+  const missed = Transition.planNextBlock({
+    programDefinition: base,
+    customExerciseDefinitions: [],
+    catalogSnapshot,
+    evidence: {
+      eligible: true, completedSessions: 10, plannedSessions: 28, adherenceRatio: 10 / 28,
+      slots: missedSlots, muscles: [{ muscle: "Quads", planned: 40, completed: 16 }],
+    },
+  });
+  assert.equal(missed.ok, true);
+  assert.equal(missed.value.plan.volumeChanges.length, 0, "missed sessions never trigger automatic volume jumps or cuts");
+  assert.equal(missed.value.plan.assessment.volume.status, "limited_by_adherence");
+  assert.equal(missed.value.plan.assessment.muscleDistribution.status, "adherence_gap");
+  assert.deepEqual(missed.value.programDefinition.deloadCycles, base.deloadCycles, "missed sessions never auto-deload");
+  assert.deepEqual(
+    allSlots(missed.value.programDefinition).map((s) => s.exerciseId),
+    allSlots(base).map((s) => s.exerciseId),
+    "missed sessions never auto-substitute exercises",
+  );
+
+  // 5. Manual / imported program with an unsupported manual slot preserves the unsupported prescription untouched.
+  const manualDef = structuredClone(base);
+  manualDef.generatorVersion = "manual@1";
+  manualDef.seed = "manual";
+  manualDef.request = {};
+  manualDef.provenance = { source: "manual", policyVersion: "manual@1" };
+  const manualSlot = allSlots(manualDef).find((s) => s.id === slotC.id);
+  for (const cycle of manualSlot.prescriptionsByCycle) {
+    for (const set of cycle.sets) {
+      set.status = "manual";
+      set.rir = null;
+      set.provenance = { source: "manual", policyVersion: "manual@1" };
+    }
+  }
+  const manualBefore = JSON.stringify(manualSlot);
+  const manualPlan = Transition.planNextBlock({
+    programDefinition: manualDef,
+    customExerciseDefinitions: [],
+    catalogSnapshot,
+    evidence: {
+      eligible: true, completedSessions: 22, plannedSessions: 24, adherenceRatio: 22 / 24,
+      slots: broadSlots, muscles: [{ muscle: "Chest", planned: 30, completed: 30 }],
+    },
+  });
+  assert.equal(manualPlan.ok, true, `manual/imported program plans cleanly: ${manualPlan.code || ""}`);
+  assert.ok(manualPlan.value.plan.preservedUnsupported.some((item) => item.slotId === slotC.id),
+    "unsupported manual slot is explicitly reported as preserved");
+  assert.equal(
+    JSON.stringify(allSlots(manualPlan.value.programDefinition).find((s) => s.id === slotC.id)),
+    manualBefore,
+    "unsupported manual prescription stays byte-identical",
+  );
+  // Proposal round-trips cleanly through createReplacementProposal + validateProposal + commitRecord.
+  const manualProposal = await Transition.createReplacementProposal({
+    transitionId: "transition-next-block-manual",
+    createdAt: "2026-10-06T10:00:00.000Z",
+    predecessor: { programId: "manual-prev", durableRevision: 5, programDefinition: manualDef, customExerciseDefinitions: [] },
+    successor: { programId: "manual-next", programDefinition: manualPlan.value.programDefinition, customExerciseDefinitions: [] },
+    catalogSnapshot,
+  });
+  assert.equal(manualProposal.ok, true);
+  const validated = await Transition.validateProposal(manualProposal.proposal, {
+    predecessor: { programId: "manual-prev", durableRevision: 5, programDefinition: manualDef, customExerciseDefinitions: [] },
+    catalogSnapshot,
+  });
+  assert.equal(validated.ok, true, "next-block replacement proposal validates cleanly against predecessor");
+  assert.equal(firstRegSets(allSlots(manualPlan.value.programDefinition).find((s) => s.id === slotC.id)), firstRegSets(manualSlot));
+}
+
 // Plan 086 slice 3: the received program's slot diff, in the same transition lane.
 await import("./program-handoff-diff.mjs");
