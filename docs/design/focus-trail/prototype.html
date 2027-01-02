@@ -11,31 +11,38 @@
 body{margin:0;display:flex;justify-content:center;background:#8883}
 /* Two flat planes: a cream ground where the load lives, and one white sheet floating over it. No bevels, no grooves, no gradients.
    What feels physical is what moves: the sheet, the marker and the keys keep their identity from one step to the next. */
-.foco{--chao:#F1E8DD;--papel:rgba(255,255,255,.88);--branco:#FFFFFF;--tinta:#1B1A17;--suave:#6A645B;--toque:rgba(140,92,34,.115);--aqui:#F1E8DD;--vago:rgba(64,42,16,.2);--laranja:#E04E14;--link:#A93B0C;--veu:rgba(40,28,14,.34);--ar:0 10px 40px rgba(74,44,14,.09);--mola:cubic-bezier(.22,1,.36,1)}
-.foco.escuro{--chao:#201C18;--papel:rgba(62,56,49,.82);--branco:#3F3932;--tinta:#F5F1EA;--suave:#BFB7AB;--toque:rgba(255,244,228,.09);--aqui:rgba(255,244,228,.11);--vago:rgba(255,244,228,.28);--laranja:#F2703B;--link:#FF9355;--veu:rgba(0,0,0,.55);--ar:0 10px 40px rgba(0,0,0,.3)}
+.foco{--chao:#F1E8DD;--papel:#FFF;--branco:#FFFFFF;--tinta:#1B1A17;--suave:#6A645B;--toque:rgba(140,92,34,.115);--aqui:#F1E8DD;--vago:rgba(64,42,16,.2);--laranja:#E04E14;--link:#A93B0C;--veu:rgba(74,40,14,.42);--ar:0 10px 40px rgba(74,44,14,.09);--mola:cubic-bezier(.22,1,.36,1)}
+.foco.escuro{--chao:#201C18;--papel:#3A342E;--branco:#3F3932;--tinta:#F5F1EA;--suave:#BFB7AB;--toque:rgba(255,244,228,.09);--aqui:rgba(255,244,228,.11);--vago:rgba(255,244,228,.28);--laranja:#F2703B;--link:#FF9355;--veu:rgba(0,0,0,.55);--ar:0 10px 40px rgba(0,0,0,.3)}
 .foco{container:foco/size;isolation:isolate;background:var(--chao);--aro:rgba(64,42,16,.4)}.foco.escuro{--aro:rgba(255,244,228,.42)}
 /* the ground tells the moment, as in Hoje: cream to get ready; after a set the heat floods it, and the rest is that heat going down */
-.foco .terra{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#34160B;opacity:0;transition:opacity .45s}.foco .nivel{position:absolute;inset:0;background:#B8380B;transition:transform 1s linear}
+.foco{--fogo:#B8380B;--fundo:#2C1109}.foco.escuro{--fogo:#9A2E09;--fundo:#160B07}
+.foco .terra{position:absolute;inset:0;z-index:-1;overflow:hidden;background:var(--fundo);opacity:0;transition:opacity .45s}.foco .nivel{position:absolute;inset:0;background:var(--fogo);transition:transform 1s linear}
+/* its edge is the hottest part, and has a handle */
+.foco.desce .nivel{box-shadow:0 -1px 0 1px #FF7A3D,0 -6px 46px rgba(255,98,36,.5)}.foco.mao .nivel{transition:none}
+.foco .alcaN{position:absolute;right:28px;top:-3px;width:32px;height:6px;border-radius:3px;background:#FFF6EA;opacity:0;transition:opacity .3s,transform .3s var(--mola)}.foco.desce .alcaN{opacity:1}.foco.mao .alcaN{transform:scale(1.25)}
 .foco.quente .terra{opacity:1}.foco.enche .nivel,.foco:not(.quente) .nivel{transition:transform .8s var(--mola)}
-.foco.quente>header,.foco.quente>.miolo{--tinta:#FFF6EA;--suave:rgba(255,246,234,.88);--branco:rgba(255,238,220,.2);--toque:rgba(255,238,220,.24);--vago:rgba(255,238,220,.5);--aro:rgba(255,238,220,.6);--laranja:#FFB183;color:var(--tinta)}
-.foco.quente .guia{background:#FFF6EA}.foco.quente .serie.agora,.foco.recua .serie.nela{color:#34160B}.foco .serie.nela{font-weight:600}.foco.enche:not(.recua) .guia{opacity:0}.foco.quente .papel{--papel:#FFF}.foco.quente.escuro .papel{--papel:#3A322B}.foco.quente .papel::before{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 -8px 40px rgba(40,10,0,.18)}
+.foco.quente>header,.foco.quente>.miolo{--tinta:#FFF6EA;--suave:rgba(255,246,234,.88);--branco:#FFF6EA;--nele:#34160B;--toque:rgba(255,238,220,.24);--vago:rgba(255,238,220,.5);--aro:rgba(255,238,220,.6);--laranja:#FFB183;color:var(--tinta)}
+.foco.quente .guia{background:#FFF6EA}.foco.quente .serie.agora,.foco.revisa .serie.nela{color:#34160B}.foco .serie.nela{font-weight:600}.foco.fecha .guia{opacity:0}.foco.fecha .serie.feita:not(.ponto){background:var(--toque)!important}.foco.quente.escuro .papel{--papel:#2B241F}.foco.quente .papel::before{box-shadow:0 -8px 40px rgba(40,10,0,.18)}
 .foco button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .foco button:focus-visible,.foco .regua:focus-visible{outline:2px solid var(--tinta);outline-offset:3px}
 .foco .toca{transition:transform .5s var(--mola),background-color .3s,color .3s}
 .foco .toca:active{transform:scale(.94);transition-duration:.09s}
 .foco .principal.toca:active{transform:scale(.975)}
-.foco .topo{display:flex;align-items:center;height:64px;padding:12px 8px 0 6px}
+.foco .topo{display:flex;align-items:center;gap:4px;height:68px;padding:12px 12px 0}
+.foco [data-bola]{position:relative;border-radius:50%}.foco [data-bola]::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:50%;background:var(--toque)}.foco .topo{isolation:isolate}
+.foco .meioT{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}.foco .lugar{margin:1px 0 0;font-size:14px;line-height:1.3;color:var(--suave)}
 .foco .retrato{position:relative;flex:none;display:block;width:52px;height:52px;border-radius:16px;background:var(--branco);overflow:hidden}
 .foco .retrato canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .foco .retrato.grande{width:100%;height:auto;aspect-ratio:1;border-radius:24px;background:var(--chao)}
-.foco .passos{display:flex;gap:4px;padding:8px 16px 0}
-.foco .passo{flex:1 1 0;height:4px;border-radius:2px;background:var(--sulco);overflow:hidden}.foco{--sulco:rgba(140,92,34,.2)}.foco.escuro{--sulco:rgba(255,244,228,.18)}.foco.quente .passo{--sulco:rgba(255,238,220,.28)}
-.foco .passo span{display:block;height:4px;border-radius:2px;background:var(--tinta);transition:width .6s var(--mola)}
+.foco .passos{display:flex;gap:4px;padding:6px 0 0}
+.foco .passo{flex:none;width:var(--lp);transition:width .6s var(--mola);height:4px;border-radius:2px;background:var(--sulco);overflow:hidden}.foco{--sulco:rgba(140,92,34,.2)}.foco.escuro{--sulco:rgba(255,244,228,.18)}.foco.quente .passo{--sulco:rgba(255,238,220,.28)}
+.foco .passo.vez{width:calc(var(--lp)*2)}.foco .passo span{display:block;height:4px;border-radius:2px;background:var(--tinta);transition:width .6s var(--mola)}
 /* the sets: one row that never grows. What matters now is written out, the rest is a dot; the white marker slides on */
-.foco .trilho{position:relative;height:40px;margin:12px 16px 0}
+.foco .trilho{position:relative;height:40px;margin:14px 16px 0}
 .foco .serie{position:absolute;left:0;top:50%;box-sizing:border-box;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;white-space:nowrap;color:var(--suave);transition:background-color .25s,color .25s,transform .55s var(--mola),width .55s var(--mola),height .55s var(--mola);pointer-events:none}
 .foco .serie span{transition:opacity .25s .12s}
 .foco .serie.agora{color:var(--tinta);font-weight:600}
+.foco .serie:not(.agora):not(.nela):not(.ponto){background:var(--toque)}.foco .serie:not(.feita):not(.agora):not(.ponto){background:none;box-shadow:inset 0 0 0 1.5px var(--toque)}
 .foco .serie.feita{color:var(--tinta);font-weight:500;container:serie/inline-size}.foco .serie.feita.ponto{background:var(--tinta)}
 @container serie (min-width:102px){.foco .serie.feita span::before{content:"";display:inline-block;width:14px;height:14px;margin-right:5px;vertical-align:-1.5px;background:currentColor;-webkit-mask:var(--visto) center/contain no-repeat;mask:var(--visto) center/contain no-repeat}}
 .foco{--visto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5 10-11'/%3E%3C/svg%3E")}
@@ -50,17 +57,18 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .miolo.rola{overflow-y:auto;margin-top:-6px;--fim:linear-gradient(transparent 0,#000 26px,#000 calc(100% - 156px),transparent calc(100% - 118px));-webkit-mask-image:var(--fim);mask-image:var(--fim)}
 .foco .miolo.fixo{overflow:clip;overflow-clip-margin:0px}
 .foco .barro{display:flex;flex-direction:column;align-items:center;text-align:center}
-.foco .faixa{position:relative;flex:none;width:100%;height:52px;display:flex;align-items:flex-end;justify-content:center}
-.foco .linhaNum{width:100%;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:space-between}
-.foco .conta{font-size:80px;font-weight:600;line-height:1;white-space:nowrap;display:flex;justify-content:center;height:84px;align-items:center}
+.foco .faixa{position:relative;flex:none;width:100%;height:44px;display:flex;align-items:flex-end;justify-content:center}
+.foco .sobreN{margin:0;font-size:18px;line-height:1.35;color:var(--tinta)}.foco .sobN{margin:0;font-size:18px;line-height:1.4;color:var(--tinta);font-weight:500}.foco .sobN b{font-weight:700}
+.foco .linhaNum{width:100%;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;pointer-events:none}.foco .linhaNum button{pointer-events:auto}
+.foco .conta{font-size:82px;font-weight:600;line-height:1;white-space:nowrap;display:flex;justify-content:center;height:100px;align-items:center;transition:font-size .5s var(--mola)}.foco .conta.grande{font-size:min(108px,26cqw);letter-spacing:-.02em}.foco .conta.enorme{font-size:min(124px,31cqw);letter-spacing:-.03em}
 .foco .casa{position:relative;display:inline-block;height:1em;line-height:1}
 .foco .casa .rolo{display:block;transition:transform .5s var(--mola)}
 .foco .casa .rolo span{display:block;height:1em}
 .foco .direto .rolo{transition:none!important}
-.foco .redondo{font-weight:500!important;width:56px;height:56px;border-radius:50%;flex:none;background:var(--branco);display:flex;align-items:center;justify-content:center}
-.foco .palco{flex:none;position:relative;width:132%;height:300px;margin-top:8px}
-.foco .cenas{position:absolute;inset:0;transition:transform .7s var(--mola);transform-origin:46% 0;filter:drop-shadow(16px 20px 18px rgba(96,54,18,.2))}.foco.recua .cenas{transform:scale(.84)}.foco.escuro .cenas{filter:none}.foco.quente .cenas{filter:drop-shadow(18px 22px 20px rgba(40,10,0,.42))}
-.foco.escuro:not(.quente) .palco::before{content:"";position:absolute;left:50%;top:-20px;width:520px;height:380px;margin-left:-270px;background:radial-gradient(closest-side,rgba(255,206,160,.2),transparent)}
+.foco .redondo{font-weight:500!important;width:56px;height:56px;border-radius:50%;flex:none;background:var(--branco);display:flex;align-items:center;justify-content:center}.foco.quente .redondo{color:var(--nele)}
+.foco .palco{flex:none;position:relative;width:132%;height:300px;margin-top:4px}
+.foco .cenas{position:absolute;inset:0;transition:transform .7s var(--mola);transform-origin:46% 0;filter:drop-shadow(16px 20px 18px rgba(96,54,18,.2))}.foco.fecha.ferro .cenas{transform:scale(1.14)}.foco.escuro .cenas{filter:drop-shadow(0 0 .6px rgba(255,222,188,.55))}.foco.quente .cenas{filter:drop-shadow(18px 22px 20px rgba(40,10,0,.42))}
+.foco.escuro:not(.quente) .palco::before{content:"";position:absolute;left:50%;top:-20px;width:520px;height:380px;margin-left:-270px;background:radial-gradient(closest-side,rgba(255,206,160,.3),transparent)}
 .foco .cena{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .foco .pip{box-sizing:border-box;border-radius:50%;flex:none;animation:conta .3s var(--mola) backwards}
 .foco .pip.sim{background:var(--tinta)}
@@ -77,14 +85,13 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .chip.so .mini{display:none}
 .foco .conta.leve{color:var(--suave)}
 .foco .tudo{position:absolute;z-index:3;inset:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-/* the rest: a ruler of time. It has no case; it fades at both ends and rises under the point you are at */
-.foco .regua{position:absolute;left:0;bottom:2px;width:100%;height:44px;visibility:hidden;transition:visibility 0s .5s;touch-action:pan-y;cursor:grab}
-.foco .regua.fora{visibility:visible;transition:none}
-.foco .regua canvas{display:block;width:100%;height:44px}
+/* the rest: the whole ground can be held */
+.foco .regua{position:absolute;inset:0 0 120px;visibility:hidden;touch-action:none;cursor:grab}.foco .regua.fora{visibility:visible;z-index:1}
 /* the sheet */
 .foco .papel{position:relative;z-index:3;flex:none;margin:0 8px 8px;padding:22px 12px 12px;display:flex;flex-direction:column;text-align:center}
-.foco .papel::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;border-radius:36px;background:var(--papel);-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);box-shadow:var(--ar)}
-.foco .linhaPips{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}
+.foco .papel::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;border-radius:36px;background:var(--papel);box-shadow:var(--ar)}
+.foco .linhaPips{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:12px}
+.foco .alvo{margin:-4px 0 0;font-size:62px;font-weight:600;line-height:1;letter-spacing:-.03em;white-space:nowrap}.foco .alvo span{font-size:20px;letter-spacing:0;margin-left:-1px}
 .foco .sequencia{display:flex;gap:6px}
 /* a total of reps: ten to a row, so the eye counts tens */
 .foco .sequencia.grade{display:grid;grid-template-columns:repeat(10,auto);gap:5px}.foco .sequencia.densa{grid-template-columns:repeat(15,auto);gap:4px}.foco .grade .pip{transition:background-color .35s,box-shadow .35s}
@@ -94,11 +101,11 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .links{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px}.foco .links .segunda{margin-top:0}
 .foco .lenta{font-size:16px;color:var(--suave);padding-right:6px}.foco .segunda.sn{min-width:58px;padding:0 14px}
 .foco .acao{margin-top:18px;height:60px;display:flex;gap:6px}
-.foco .links+.acao{margin-top:8px}
+.foco .links+.acao{margin-top:16px}
 .foco .papel.so{padding-top:12px}.foco .papel.so .acao{margin-top:0}
 .foco .principal{flex:1 1 0;height:60px;border-radius:30px;font-size:19px;font-weight:600;display:flex;align-items:center;justify-content:center}
 .foco .cheio{background:var(--tinta);color:var(--chao)}
-.foco .contorno{background:var(--meio)}.foco{--meio:rgba(140,92,34,.2)}.foco.escuro{--meio:rgba(255,244,228,.17)}
+.foco .contorno{background:var(--meio);color:var(--nomeio)}.foco{--meio:#F9DECD;--nomeio:#7C270A}.foco.escuro{--meio:#6B2D14;--nomeio:#FFE9DC}
 .foco .chip{flex:1 1 0;min-width:0;height:60px;border-radius:26px;background:var(--toque);font-size:20px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .foco .mini{display:flex;gap:2px;height:5px}
 .foco .mini span{width:5px;height:5px;border-radius:50%;background:var(--laranja)}
@@ -135,7 +142,8 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .opcao .icL{flex:none;color:var(--tinta)}.foco .opcao .diz{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
 .foco .opcao .nomeL{font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}.foco .opcao .subL{font-size:16px;line-height:1.35;color:var(--suave);margin-top:1px}
 .foco .opcao.quieta .nomeL{font-weight:500}.foco .opcao.corte{margin-top:14px}.foco .opcao.corte::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:1px;background:var(--toque)}
-.foco .opcao .retrato{width:56px;height:56px;background:var(--chao)}
+.foco .tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}.foco .tiles .opcao{grid-column:1/-1}.foco .tiles .tile{grid-column:auto;background:var(--toque)}.foco .tile .vai{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:112px;padding:16px}.foco .tile .icL{width:28px;height:28px;margin-left:-3px}.foco .tile .diz{flex:none}.foco .tile .nomeL{font-size:18px;text-wrap:balance}
+.foco .tiles .quieta .vai{min-height:54px}.foco .opcao .retrato{width:56px;height:56px;background:var(--chao)}
 .foco .comFoto .vai{padding:5px 8px}.foco .comFoto .nomeL{font-size:18px}
 .foco .grupo{padding:12px 12px 4px}.foco .grupo h3{margin:0;font-size:16px;font-weight:400;color:var(--suave)}
 .foco .pega{display:none;flex:none;width:48px;height:58px;align-items:center;justify-content:center;color:var(--suave);cursor:grab;touch-action:none}
@@ -156,7 +164,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .palco .cena,.foco .fantasmas>canvas,.foco .viagem>canvas{--lados:linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent);-webkit-mask-image:var(--lados);mask-image:var(--lados)}
 .foco .saindo{position:absolute;inset:0;z-index:6;overflow:hidden;pointer-events:none}.foco .saindo:empty{display:none}
 .foco .aviso{position:absolute;left:20px;right:20px;top:66px;margin:0;padding:14px 20px;z-index:7;border-radius:26px;background:var(--tinta);color:var(--chao);font-size:16px;line-height:1.4;text-align:center;animation:veu .3s}
-.foco .caminho{position:relative;width:300px;height:84px;margin:-2px auto 10px}.foco .caminho svg{position:absolute;left:0;top:0}.foco .rotC{position:absolute;top:64px;width:80px;text-align:center;font-size:15px;line-height:1.3}
+.foco .caminho{position:relative;width:300px;height:74px;margin:-4px auto 12px}.foco .caminho svg{position:absolute;left:0;top:0}.foco .rotC{position:absolute;width:80px;text-align:center;font-size:15px;line-height:1.3}
 .foco .traco{animation:revela .9s var(--mola) backwards}
 .foco .troca0{animation:surge .46s}.foco .troca1{animation:surge2 .46s}
 @keyframes surge{0%,40%{opacity:0}}
@@ -167,10 +175,10 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 @keyframes enche{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes nasce{from{scale:0}}
 @keyframes revela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@container foco (max-height:790px){.foco .topo{padding-top:4px;height:60px}.foco .trilho{margin-top:9px}.foco .faixa{height:46px}.foco .conta{height:74px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .links+.acao{margin-top:0}}
-@container foco (max-width:375px){.foco .voz{font-size:19.5px}.foco .conta{font-size:70px}.foco .linhaNum{padding:0 16px}}
+@container foco (max-height:790px){.foco .topo{padding-top:4px;height:62px}.foco .trilho{margin-top:9px}.foco .faixa{height:38px}.foco .conta{height:82px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .links+.acao{margin-top:12px}}
+@container foco (max-width:375px){.foco .voz{font-size:19.5px}.foco .conta:not(.grande):not(.enorme){font-size:70px}}
 @container foco (max-width:340px){.foco .chip.palavra{font-size:16px}.foco .motivo{font-size:15px}.foco .linhaFim{gap:9px}.foco .linhaFim span{font-size:16px!important}.foco .linhaFim>span:last-child{font-size:20px!important}.foco .lista{padding:5px 14px 5px 7px}}
-@container foco (max-height:690px){.foco .passos{padding-top:2px}.foco .topo .nome{font-size:16px;line-height:1.15}.foco .topo p{font-size:13px!important;margin-top:1px!important}.foco .palco{width:200%;transform:scale(.5);margin:0 0 -150px}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.8;margin-bottom:4px}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}.foco .tecla{height:43px}.foco .motivos{margin:8px 0 0}.foco .motivo{height:40px}.foco .retrato.grande{aspect-ratio:1.45}.foco .opcao .vai{min-height:52px}}
+@container foco (max-height:690px){.foco .passos{padding-top:4px}.foco .topo .nome{font-size:16px;line-height:1.15}.foco .lugar{font-size:13px;margin-top:1px}.foco .faixa{height:32px}.foco .alvo{font-size:46px}.foco .tile .vai{min-height:84px;padding:12px 14px;gap:8px}.foco .tile .nomeL{font-size:16.5px}.foco .palco{width:166.7%;transform:scale(.6);margin:0 0 -120px}.foco .conta{height:62px}.foco .conta:not(.grande):not(.enorme){font-size:60px}.foco .conta.grande{font-size:min(76px,26cqw)}.foco .conta.enorme{font-size:min(84px,26cqw)}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.8;margin-bottom:4px}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}.foco .tecla{height:43px}.foco .motivos{margin:8px 0 0}.foco .motivo{height:40px}.foco .retrato.grande{aspect-ratio:1.45}.foco .opcao .vai{min-height:52px}}
 @media (prefers-reduced-motion:reduce){.foco *:not(.enche),.foco *::before{animation:none!important;transition:none!important}}
 .foco .livro{position:absolute;inset:0;z-index:30}
 .foco .nome{margin:0;font-size:18px;font-weight:600;line-height:1.2;letter-spacing:-.01em;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -432,17 +440,16 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 <main id="tela"></main>
 <template id="modelo">
 <div class="{{ v.classe }}" data-raiz="{{ v.cid }}" data-passo="{{ v.passoId }}" style="position: relative; width: {{ v.largura }}; height: {{ v.altura }}; --palco: {{ v.palcoCor }}; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--tinta); user-select: none; -webkit-user-select: none">
-  <div class="terra" aria-hidden="true"><span class="nivel" style="transform: translateY({{ v.nivel }})"></span></div>
+  <div class="terra" aria-hidden="true"><span class="nivel" style="transform: translateY({{ v.nivel }})"><span class="alcaN"></span></span></div>
 
   <sc-if value="{{ v.temTopo }}" hint-placeholder-val="{{ true }}">
   <header style="flex: none; position: relative; z-index: 2">
     <div class="topo">
       <sc-if value="{{ v.temAnel }}" hint-placeholder-val="{{ false }}"><button type="button" class="toca anel" aria-label="{{ v.s.t0 }}" onClick="{{ v.abrePerfil }}"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-width="2.5" stroke-linecap="round"><circle cx="22" cy="22" r="18" stroke="var(--toque)"></circle><circle class="cheioAnel" cx="22" cy="22" r="18" stroke="{{ v.anelCor }}" stroke-dasharray="{{ v.anel }} 200" transform="rotate(-90 22 22)"></circle></svg><span class="marca"></span></button></sc-if>
-      <sc-if value="{{ v.temVoltar }}" hint-placeholder-val="{{ true }}"><button type="button" class="toca" aria-label="{{ v.voltarRot }}" onClick="{{ v.voltar }}" style="flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button></sc-if>
-      <div style="flex: 1 1 0; min-width: 0; padding: 0 0 0 10px; position: relative"><sc-if value="{{ v.temToqueNome }}" hint-placeholder-val="{{ false }}"><button type="button" class="tocaNome" aria-label="{{ v.retratoRot }}" onClick="{{ v.abrirRetrato }}"></button></sc-if><h1 class="{{ v.nomeClasse }}">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
-      <sc-if value="{{ v.temMais }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.maisClasse }}" aria-label="{{ v.s.t1 }}" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></sc-if>
+      <sc-if value="{{ v.temVoltar }}" hint-placeholder-val="{{ true }}"><button type="button" class="toca" aria-label="{{ v.voltarRot }}" onClick="{{ v.voltar }}" data-bola style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"></path></svg></button></sc-if>
+      <div class="meioT"><sc-if value="{{ v.temToqueNome }}" hint-placeholder-val="{{ false }}"><button type="button" class="tocaNome" aria-label="{{ v.retratoRot }}" onClick="{{ v.abrirRetrato }}"></button></sc-if><h1 class="{{ v.nomeClasse }}">{{ v.nome }}</h1><p class="lugar">{{ v.lugar }}</p><div class="passos" role="img" aria-label="{{ v.passosRot }}" style="--lp: {{ v.passoL }}"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="{{ g.classe }}"><span style="width: {{ g.w }}"></span></div></sc-for></div></div>
+      <sc-if value="{{ v.temMais }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.maisClasse }}" aria-label="{{ v.s.t1 }}" onClick="{{ v.abrirMais }}" data-bola style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></sc-if>
     </div>
-    <div class="passos" role="img" aria-label="{{ v.passosRot }}"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="passo"><span style="width: {{ g.w }}"></span></div></sc-for></div>
     <sc-if value="{{ v.temTrilha }}" hint-placeholder-val="{{ true }}">
       <div class="{{ v.trilhoClasse }}"><button type="button" class="abreSeries" aria-label="{{ v.trilhaRot }}" onClick="{{ v.abrirSeries }}"></button><span class="guia" aria-hidden="true" style="width: {{ v.guiaW }}; height: {{ v.guiaH }}; transform: translate({{ v.guiaX }}, -50%)"></span><sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img" style="width: {{ f.w }}; height: {{ f.h }}; transform: translate({{ f.x }}, -50%)"><span>{{ f.txt }}</span></div></sc-for></div>
     </sc-if>
@@ -489,16 +496,16 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     </sc-if>
     <sc-if value="{{ v.temBarro }}" hint-placeholder-val="{{ true }}">
     <div class="barro">
+      <div class="{{ v.reguaClasse }}" data-regua="{{ v.cid }}" role="slider" tabindex="{{ v.reguaTab }}" aria-label="{{ v.s.t4 }}" aria-valuemin="0" aria-valuemax="600" aria-valuenow="{{ v.resto }}" aria-valuetext="{{ v.restoRot }}"></div>
       <div class="faixa">
-        <div class="{{ v.reguaClasse }}" data-regua="{{ v.cid }}" role="slider" tabindex="{{ v.reguaTab }}" aria-label="{{ v.s.t4 }}" aria-valuemin="0" aria-valuemax="600" aria-valuenow="{{ v.resto }}" aria-valuetext="{{ v.restoRot }}"><canvas aria-hidden="true"></canvas></div>
-        <sc-if value="{{ v.temSobre }}" hint-placeholder-val="{{ false }}"><p class="{{ v.troca }}" style="margin: 0 0 4px; font-size: 17px; line-height: 1.4; color: var(--suave)">{{ v.sobre }}</p></sc-if>
+        <sc-if value="{{ v.temSobre }}" hint-placeholder-val="{{ false }}"><p class="sobreN {{ v.troca }}">{{ v.sobre }}</p></sc-if>
       </div>
       <div class="linhaNum">
         <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo toca" aria-label="{{ v.menosRot }}" onClick="{{ v.menos }}" style="font-size: {{ v.sinal }}">{{ v.menosTxt }}</button></sc-if>
         <div class="{{ v.contaClasse }}" role="group" aria-label="{{ v.numero }}" style="flex: 1 1 0; min-width: 0"><sc-for list="{{ v.casas }}" as="c" hint-placeholder-count="4"><span class="casa" aria-hidden="true" style="width: {{ c.w }}; overflow: {{ c.corta }}"><span class="rolo" style="transform: translateY({{ c.y }})"><sc-for list="{{ c.itens }}" as="d" hint-placeholder-count="1"><span>{{ d }}</span></sc-for></span></span></sc-for><sc-if value="{{ v.temToca }}" hint-placeholder-val="{{ true }}"><button type="button" class="tocaNum" aria-label="{{ v.tocaNum }}" onClick="{{ v.toca }}"></button></sc-if></div>
         <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo toca" aria-label="{{ v.maisRot }}" onClick="{{ v.mais }}" style="font-size: {{ v.sinal }}">{{ v.maisTxt }}</button></sc-if>
       </div>
-      <p class="{{ v.troca }}" style="margin: 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p>
+      <p class="sobN {{ v.troca }}"><b>{{ v.unidade }}</b>{{ v.legenda }}</p>
 
       <sc-if value="{{ v.temPalco }}" hint-placeholder-val="{{ true }}">
         <div class="palco" role="img" aria-label="{{ v.barraRot }}" onClick="{{ v.mostra }}"><div class="cenas"><canvas class="cena" data-longe="{{ v.cid }}" aria-hidden="true"></canvas><canvas class="cena" data-cena="{{ v.cid }}" aria-hidden="true"></canvas></div></div>
@@ -511,12 +518,12 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
   <section class="{{ v.papelClasse }}">
     <sc-if value="{{ v.temPips }}" hint-placeholder-val="{{ true }}">
       <div class="linhaPips">
-        <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p class="{{ v.troca }}" style="margin: 0; font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap">{{ v.reps }}<span style="font-size: 19px; letter-spacing: 0">{{ v.repsUn }}</span></p></sc-if>
+        <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p class="alvo {{ v.troca }}">{{ v.reps }}<span>{{ v.repsUn }}</span></p></sc-if>
         <div role="img" aria-label="{{ v.pipsRot }}" class="{{ v.pipsSeq }}"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="8"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; margin-left: {{ p.vao }}; animation-delay: {{ p.atraso }}; --d: {{ p.d }}; --f: {{ p.f }}"></span></sc-for></div>
       </div>
     </sc-if>
     <sc-if value="{{ v.temCaminho }}" hint-placeholder-val="{{ false }}">
-      <div class="caminho" role="img" aria-label="{{ v.caminhoRot }}"><svg class="traco" aria-hidden="true" width="300" height="60" viewBox="0 0 300 60"><path d="{{ v.linha }}" fill="none" stroke="var(--tinta)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{ v.futuro }}" fill="none" stroke="var(--laranja)" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"></path></svg><sc-for list="{{ v.caminho }}" as="c" hint-placeholder-count="6"><span class="{{ c.classe }}" style="position: absolute; left: {{ c.x }}; top: {{ c.y }}; width: 14px; height: 14px; animation-delay: {{ c.atraso }}; background-color: {{ c.fundo }}"></span><span class="rotC" style="left: {{ c.tx }}; font-weight: {{ c.peso }}; color: {{ c.cor }}">{{ c.rot }}</span></sc-for></div>
+      <div class="caminho" role="img" aria-label="{{ v.caminhoRot }}"><svg class="traco" aria-hidden="true" width="300" height="74" viewBox="0 0 300 74"><path d="{{ v.linha }}" fill="none" stroke="var(--tinta)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{ v.futuro }}" fill="none" stroke="var(--laranja)" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"></path></svg><sc-for list="{{ v.caminho }}" as="c" hint-placeholder-count="6"><span class="{{ c.classe }}" style="position: absolute; left: {{ c.x }}; top: {{ c.y }}; width: 14px; height: 14px; animation-delay: {{ c.atraso }}; background-color: {{ c.fundo }}"></span><span class="rotC" style="left: {{ c.tx }}; top: {{ c.ty }}; font-weight: {{ c.peso }}; color: {{ c.cor }}">{{ c.rot }}</span></sc-for></div>
     </sc-if>
     <sc-if value="{{ v.temVoz }}" hint-placeholder-val="{{ true }}">
       <div class="{{ v.troca }}"><p class="voz">{{ v.voz }}</p>
@@ -637,14 +644,15 @@ const Cena = (() => {
 
   /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
   class Barra {
-    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; this.claro = false; this.cl = 0; }
     haste() { return this.torre ? 'torre' : this.w ? 'w' : 'reta'; }                                     /* a machine has an arm for the plates, not a bar */
-    nome(p) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? '-laranja' : '-preta'); }
+    nome(p, clara) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? clara ? '-clara' : '-laranja' : '-preta'); }
     maos(kg) { return maos(this.lb ? kg * 0.4536 : kg); }
     pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
     fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += this.E[kg]; return p; }); }
     quer(L) { this.alvo = L.slice(); }
     passo(dt) {
+      this.cl = this.claro ? Math.min(1, this.cl + dt / 0.4) : Math.max(0, this.cl - dt / 0.4);
       const T = this.tem, A = this.alvo; let ok = 0; while (ok < T.length && ok < A.length && T[ok].kg === A[ok]) ok++;
       const obra = T.length - ok + A.length - ok, h = dt * (1 + 0.22 * Math.max(0, Math.min(5, obra - 2))); let ev = 0, assento = 0;
       if (T.length === ok && ok < A.length) {
@@ -667,7 +675,7 @@ const Cena = (() => {
       while (T.length > ok && T[T.length - 1].x >= this.entrada + this.R[T[T.length - 1].kg]) T.pop();
       return ev;
     }
-    parada() { let x = 0; return this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
+    parada() { let x = 0; return this.cl === (this.claro ? 1 : 0) && this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
     desenha(c) {
       const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
         c.save(); c.beginPath(); const [ex, ey] = olha(de, 0, 0), [fx, fy] = olha(1000, 0, 0); let ini;
@@ -679,7 +687,7 @@ const Cena = (() => {
       };
       c.peca(this.haste(), 0, 0); tira(0);
       T.forEach((p, i) => {
-        const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; c.peca(this.nome(p), x, y);
+        const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; if (!p.nova || this.cl < 1) c.peca(this.nome(p), x, y); if (p.nova && this.cl) { c.globalAlpha = this.cl; c.peca(this.nome(p, 1), x, y); c.globalAlpha = 1; }
         const q = T[i + 1]; if (q) this.sombra(c, f, this.R[p.kg], q.x - f, this.R[q.kg]);
         if (f < MANGA) tira(f);
       });
@@ -737,6 +745,12 @@ const Cena = (() => {
     desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(this.P.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }
   }
 
+  /* the same plate under another light: the paint goes from orange to bone and its numbers from white to ink, keeping every shade */
+  const clareia = (n) => {
+    const c = img[n + '-clara'], i = img[n + '-laranja']; if (c || !i?.ok) return !!c; const t = document.createElement('canvas'); t.width = i.naturalWidth; t.height = i.naturalHeight; const x = t.getContext('2d'); x.drawImage(i, 0, 0);
+    try { const D = x.getImageData(0, 0, t.width, t.height), a = D.data; for (let k = 0; k < a.length; k += 4) { if (!a[k + 3]) continue; const [r, g, b] = [a[k], a[k + 1], a[k + 2]], M = Math.max(r, g, b), tinta = Math.min(1, Math.max(0, (M - Math.min(r, g, b)) / (M || 1) * 1.9 - 0.35)), luz = Math.pow(M / 255, 0.62) * 1.12; [[255, 46], [243, 32], [226, 22]].forEach(([p, q], j) => { a[k + j] = Math.min(255, (p * tinta + q * (1 - tinta)) * luz); }); } x.putImageData(D, 0, 0); } catch (e) { /* a picture we may not read stays orange */ }
+    img[n + '-clara'] = Object.assign(t, { ok: true }); return true;
+  };
   const pontos = { barra: (w) => w ? ['w', 'manga'] : ['reta', 'manga'] }, img = {};
   const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
   /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
@@ -745,9 +759,10 @@ const Cena = (() => {
     if (cena.tipo === 'rack') cena.P.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
     if (cena.tipo === 'barra') Object.keys(cena.E).forEach((kg) => [false, true].forEach((nova) => { const n = cena.nome({ kg, nova }); carrega(URLS[n], n); }));   // ready before a change needs them
     if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;
+    if (cena.cl || cena.claro) usa.forEach((n) => { if (/-laranja$/.test(n)) clareia(n.slice(0, -8)); });
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(L * d), H = Math.round(A * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
     const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k * d, 0, 0, k * d, ox * d, oy * d);
-    c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
+    c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n.replace('-clara', '-laranja')]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
     cena.desenha(c); return true;
   };
   return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, LB, PASSO, LIVRE, FORA, GAVETA, PLACAS };
@@ -1776,6 +1791,11 @@ almofadaPeito(J, r) { const q = (x, h, n) => mais(mais(mais(J.O, J.S2, h), J.N2,
 
 /* paints a recipe on a canvas; fits the whole movement, so the frame never shifts during a rep */
 const Figura = (() => {
+  /* the line that parts two limbs is a shadow lying under them, not a cut through to the ground */
+  let molde2; const une = (c, W, H, cor, r) => {
+    const t = molde2 ||= document.createElement('canvas'); t.width = W; t.height = H; const x = t.getContext('2d'); x.drawImage(c.canvas, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = cor; x.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'destination-over'; for (let i = 0; i < 8; i++) c.drawImage(t, r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4)); c.globalCompositeOperation = 'source-over';
+  };
   const caixa = {}, folhas = [], rascunho = (f) => f.getContext('2d', { willReadFrequently: true }), folha = (i, w, h) => { const f = folhas[i] ||= document.createElement('canvas'); if (f.width !== w || f.height !== h) { f.width = w; f.height = h; } return f; };
   const quadro = (r, so) => caixa[(r.chave || r.nome) + (so ?? '')] ||= (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; const P = (p, m) => { const [x, y] = Boneco.olha(...p); a = Math.min(a, x - m); b = Math.max(b, x + m); c = Math.min(c, y - m); d = Math.max(d, y + m); };
     (so == null ? r.ciclo ? [0, 0.2, 0.4, 0.6, 0.8] : [0, 0.5, 1] : [so]).forEach((u) => { const J = Boneco.pose(r, u); [J.L, J.R].forEach((q) => { P(q.gr, r.pecas.includes('halteres') ? 150 : q.aberta ? 125 : 60); P(q.to, 90); P(q.co, 50); P(q.jo, 70); P(Boneco.biqueira(q, J), 45); }); P([J.O[0] + J.SC[0] * 235, J.O[1] + J.SC[1] * 235, J.O[2] + J.SC[2] * 235], 105); P(J.P, 125); if (so == null && J.barra && r.pecas.includes('barra')) { const k = r.ondulada ? 540 : 880; P([J.barra[0] + k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); P([J.barra[0] - k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); } });
@@ -1817,14 +1837,14 @@ const Figura = (() => {
     const pinta = { placas: o.placas, cinto: o.cinto, mudo: o.mudo, kg: o.kg, fino: k > 0.2 && (!corre || P.gpu && leve), gpu: P.gpu, foto: (n, ...a) => P.foto(img[n], MAPA[n], ...a), manga, peca: (c, n, x, y) => { const [w, h, ax, ay, q] = MAPA[n]; c.drawImage(corre ? menor(n, img[n], w / q * k, h / q * k) : img[n], x - ax / q, y - ay / q, w / q, h / q); } }, J = Boneco.desenha(r, u, pinta);
     P.fundo = !P.gpu && J.longe2.length > 0; const px = P.fecha({ raio: o.raio ?? (k < 0.2 ? 0.8 : 0.64), corpo: 3, veste: J.veste?.T, folga: Math.max(1, Math.min((o.fresta || 1.5) * d, 17 * k)) * S,   /* the white line around each limb never grows thicker than a finger */
       mats: paleta(o), tw: Musculos.TW, th: Musculos.TH, tex: (r.musculos || []).length ? Musculos.mapa(r.musculos) : null, laranja: P.material('fogo' + hex(o.laranja), () => P.fosco(...fogo(o.laranja))), sulcos: o.relevo === 0 || k < 0.2 ? null : corre ? Musculos.relevoJa(() => {}) : Musculos.relevoJa(() => { if (tela.isConnected && tela._vez === vez) mostra(tela, r, u, o); }), fundo: (o.relevo ?? 1) * 0.0055 });
-    if (P.gpu) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = S !== 1; c.imageSmoothingQuality = 'high'; if (px) c.drawImage(px, 0, Placa.alto - h, w, h, 0, 0, W, H); if (o.chao !== 0) P.sombra(c, k, tx, ty, o.tom === 'escuro' ? [8, 6, 4] : [74, 54, 36], (o.chao ?? 1) * (o.tom === 'escuro' ? 0.55 : 0.36)); if (o.atras) o.atras(c, k, tx, ty); tela._antes = performance.now(); tela._gasto = tela._antes - agora; if (corre) { const ms = tela._antes - agora; custo = custo ? custo * 0.85 + ms * 0.15 : ms; if (custo > 12) leve = false; else if (custo < 5) leve = true; } return true; }
+    if (P.gpu) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = S !== 1; c.imageSmoothingQuality = 'high'; if (px) c.drawImage(px, 0, Placa.alto - h, w, h, 0, 0, W, H); if (o.une) une(c, W, H, o.une, Math.min((o.fresta || 1.5) * d, 17 * k) / 2 + 0.4 * d); if (o.chao !== 0) P.sombra(c, k, tx, ty, o.tom === 'escuro' ? [8, 6, 4] : [74, 54, 36], (o.chao ?? 1) * (o.tom === 'escuro' ? 0.55 : 0.36)); if (o.atras) o.atras(c, k, tx, ty); tela._antes = performance.now(); tela._gasto = tela._antes - agora; if (corre) { const ms = tela._antes - agora; custo = custo ? custo * 0.85 + ms * 0.15 : ms; if (custo > 12) leve = false; else if (custo < 5) leve = true; } return true; }
     const [x0, y0, x1, y1] = P.caixaTela, F = folha(0, w, h), f = rascunho(F), F1 = folha(1, w, h), f1 = rascunho(F1); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = corre ? 'low' : 'high';
     const camada = (L) => { c.setTransform(k, 0, 0, k, tx, ty); L.forEach((g) => g(c)); c.setTransform(1, 0, 0, 1, 0, 0); };
     if (x1 >= x0) { if (J.longe2.length) { camada(J.longe2); f1.putImageData(new ImageData(P.recorte(), w, h), 0, 0); c.globalCompositeOperation = 'destination-out'; c.drawImage(F1, 0, 0, W, H); c.globalCompositeOperation = 'source-over'; } f.clearRect(0, 0, w, h); f.putImageData(new ImageData(px, w, h), 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); c.drawImage(F, 0, 0, W, H); }
     J.perto2.forEach((g) => {
       if (!g.plano) return camada([g]); const q = folha(2, W, H), a = q.getContext('2d'); a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, W, H); a.setTransform(k, 0, 0, k, tx, ty); g(a); a.setTransform(1, 0, 0, 1, 0, 0);
       f1.clearRect(0, 0, w, h); f1.putImageData(new ImageData(P.frente(...g.plano, Math.max(1, Math.min((o.fresta || 1.5) * d, 17 * k)) * S), w, h), 0, 0); a.globalCompositeOperation = 'destination-out'; a.drawImage(F1, 0, 0, W, H); a.globalCompositeOperation = 'source-over'; c.drawImage(q, 0, 0);
-    }); if (o.chao !== 0) P.sombra(c, k, tx, ty, o.tom === 'escuro' ? [8, 6, 4] : [74, 54, 36], (o.chao ?? 1) * (o.tom === 'escuro' ? 0.55 : 0.36)); if (o.atras) o.atras(c, k, tx, ty); tela._antes = performance.now(); tela._gasto = tela._antes - agora; if (corre) mede(tela._antes - agora); return true;
+    }); if (o.une) une(c, W, H, o.une, Math.min((o.fresta || 1.5) * d, 17 * k) / 2 + 0.4 * d); if (o.chao !== 0) P.sombra(c, k, tx, ty, o.tom === 'escuro' ? [8, 6, 4] : [74, 54, 36], (o.chao ?? 1) * (o.tom === 'escuro' ? 0.55 : 0.36)); if (o.atras) o.atras(c, k, tx, ty); tela._antes = performance.now(); tela._gasto = tela._antes - agora; if (corre) mede(tela._antes - agora); return true;
   };
   return { mostra };
 })();
@@ -5244,7 +5264,7 @@ class Component extends DCLogic {
     const k = mini ? e.ondulada ? 0.224 : 0.175 : e.ondulada ? 0.76 : 0.64; return mini ? [k, 34, 35, 92, 76] : [k, W * (e.ondulada ? 0.36 : 0.4), e.ondulada ? 140 : 152, W, 300];
   }
   largo(e, W) { const [k, x, y, L, A] = this.palcoDe(e, W); const f = this.palcoVezes(); return [k, x + W * (f - 1) / 2, y, L * f, A]; }
-  palcoVezes() { return this.props.altura <= 600 ? 3.1 : this.props.altura <= 690 ? 2 : 1.32; }                                                       /* the stage is wider than the screen, because a short phone shows it smaller */
+  palcoVezes() { return this.props.altura <= 600 ? 3.1 : this.props.altura <= 690 ? 1.667 : 1.32; }                                                       /* the stage is wider than the screen, because a short phone shows it smaller */
   /* plates on a machine: no bar to lift, and the plates do not go on the end of a pivoting one */
   braco(e) { return e.barra === 0 && !e.ponta && !Catalogo.receita(e.linha)?.pecas?.some((n) => ['manche', 'placa'].includes(n)); }
   arma(e, kg, base, W, mini) {
@@ -5344,12 +5364,12 @@ class Component extends DCLogic {
     if (s.fig) { const t = acha2('figura', s.cid), g = acha2('filme', s.cid); if (t) this.retrato(t, Catalogo.pose(s.fig.linha), refaz, 0.02, true); if (g) { if (parado) this.retrato(g, Catalogo.pose(s.fig.linha), refaz, g.closest('.baixo') ? 0.085 : 0.06, !!g.closest('.baixo')); else { this.retrato(g, 0, refaz, g.closest('.baixo') ? 0.085 : 0.06, !!g.closest('.baixo')); this.filma(); } } }
     this.heroi(refaz, parado); this.cabeca(); this.adianta(refaz); this.aquece();
     (s.fotos || []).forEach((q) => { const t = acha2('foto', q.cid); if (t) q.corpo ? this.corpos(t, q, refaz) : this.mini(t, q.e, refaz, q.lado, q.feito, q.larg, q.perto); }); this.arrasta(); { const l = document.querySelector('[data-livro="' + s.cid + '"]'); if (l) this.livro(l); const ca = document.querySelector('[data-cartao="' + s.cid + '"]'); if (ca) this.cartao(ca); const o = document.querySelector('[data-fora="' + s.cid + '"]'); if (o) this.outra(o); else if (this._preso && !ca) { const z = document.querySelector('[data-raiz="' + s.cid + '"]'); this._preso = false; if (z) [...z.children].forEach((c) => { c.inert = false; }); } }
-    this.regua(parado); if (!s.e) return;
+    this.regua(); if (!s.e) return;
     const t = acha(s.cid); if (!t) { if (tenta < 20) requestAnimationFrame(() => this.pinta(tenta + 1)); return; }
     if (s.corpo) { this.lente(t, refaz, parado); this.corpo(t, refaz, parado); return; } this._corpo = null; if (!this.lente(t, refaz, parado)) return;
     if (!this._cena || this._cena.ex !== s.e.id) { this._cena = this.arma(s.e, s.kg, s.base, s.W); this._cena.ex = s.e.id; this._cena.baseKg = s.base; }
     if (s.e.barra != null && this._cena.baseKg !== s.base) { this._cena.baseKg = s.base; this._cena.base = this.soma(s.e, s.base); this._cena.tem.forEach((p) => { p.nova = false; }); }   /* what was new is now simply on the bar */
-    const c = this._cena, [k, ox, oy, L, A] = this.largo(s.e, s.W);
+    const c = this._cena, [k, ox, oy, L, A] = this.largo(s.e, s.W); c.claro = !!s.quente; if (parado) c.cl = c.claro ? 1 : 0;
     if (!s.segura) { const alvo = s.e.pilha || s.e.halter ? s.kg : this.soma(s.e, s.kg); if (parado && c.ultimo !== s.kg) c.fixa(alvo); else c.quer(alvo); c.ultimo = s.kg; }
     const mostra = () => Cena.mostra(acha(s.cid) || t, c, MAPA, URLS, k, ox, oy, L, A, refaz), pronto = mostra();
     if (!pronto || parado || this._anda || c.parada()) return;
@@ -5392,8 +5412,8 @@ class Component extends DCLogic {
   noCinto(kg) { kg = Math.round(this.quilos(kg) / 1.25) * 1.25; let r = kg; const p = []; [20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
   tom(a, b, t) { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
   boneco(tela, e, o) {
-    const r = o.r || Catalogo.receita(e.linha), esc = this.props.escuro && !this._quadro?.quente, tinta = esc ? '#CDB79F' : this._quadro?.quente ? '#DCC4A4' : '#CBB398', fogo = esc ? '#F2703B' : '#E04E14';
-    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 2.2, cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.somaFig(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, lente: this.marco(tela), ...o, kg: this.quilos(o.kg ?? e.kg), r: undefined });
+    const r = o.r || Catalogo.receita(e.linha), esc = this.props.escuro && !this._quadro?.quente, quente = this._quadro?.quente, tinta = esc ? '#CDB79F' : quente ? '#E2CBAC' : '#C2A382', fogo = esc ? '#F2703B' : '#E04E14';
+    return Figura.mostra(tela, r, o.u, { margem: 0.02, fresta: 1.5, une: esc ? '#14100D' : quente ? '#6E2C14' : '#7D6147', cor: tinta, laranja: o.calor == null ? fogo : this.tom(tinta, fogo, o.calor), placas: e.barra != null ? this.somaFig(e, o.kg ?? e.kg) : [], tom: esc ? 'escuro' : 'claro', cinto: { placas: e.cinto ? this.noCinto(o.kg ?? e.kg) : [], giro: o.giro || 0 }, lente: this.marco(tela), ...o, kg: this.quilos(o.kg ?? e.kg), r: undefined });
   }
   /* faz: gets into position, and shows one rep when the exercise begins. segura: holds, and the muscle heats up. corre: runs. descansa: sits down. */
   corpo(t, refaz, parado) {
@@ -5476,19 +5496,15 @@ class Component extends DCLogic {
     const quadro = (t) => { const q = this._quadro, tela = document.querySelector('[data-filme="' + q.cid + '"]'); if (!tela || !q.fig) { this._filma = false; return; } if (!t0) t0 = t; this.retrato(tela, Boneco.momento(Catalogo.receita(q.fig.linha), (t - t0) / 1000), () => {}, tela.closest('.baixo') ? 0.085 : 0.06, !!tela.closest('.baixo')); requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
   }
-  regua(parado) {
-    const q = this._quadro, cx = document.querySelector('[data-regua="' + q.cid + '"]'); if (!cx) return;
-    const v = this._vol ||= new Regua.Volante(q.resto ?? 0); v.aberta = q.resto != null ? 1 : 0;
-    if (q.resto != null && !v.mao) { if (v.a < 0.01) v.t = q.resto; v.quer(q.resto); } if (parado) v.ja();
-    const pinta = () => { const c = document.querySelector('[data-regua="' + this._quadro.cid + '"]'); if (c) Regua.desenha(c.firstElementChild, this._quadro.W, v); return c; };
-    const anda = () => { if (parado || this._gira || v.parada()) return; this._gira = true; let antes = 0, sobra = 0; const quadro = (t) => { if (!antes) antes = t; sobra += Math.min(0.05, (t - antes) / 1000); antes = t; while (sobra >= 1 / 240) { v.passo(1 / 240); sobra -= 1 / 240; } if (!pinta() || v.parada()) this._gira = false; else requestAnimationFrame(quadro); }; requestAnimationFrame(quadro); };
-    pinta(); anda(); if (cx._liga) return; cx._liga = true;
-    let x0 = 0, x1 = 0, t1 = 0, vx = 0; const esc = () => cx.getBoundingClientRect().width / cx.offsetWidth || 1;
-    cx.addEventListener('pointerdown', (ev) => { if (this._quadro.resto == null) return; try { cx.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } x0 = x1 = ev.clientX; t1 = ev.timeStamp; vx = 0; v.pega(); anda(); });
-    cx.addEventListener('pointermove', (ev) => { if (!v.mao) return; const z = esc(), dt = Math.max(1, ev.timeStamp - t1), de = v.t; vx = 0.7 * (ev.clientX - x1) / z / dt * 1000 + 0.3 * vx; x1 = ev.clientX; t1 = ev.timeStamp; v.leva((ev.clientX - x0) / z); if (Math.floor(de / 5) !== Math.floor(v.t / 5)) this.toque(4); if (Math.round(v.t) !== Math.round(de)) this.mexe(Math.max(1, Math.round(v.t))); else pinta(); });
-    const solta = (ev) => { if (!v.mao) return; const t = v.solta(ev.timeStamp - t1 > 80 ? 0 : vx); this.mexe(t); anda(); };
+  /* The level of heat is the clock of the rest. It goes down by itself, and a hand can move it: up for more time, down for less. */
+  regua() {
+    const cx = document.querySelector('[data-regua="' + this._quadro.cid + '"]'); if (!cx || cx._liga) return; cx._liga = true;
+    let y0 = 0, t0 = 0, px = 1, pega = false; const esc = () => cx.getBoundingClientRect().width / cx.offsetWidth || 1;
+    cx.addEventListener('pointerdown', (ev) => { const s = this.est(); if (this._quadro.resto == null) return; try { cx.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } y0 = ev.clientY; t0 = s.resto; px = (this.props.altura || 844) * 0.72 / Math.max(s.total || 0, s.resto, 30); pega = true; });
+    cx.addEventListener('pointermove', (ev) => { if (!pega) return; const d = (y0 - ev.clientY) / esc(); if (!this._mao && Math.abs(d) < 6) return; this._mao = true; const s = this.est(), t = Math.max(1, Math.min(600, Math.round(t0 + d / px))); if (t === s.resto) return; if (Math.floor(t / 5) !== Math.floor(s.resto / 5)) this.toque(4); this.mexe(t); });
+    const solta = () => { if (!pega) return; pega = false; if (!this._mao) { cx.closest('.barro')?.querySelector('.palco')?.click(); return; } this._mao = false; this.mexe(Math.max(5, Math.round(this.est().resto / 5) * 5)); };
     cx.addEventListener('pointerup', solta); cx.addEventListener('pointercancel', solta);
-    cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); const t = Math.max(1, Math.min(600, s.resto + p)); this.mexe(t); });
+    cx.addEventListener('keydown', (ev) => { const p = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key], s = this.est(); if (!p || this._quadro.resto == null) return; ev.preventDefault(); this.mexe(Math.max(1, Math.min(600, s.resto + p))); });
   }
   casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', corta: 'hidden', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === '+' ? '.62em' : c === ':' ? '.32em' : '.27em', y: '0em', corta: 'visible', itens: [c] }); }
   toque(ms) { try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
@@ -5663,8 +5679,8 @@ class Component extends DCLogic {
     const separa = (nome) => linha(nome, () => {}, { classe: 'grupo' });
     if (s.folha === 'mais') {
       const fim = s.modo === 'fim', feitos = L.filter((x) => (s.feitos[x.id] || []).length >= x.n).length, nota = s.nota[e.id] ?? e.nota;
-      return { ...vazio, titulo: fim ? 'Sessão' : 'O que mudou?', linhas: [...(fim ? [] : [linha('Não dá para fazer este agora', () => this.abre('trocar'), { ic: 'M4 8h13l-3.5-3.5M20 16H7l3.5 3.5' }), linha('Algo está doendo', () => this.abre('dor', { dor: { ...s.dor, [e.id]: true } }), { ic: 'M13 3L5 13.5h6L10 21l8-10.5h-6z' }), linha('Estou com pouco tempo', () => this.abre('tempo', { min: null }), { ic: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9.5 2h5' }), linha('Quero mais uma série', () => this.maisUma(), { ic: 'M12 5v14M5 12h14' })]),
-        linha('Treino de hoje', () => this.abre('treino'), { ic: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', classe: 'opcao quieta' + (fim ? '' : ' corte'), sub: feitos + ' de ' + L.length + ' exercícios feitos' }), linha('Notas, peso e data', () => this.abre('notas'), { ic: 'M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z', classe: 'opcao quieta', sub: nota || '' }), ...(fim ? [] : [linha('Encerrar o treino', () => this.abre('encerrar'), { ic: 'M6 21V4h11l-2 4 2 4H6', classe: 'opcao quieta' })])] };
+      return { ...vazio, titulo: fim ? 'Sessão' : 'O que mudou?', tiles: !fim, linhas: [...(fim ? [] : [linha('Não dá para fazer este agora', () => this.abre('trocar'), { classe: 'opcao tile', ic: 'M4 8h13l-3.5-3.5M20 16H7l3.5 3.5' }), linha('Algo está doendo', () => this.abre('dor', { dor: { ...s.dor, [e.id]: true } }), { classe: 'opcao tile', ic: 'M12 7.6a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5.5 21v-4.5a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5V21M12 14.5v4M10 16.5h4' }), linha('Estou com pouco tempo', () => this.abre('tempo', { min: null }), { classe: 'opcao tile', ic: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9.5 2h5' }), linha('Quero mais uma série', () => this.maisUma(), { classe: 'opcao tile', ic: 'M12 5v14M5 12h14' })]),
+        linha('Treino de hoje', () => this.abre('treino'), { ic: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', classe: 'opcao quieta' + (fim ? '' : ' corte'), sub: feitos + ' de ' + L.length + ' exercícios feitos' }), linha('Notas, peso e data', () => this.abre('notas'), { ic: 'M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z', classe: 'opcao quieta', sub: nota || '' }), ...(fim ? [] : [linha('Encerrar o treino', () => this.abre('encerrar'), { ic: 'M6 21V4h11l-2 4 2 4H6', classe: 'opcao quieta corte' })])] };
     }
     if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] || s.hoje ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
       ...(e.noLugar ? [linha('Voltar para ' + this.curto(this.ficha(e.noLugar)), () => this.troca(e.noLugar), { classe: 'opcao comFoto', foto: foto(this.ficha(e.noLugar)), e: this.ficha(e.noLugar), sub: 'o exercício do seu treino' })] : []),
@@ -5893,9 +5909,9 @@ class Component extends DCLogic {
       if (e.pesada) { legenda = ' na pesada, para ' + reps(q.reps); base = d > 0 ? 'As mais leves também sobem, para ' + kg(q.leve) + '.' : d < 0 ? 'As mais leves também descem, para ' + kg(q.leve) + '.' : 'Ela sobe quando der ' + e.pesada.reps[1] + ' reps com folga.'; }
       if (e.manual) { sobre = 'Hoje'; numero = n(f[k - 1].kg); legenda = ' × ' + f.map((x) => x.reps).join(', '); voz = 'A próxima carga é você que escolhe.'; base = 'Posso passar a prever.'; elo = ['Quero previsão', () => this.sabe(e.id, 'auto', true, 'Voltar a escolher a carga')]; }
       const pts = e.hist.concat(longo ? [f[0].km, q.km] : nua ? [Math.floor(f[0].reps), q.reps] : [f[0].kg, q.kg]), alt = pts.map((v) => e.ajuda ? -v : v), a = Math.min(...alt), z = Math.max(...alt) - a || 1, ult = pts.length - 1, rot = (v) => nua && !longo ? this.med(e, v) : n(v);   /* less help is progress, so its line rises too */
-      const P = alt.map((v, i) => [20 + i * (260 / ult), alt.every((w) => w === a) ? 30 : 48 - (v - a) / z * 36]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
+      const P = alt.map((v, i) => [20 + i * (260 / ult), alt.every((w) => w === a) ? 36 : 62 - (v - a) / z * 50]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
       linhaD = 'M' + poli; futuroD = 'M' + P[ult - 1].map((x) => x.toFixed(1)).join(' ') + 'L' + P[ult].map((x) => x.toFixed(1)).join(' ');
-      caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--branco)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? rot(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
+      caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', ty: P[i][1] > 44 ? P[i][1] - 33 + 'px' : P[i][1] + 12 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--branco)' : 'var(--tinta)', rot: i === ult || i === 0 ? rot(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
       if (e.manual) { caminho.pop(); futuroD = 'M0 0'; }
       const u = f[k - 1], prox = L[this.seguinte(L, s, e.id)]; lenta = !e.tipo && !e.manual && u && !u.palpite && u.lenta === undefined && s.resto > 0; if (u && u.sobra === 0 && !e.tipo && !u.palpite && u.parc === undefined) elo = ['Fiz parciais', () => this.passa({ parc: true })];
       principalTxt = prox ? 'Ir para ' + this.curto(prox) : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: L.indexOf(prox), modo: 'antes', kg: null, conf: null, resto: null, volta: null, acabou: null, passou: 0, adj: 0 } : { modo: 'fim', resto: null });
@@ -5954,17 +5970,17 @@ class Component extends DCLogic {
     if (s.folha === 'figura') { F.dados = [['Hoje', e.n + (e.n === 1 ? ' série' : ' séries') + (p.lim == null || longo ? '' : ', deixando ' + tx(fg))], ...(ult ? [['Última vez', foi]] : []), ...(e.hist.length ? [['Recorde', nua ? tx(Math.max(...e.hist)) : n(e.ajuda ? Math.min(...e.hist) : Math.max(...e.hist)) + ' kg' + (e.ajuda ? ' de ajuda' : '') + (ult ? ' × ' + ult.reps[0] : '')]] : []), ...(s.nota[e.id] ?? e.nota ? [['Nota', s.nota[e.id] ?? e.nota]] : [])].map(([a, b]) => ({ a, b })); F.link = ['Escrever uma nota', () => this.abre('notas')]; if (s.hoje) this.figuraHoje(F, s, L, e, p, k); }
     if (s.folha === 'series') F.link = ['Mais uma série', () => this.maisUma()];
     this._quadro.fotos = F.linhas.filter((r) => r.foto).map((r) => r.corpo ? { cid: r.foto, corpo: r.corpo, agora: r.corpo, pose: this.jeito(r.corpo), feito: r.feito, W: 64, H: 64 } : { cid: r.foto, e: r.e }); if (F.fila) this._quadro.fotos.push(...F.fila.map((r) => ({ cid: r.foto, corpo: r.corpo, [r.tempo]: r.corpo, pose: this.jeito(r.corpo), inteiro: true, W: 92, H: 166 })));
-    const total = k, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' })), numSerie = Math.min(conf ? s.conf : k, e.n - 1) + 1;
+    const total = k, seg = L.map((x, i) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%', classe: 'passo' + (i === s.ex ? ' vez' : '') })), numSerie = Math.min(conf ? s.conf : k, e.n - 1) + 1;
     const rolagem = !digita && desc && !hora || (antes && s.resto != null), fSeries = s.folha === 'series' ? (degraus.length && !k ? passos.map((x) => ({ num: '', txt: x.txt, nota: 'aquecimento', classe: 'fila leve', pips: [], abrir: () => {}, parada: true })) : []).concat(series.map((x) => { const q = f[x.i]; return { num: String(x.i + 1), txt: x.txt, nota: q ? q.parc ? '+' + q.parc + (q.parc === 1 ? ' parcial' : ' parciais') : typeof q.sobra === 'number' ? '' : 'sem resposta' : x.i === k ? 'agora' : '', classe: 'fila' + (q ? '' : ' futura'), pips: q ? Array.from({ length: Math.floor(q.reps) + (typeof q.sobra === 'number' ? q.sobra : 0) }, (_, i) => ({ classe: 'pip ' + (i < Math.floor(q.reps) ? 'sim' : 'nao') })) : [], abrir: () => q && this.passa({ modo: 'conferir', conf: x.i, folha: null, kg: null }), parada: !q, aria: x.aria + (q ? '. Corrigir' : '') }; })) : [];
     const marca = (v) => { const y = f.slice(); y[k - 1] = { ...y[k - 1], lenta: v }; return { ...s.feitos, [e.id]: y }; };
     const quente = !s.hoje && !fim && !apagado && !perdido && (s.resto > 0 || vale || fecho), nivel = !quente ? 0 : fecho ? this.proxima(e, f).dif > 0 ? 1 : 0.34 : conf ? 1 : vale ? Math.max(0, Math.min(1, this.tempoDe() / (p.reps * (longo ? 60 : 5)))) : Math.min(1, s.resto / (s.total || this.folga(e)));
     this._quadro.quente = quente;
     const v = {
-      lugar: apagado ? 'Nada foi para o histórico' : perdido ? 'Guardado neste celular' : fim ? (s.ontem ? 'Ontem, ' : '') + L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => apagado || perdido ? { w: '0%' } : i < s.ex && !s.plano ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      lugar: apagado ? 'Nada foi para o histórico' : perdido ? 'Guardado neste celular' : fim ? (s.ontem ? 'Ontem, ' : '') + L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => apagado || perdido ? { ...g, w: '0%' } : i < s.ex && !s.plano ? { ...g, w: '100%' } : g), passoL: Math.max(4, Math.min(14, (150 - 4 * L.length) / (L.length + 1))).toFixed(1) + 'px', passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
       temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [e.id, s.modo, k, j, s.lado, palpite ?? '', s.conf, digita, !!s.parc, hora, fadiga, falha, e.n, !!s.volta, falta, !!s.ontem, !!s.aba, s.perda, !!s.acabou, !!e.manual].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
-      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temToqueNome: !fim && !apagado && !perdido, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.passo ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra != null ? ('Barra com ' + this.placas(e, kgPalco)).replace(/com (?=barra|sem)/, '').replace('Barra barra', 'Barra') : e.halter ? (e.so ? 'Um halter de ' : 'Dois halteres de ') + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._mao || Date.now() < (this._salto || 0) || vale ? ' direto' : '') + (fecho ? ' enorme' : rolagem && desc && numero.length < 5 ? ' grande' : ''), temToqueNome: !fim && !apagado && !perdido, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.passo ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra != null ? ('Barra com ' + this.placas(e, kgPalco)).replace(/com (?=barra|sem)/, '').replace('Barra barra', 'Barra') : e.halter ? (e.so ? 'Um halter de ' : 'Dois halteres de ') + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
       mostra: () => { if (this.temLente(this._quadro.e)) { this.afasta(); return; } const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
-      linha: linhaD, futuro: futuroD, palcoCor: 'var(--chao)', nivel: ((1 - nivel) * 72).toFixed(1) + '%', classe: 'foco' + (this.props.escuro ? ' escuro' : '') + (quente ? ' quente' : '') + (conf || fecho ? ' enche' : '') + (conf ? ' recua' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
+      linha: linhaD, futuro: futuroD, palcoCor: 'var(--chao)', nivel: ((1 - nivel) * 72).toFixed(1) + '%', classe: 'foco' + (this.props.escuro ? ' escuro' : '') + (quente ? ' quente' : '') + (conf || fecho ? ' enche' : '') + (conf ? ' revisa' : '') + (fecho ? ' fecha' : '') + (e.barra != null && !e.corpo2d ? ' ferro' : '') + (rolagem ? ' desce' : '') + (this._mao ? ' mao' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
       nomeClasse: 'nome' + (!fim && !apagado && !perdido && e.nome.length > 52 ? ' longo muito' : !fim && !apagado && !perdido && e.nome.length > 40 ? ' longo' : ''), nome: apagado ? 'Treino apagado' : perdido ? 'Treino em andamento' : fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim && !apagado && !perdido, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
       troca: 'troca' + (this._seq || 0) % 2, temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
       temReps: (antes || desc) && !!tituloReps && pips.length > 0, reps: tituloReps, repsUn: desc ? e.meta ? ' de ' + e.meta : '' : dist ? ' m' : tempo ? ' s' : ' reps', temPips: pips.length > 0, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Últimas sessões, hoje e a próxima' : '', temLista: fim, lista,
@@ -5973,7 +5989,7 @@ class Component extends DCLogic {
       temTeclado: digita, teclas: '123456789'.split('').concat([!conf || longo ? ',' : '', '0', 'apaga']).map((c) => ({ rot: c === 'apaga' ? '' : c, aria: c === 'apaga' ? 'Apagar' : c === ',' ? 'Vírgula' : c, apaga: c === 'apaga', classe: 'tecla toca' + (c ? '' : ' vazia'), bate: () => c && this.tecla(c) })), falar: () => this.avisa('Diga, por exemplo: 100 quilos, 8 reps.'),
       resta: fim ? L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1') : '', temResta: fim && L.some((x) => (s.feitos[x.id] || []).length < x.n), pipsSeq: 'sequencia' + (e.meta && !conf && (antes || desc) && pips.some((x) => x.classe.includes('vez')) ? ' grade' + (pips.length > 50 ? ' densa' : '') : ''), tudo: vale,
       pergunta: !!opcoes, opcoes: opcoes || [], temBotao: !opcoes, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
-      temLivro: !!s.livro, temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => { this.sai(); this.setState({ folha: null, olha: null, min: null, motivo: null }); }, folhaId: (s.folha || '') + '.' + (s.vez || 0), temFila: !!F.fila, fila: F.fila || [], temAcoes: !!F.acoes?.length, acoes: F.acoes || [], sobS: F.sob || [], temTexto: !!F.texto, texto: F.texto, temTexto2: !!F.texto2, texto2: F.texto2 || '', temLinhas: F.linhas.length > 0, linhas: F.linhas.map((r) => ({ ...r, temGrupo: r.classe === 'grupo', temVai: r.classe !== 'grupo', temFoto: !!r.foto, temIc: !!r.ic, temSub: !!r.sub, temSeta: !!r.seta, temPips: r.pips.length > 0, pegaClasse: 'pega' + (r.pega ? ' tem' : ''), abrirRot: r.nome + (r.sub ? ', ' + r.sub : '') })), temChips: F.chips.length > 0, chipsF: F.chips, unidadeF: F.unidade || '', temCampos: F.campos, temPesoCorpo: true, pesoRot: L.some((x) => x.corpo > 1) ? 'Seu peso hoje, que entra na carga de ' + [...new Set(L.filter((x) => x.corpo > 1).map((x) => this.curto(x).toLowerCase()))].join(' e ') : 'Seu peso hoje, se quiser', temLinkF: !!F.link, linkF: F.link ? F.link[0] : '', vaiLinkF: F.link ? F.link[1] : null, temLinkF2: !!F.link2, linkF2: F.link2 ? F.link2[0] : '', vaiLinkF2: F.link2 ? F.link2[1] : null, temDias: !!F.dias, dias: F.dias || [], diasRot: F.diasRot || '', temQr: !!F.qr, qr: QR.d, qrCaixa: '0 0 ' + QR.lado + ' ' + QR.lado, temBotaoF: !!F.botao, botaoF: F.botao ? F.botao[0] : '', vaiBotaoF: F.botao ? F.botao[1] : null, temDados: !!F.dados, dados: F.dados || [], grandeClasse: 'retrato grande' + (F.marca ? ' baixo' : ''), dadosClasse: 'dados' + (F.par ? ' par' : ''), linhasClasse: 'linhas' + (F.grupo ? ' grupoF' : ''), linksClasse: 'links pe' + (F.pilulas ? ' pilulas' : ''), temMarcaF: !!F.marca, setaF: '', numF: '', unF: '', repsF: '', sobF: '', temPq: false, pqTxt: '', pq: null, ...F.marca, folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : F.titulo, folhaItens: s.folha === 'porque' ? porque : F.itens || [],
+      temLivro: !!s.livro, temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => { this.sai(); this.setState({ folha: null, olha: null, min: null, motivo: null }); }, folhaId: (s.folha || '') + '.' + (s.vez || 0), temFila: !!F.fila, fila: F.fila || [], temAcoes: !!F.acoes?.length, acoes: F.acoes || [], sobS: F.sob || [], temTexto: !!F.texto, texto: F.texto, temTexto2: !!F.texto2, texto2: F.texto2 || '', temLinhas: F.linhas.length > 0, linhas: F.linhas.map((r) => ({ ...r, temGrupo: r.classe === 'grupo', temVai: r.classe !== 'grupo', temFoto: !!r.foto, temIc: !!r.ic, temSub: !!r.sub, temSeta: !!r.seta, temPips: r.pips.length > 0, pegaClasse: 'pega' + (r.pega ? ' tem' : ''), abrirRot: r.nome + (r.sub ? ', ' + r.sub : '') })), temChips: F.chips.length > 0, chipsF: F.chips, unidadeF: F.unidade || '', temCampos: F.campos, temPesoCorpo: true, pesoRot: L.some((x) => x.corpo > 1) ? 'Seu peso hoje, que entra na carga de ' + [...new Set(L.filter((x) => x.corpo > 1).map((x) => this.curto(x).toLowerCase()))].join(' e ') : 'Seu peso hoje, se quiser', temLinkF: !!F.link, linkF: F.link ? F.link[0] : '', vaiLinkF: F.link ? F.link[1] : null, temLinkF2: !!F.link2, linkF2: F.link2 ? F.link2[0] : '', vaiLinkF2: F.link2 ? F.link2[1] : null, temDias: !!F.dias, dias: F.dias || [], diasRot: F.diasRot || '', temQr: !!F.qr, qr: QR.d, qrCaixa: '0 0 ' + QR.lado + ' ' + QR.lado, temBotaoF: !!F.botao, botaoF: F.botao ? F.botao[0] : '', vaiBotaoF: F.botao ? F.botao[1] : null, temDados: !!F.dados, dados: F.dados || [], grandeClasse: 'retrato grande' + (F.marca ? ' baixo' : ''), dadosClasse: 'dados' + (F.par ? ' par' : ''), linhasClasse: 'linhas' + (F.grupo ? ' grupoF' : '') + (F.tiles ? ' tiles' : ''), linksClasse: 'links pe' + (F.pilulas ? ' pilulas' : ''), temMarcaF: !!F.marca, setaF: '', numF: '', unF: '', repsF: '', sobF: '', temPq: false, pqTxt: '', pq: null, ...F.marca, folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : F.titulo, folhaItens: s.folha === 'porque' ? porque : F.itens || [],
       abrirMais: () => { if (apagado || perdido) return; this.setState({ folha: 'mais', viuMenu: true }); }, temMais: !apagado && !perdido, voltar: apagado ? principal : () => this.paraHoje(), voltarRot: 'Voltar para Hoje', temVoltar: true, temTopo: true, temAnel: false, temHoje: false, anelCor: 'transparent', vultoW: this.palcoVezes() * 100 + '%', temFim: false, temDuplo: false, duploTxt: '', duplo: null, abrePerfil: () => this.abre('perfil'), docaClasse: 'doca fora', doca: this.doca(s, 0), trocaRot: 'Trocar o dia',
       temCartao: !!s.cartao, temFora: !!s.fora, foraCid: this._id + 'fora', foraClasse: 'tira' + (fx.grande ? ' corre' : ''), foraA: fx.a || '', foraB: fx.b || '', foraConta: !!fx.conta, foraAnda: fx.anda || '0%', foraRot: s.fora ? 'Voltar ao treino. ' + fx.a + (/[.?]$/.test(fx.a) ? ' ' : '. ') + fx.b + '.' : '', entra: () => this.voltaFoco(), foraMais: () => this.mexe(s.resto + 30),
       temTrava: !!s.trava, travaDia: 'quinta-feira, 12 de março', travaJa: 'agora', travaA: 'Hora da série ' + (k + 1), travaB: !s.trava ? '' : nua ? this.curto(e) + ', ' + tx(p.reps) : kg(p.kg) + ' × ' + tx(p.reps) + (pl ? '. ' + pl.charAt(0).toUpperCase() + pl.slice(1) + '.' : ''), destrava: () => this.setState({ trava: false }), temAviso: !!s.aviso, aviso: s.aviso || ''

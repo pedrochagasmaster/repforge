@@ -22,14 +22,15 @@ const Cena = (() => {
 
   /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
   class Barra {
-    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    constructor(o) { this.tipo = 'barra'; this.lb = !!o.lb; this.E = o.lb ? LB.ESP : ESP; this.R = o.lb ? LB.RAIO : RAIO; this.w = !!o.ondulada; this.torre = !!o.torre; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; this.claro = false; this.cl = 0; }
     haste() { return this.torre ? 'torre' : this.w ? 'w' : 'reta'; }                                     /* a machine has an arm for the plates, not a bar */
-    nome(p) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? '-laranja' : '-preta'); }
+    nome(p, clara) { return 'p' + p.kg + (this.lb ? 'lb' : '') + (p.nova ? clara ? '-clara' : '-laranja' : '-preta'); }
     maos(kg) { return maos(this.lb ? kg * 0.4536 : kg); }
     pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
     fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += this.E[kg]; return p; }); }
     quer(L) { this.alvo = L.slice(); }
     passo(dt) {
+      this.cl = this.claro ? Math.min(1, this.cl + dt / 0.4) : Math.max(0, this.cl - dt / 0.4);
       const T = this.tem, A = this.alvo; let ok = 0; while (ok < T.length && ok < A.length && T[ok].kg === A[ok]) ok++;
       const obra = T.length - ok + A.length - ok, h = dt * (1 + 0.22 * Math.max(0, Math.min(5, obra - 2))); let ev = 0, assento = 0;
       if (T.length === ok && ok < A.length) {
@@ -52,7 +53,7 @@ const Cena = (() => {
       while (T.length > ok && T[T.length - 1].x >= this.entrada + this.R[T[T.length - 1].kg]) T.pop();
       return ev;
     }
-    parada() { let x = 0; return this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
+    parada() { let x = 0; return this.cl === (this.claro ? 1 : 0) && this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += this.E[p.kg]; return b; }); }
     desenha(c) {
       const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
         c.save(); c.beginPath(); const [ex, ey] = olha(de, 0, 0), [fx, fy] = olha(1000, 0, 0); let ini;
@@ -64,7 +65,7 @@ const Cena = (() => {
       };
       c.peca(this.haste(), 0, 0); tira(0);
       T.forEach((p, i) => {
-        const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; c.peca(this.nome(p), x, y);
+        const [x, y] = olha(p.x, 0, 0), f = p.x + this.E[p.kg]; if (!p.nova || this.cl < 1) c.peca(this.nome(p), x, y); if (p.nova && this.cl) { c.globalAlpha = this.cl; c.peca(this.nome(p, 1), x, y); c.globalAlpha = 1; }
         const q = T[i + 1]; if (q) this.sombra(c, f, this.R[p.kg], q.x - f, this.R[q.kg]);
         if (f < MANGA) tira(f);
       });
@@ -122,6 +123,12 @@ const Cena = (() => {
     desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(this.P.length - 1, i + 2); k >= Math.max(this.de, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia(this.nome(k), x + a, y + b); } }
   }
 
+  /* the same plate under another light: the paint goes from orange to bone and its numbers from white to ink, keeping every shade */
+  const clareia = (n) => {
+    const c = img[n + '-clara'], i = img[n + '-laranja']; if (c || !i?.ok) return !!c; const t = document.createElement('canvas'); t.width = i.naturalWidth; t.height = i.naturalHeight; const x = t.getContext('2d'); x.drawImage(i, 0, 0);
+    try { const D = x.getImageData(0, 0, t.width, t.height), a = D.data; for (let k = 0; k < a.length; k += 4) { if (!a[k + 3]) continue; const [r, g, b] = [a[k], a[k + 1], a[k + 2]], M = Math.max(r, g, b), tinta = Math.min(1, Math.max(0, (M - Math.min(r, g, b)) / (M || 1) * 1.9 - 0.35)), luz = Math.pow(M / 255, 0.62) * 1.12; [[255, 46], [243, 32], [226, 22]].forEach(([p, q], j) => { a[k + j] = Math.min(255, (p * tinta + q * (1 - tinta)) * luz); }); } x.putImageData(D, 0, 0); } catch (e) { /* a picture we may not read stays orange */ }
+    img[n + '-clara'] = Object.assign(t, { ok: true }); return true;
+  };
   const pontos = { barra: (w) => w ? ['w', 'manga'] : ['reta', 'manga'] }, img = {};
   const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
   /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
@@ -130,9 +137,10 @@ const Cena = (() => {
     if (cena.tipo === 'rack') cena.P.forEach((_, i) => { if (i >= cena.de) carrega(URLS[cena.nome(i)], cena.nome(i)); });   // the pairs near you first, the rest while you train
     if (cena.tipo === 'barra') Object.keys(cena.E).forEach((kg) => [false, true].forEach((nova) => { const n = cena.nome({ kg, nova }); carrega(URLS[n], n); }));   // ready before a change needs them
     if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;
+    if (cena.cl || cena.claro) usa.forEach((n) => { if (/-laranja$/.test(n)) clareia(n.slice(0, -8)); });
     const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(L * d), H = Math.round(A * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
     const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k * d, 0, 0, k * d, ox * d, oy * d);
-    c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
+    c.peca = c.fatia = (n, x, y) => { if (!img[n]?.ok) return; const [w, h, ax, ay, r] = MAPA[n.replace('-clara', '-laranja')]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
     cena.desenha(c); return true;
   };
   return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, LB, PASSO, LIVRE, FORA, GAVETA, PLACAS };
