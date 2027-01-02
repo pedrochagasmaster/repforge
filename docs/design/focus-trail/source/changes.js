@@ -15,7 +15,7 @@ class QuandoMuda {
     const raiz = el.parentNode, s = this.est(), e = this.lista()[s.ex], quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; if (el.firstChild) return;
     const cx = document.createElement('div'); cx.style.cssText = 'width:100%;height:100%'; el.appendChild(cx); [...raiz.children].forEach((c) => { if (c !== el) c.inert = true; });
     let indo = false; const fora = (m) => { if (indo) return; indo = true; const fim = () => { [...raiz.children].forEach((c) => { c.inert = false; }); this.setState({ livro: false }); m(); }; if (quieto) fim(); else this.desce(el).onfinish = fim; };
-    Biblio.abre(cx, { escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.dito(e), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
+    Biblio.abre(cx, { letra: this.letra(), escuro: this.props.escuro, parado: this.props.parado, ...(this.ingles ? { diz: Idioma.en } : {}), igualA: e.linha, nome: this.dito(e), titulo: 'Trocar exercício', fora: new Set(this.plano().map((p) => this.ficha(p.id).linha)), busca: this.props.busca || '', fecha: () => fora(() => this.abre('trocar')),
       escolhe: (i) => { const x = this.daLinha(i); this.toque(10); fora(() => { if (x.id === e.id) return; if (this.plano().some((p) => p.id === x.id)) this.vaiPara(x.id); else { this.herda(x, e); this.troca(x.id); } }); } });
     if (!quieto) this.ergue(el); cx.querySelector('.sai')?.focus({ preventScroll: true });
   }

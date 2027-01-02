@@ -702,6 +702,27 @@ gestures, interruptions, layout shift, mobile, performance and breaking the inte
 eight sets. What broke is fixed. Three choices are left: long names end in "…", long words break without a hyphen, and a missing
 session opens an empty page.
 
+## Large text
+
+![Today, before a set, the question, the rest, the summary, the library and Progress at 200%; Focus at 135%](render/38-large-text.webp)
+
+The app follows the phone's text size up to 200%, and so does every screen here. `?letra=` sets it in the prototype, from 1 to 2;
+without it the browser's own text size counts. At 100% nothing changed: every screen was compared with the version before, box by box
+and pixel by pixel.
+
+- **Text up to 18 px doubles. Bigger text grows less,** and the load, already 96 px, stays as it is. The order of importance stays.
+- **Every word and every button stays.** What stood side by side goes on two lines, and the sheet scrolls while its button stays in
+  reach. What leaves is the drawing of the weeks next to "Semana 4 de 6" on Program and, on a short phone from 150% on, the date on
+  Today.
+- **The number is never covered.** On Focus the picture of the load shrinks first, and leaves when there is no room for it. If that
+  is not enough, the sheet gets shorter and scrolls.
+- **The chip of a set that is done becomes a pencil** when its words no longer fit. The set is still one tap away.
+- **The library shows two exercises in a row** instead of three, with the whole name.
+- **The labels under the tabs grow less,** as they do in the app today. Hold a tab and it is drawn large; slide to see the others, and
+  lift to open. Lifting anywhere else opens nothing.
+- Long words get a hyphen only from 14 letters on.
+- The card to share is a picture, so its text stays the same.
+
 ## Helpful at each moment
 
 ![Changing the load, fatigue, a first time, and a first prediction](render/2-helpful.webp)
@@ -727,9 +748,8 @@ session opens an empty page.
 
 ## Not covered yet
 
-Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it. On
-Today, some variants of the trainer's update are not drawn: a shorter or longer block, a moved recovery week, an update during a
-workout, and a whole new program. The same goes for more than 120 sessions to send, and nothing new to send. They would reuse
+On Today, some variants of the trainer's update are not drawn: a shorter or longer block, a moved recovery week, an update
+during a workout, and a whole new program. The same goes for more than 120 sessions to send, and nothing new to send. They would reuse
 the sheets drawn here. The notice that the profile now follows other exercises is missing too.
 
 Not checked: a real phone and a screen reader. The speed was measured on a computer with no graphics chip, where drawing
@@ -738,7 +758,8 @@ notification are drawn, not produced by real ones. Several numbers are examples:
 first loads on the catalog's exercises, which the app would compute for each person.
 
 `source/` holds Today and the summary (`today.js`, `today-methods.js`, `today.css`), the card to share (`share-card.js`), the
-other sections (`sections*`, `section-*.js`), the gestures, the worst-case data,
+other sections (`sections*`, `section-*.js`), the gestures, the worst-case data, the ruler of the rest (`rest-ruler.js`), the
+layout for large text (`large-text.css`) and the tab drawn large (`tab-viewer.js`),
 the scene, the camera, the body on the stage, the steps, the changes, the questions, the progressions, the strip,
 the two languages and the two units, the exercise library with its mannequin and its two painters, and the object models.
 The exercises page loads `source/exercises/` directly, and `node source/exercises/build.mjs` rebuilds its table after the
