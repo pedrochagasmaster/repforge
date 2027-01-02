@@ -400,7 +400,7 @@ test("Finding #4: localIsoDateFromTimestamp and block transition successorMeta.s
 
     const proposed = await globalThis.window.__repforgeProgramTransition.proposeChange({
       change: { kind: "reduce_volume" },
-      now: "2026-10-04T00:30:00.000Z",
+      createdAt: "2026-10-04T00:30:00.000Z",
     });
     assert.equal(proposed.ok, true, JSON.stringify(proposed));
     const confirmed = await globalThis.window.__repforgeProgramTransition.confirmTransition({
